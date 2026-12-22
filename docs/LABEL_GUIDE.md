@@ -4,11 +4,11 @@ How each message is labelled, and what counts as reading it right. The same rule
 
 ## The four fields
 
-| Field | Label |
-|---|---|
-| Direction | `debit` if money has left the account, `credit` if money has arrived in it, otherwise `none` |
-| Amount | The amount of that payment, in paise. Not the balance, a limit or an amount due |
-| Account | The last 4 digits of the account or card, or 3 if the message shows only 3 |
+| Field        | Label                                                                                          |
+| ------------ | ---------------------------------------------------------------------------------------------- |
+| Direction    | `debit` if money has left the account, `credit` if money has arrived in it, otherwise `none`   |
+| Amount       | The amount of that payment, in paise. Not the balance, a limit or an amount due                |
+| Account      | The last 4 digits of the account or card, or 3 if the message shows only 3                     |
 | Counterparty | Who was paid or who paid, by name or by payment ID. If the message gives both, either is right |
 
 A field that the message doesn't give is left empty. The right answer is then to give nothing.
@@ -17,18 +17,18 @@ If the direction is `none`, there is no payment to describe, so the other fields
 
 ## Hard cases
 
-| Message | Direction |
-|---|---|
-| One-time password that quotes an amount | `none` |
-| Declined or failed payment | `none` |
-| Payment that is still to come ("will be debited") | `none` |
-| Request to pay | `none` |
-| Balance, limit, bill due or offer | `none` |
-| Warning about fraud | `none` |
-| Refund or reversal that has reached the account | `credit` |
-| Refund or reversal that is promised or on its way | `none` |
-| Fake credit with a visible sign, such as a request to send the money back | `none` |
-| Fake credit that copies a real alert exactly | No label, so it is left out of every scored set |
+| Message                                                                   | Direction                                       |
+| ------------------------------------------------------------------------- | ----------------------------------------------- |
+| One-time password that quotes an amount                                   | `none`                                          |
+| Declined or failed payment                                                | `none`                                          |
+| Payment that is still to come ("will be debited")                         | `none`                                          |
+| Request to pay                                                            | `none`                                          |
+| Balance, limit, bill due or offer                                         | `none`                                          |
+| Warning about fraud                                                       | `none`                                          |
+| Refund or reversal that has reached the account                           | `credit`                                        |
+| Refund or reversal that is promised or on its way                         | `none`                                          |
+| Fake credit with a visible sign, such as a request to send the money back | `none`                                          |
+| Fake credit that copies a real alert exactly                              | No label, so it is left out of every scored set |
 
 The last case has no fair answer. The text is the same as a real alert, so nothing in it can show that
 it is fake.
@@ -49,13 +49,13 @@ not "Swiggy". How many words the two share is reported beside the score and does
 
 Each field gets one result:
 
-| Result | Meaning |
-|---|---|
-| Right | The value matches, or there is none and the tool gave none |
-| Wrong | The tool gave another value |
-| Missing | The message has a value and the tool gave none |
-| Invented | The tool gave a value that the message doesn't have |
-| Not offered | The tool never reports this field |
+| Result      | Meaning                                                    |
+| ----------- | ---------------------------------------------------------- |
+| Right       | The value matches, or there is none and the tool gave none |
+| Wrong       | The tool gave another value                                |
+| Missing     | The message has a value and the tool gave none             |
+| Invented    | The tool gave a value that the message doesn't have        |
+| Not offered | The tool never reports this field                          |
 
 **A message is right only if all four fields are right.** Two rules follow from the cases above:
 

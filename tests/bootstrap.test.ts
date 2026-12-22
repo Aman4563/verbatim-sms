@@ -123,6 +123,15 @@ describe("clusterInterval", () => {
     expect(clusterInterval(rows, { seed: 5 })).not.toEqual(clusterInterval(rows, { seed: 6 }));
   });
 
+  test("the order of the rows doesn't matter", () => {
+    const rows = Array.from({ length: 30 }, (_, i) => ({
+      cluster: `c${(i * 7) % 11}`,
+      stratum: (i * 7) % 11 < 6 ? "payments" : "others",
+      value: (i * i * 37) % 101,
+    }));
+    expect(clusterInterval(rows.toReversed())).toEqual(clusterInterval(rows));
+  });
+
   test("a lower level is narrower", () => {
     const rows = families(30);
     expect(width(clusterInterval(rows, { level: 0.8 }))).toBeLessThan(width(clusterInterval(rows)));
@@ -143,8 +152,9 @@ describe("pairedInterval", () => {
   const layout = fc.array(
     fc.record({
       cluster: fc.constantFrom("a", "b", "c", "d", "e"),
-      a: fc.constantFrom(0, 1),
-      b: fc.constantFrom(0, 1),
+      // Whole numbers add up exactly. A wide range makes ties rare, so a cut that is off by one shows.
+      a: fc.integer({ min: 0, max: 1000 }),
+      b: fc.integer({ min: 0, max: 1000 }),
     }),
     { minLength: 1, maxLength: 40 },
   );
