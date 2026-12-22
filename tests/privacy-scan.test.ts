@@ -95,6 +95,7 @@ describe("privacy scan", () => {
     "71.25 84.50 90.75 66.10",
     "| 71.2 | 84.5 | 90.1 | 66.3 |",
     "install @biomejs/biome and @types/node",
+    "install @paytm/sdk",
     "a build step @param name",
     "actions/checkout@v7",
     "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
