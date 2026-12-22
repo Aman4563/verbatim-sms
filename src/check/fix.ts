@@ -1,6 +1,7 @@
 /** Turn an edited label into a real one, and refuse it if it breaks the label guide. */
 import { accountDigits, nameKey, toPaise } from "../core/normalise.ts";
 import type { Gold, Message, Span } from "../core/types.ts";
+import { type Named, SHOPS } from "../messages/values.ts";
 import { accountsIn, amountsIn, wordsIn } from "./places.ts";
 import type { Draft } from "./types.ts";
 import { DIRECTION_OF, NO_NAME, NOT_A_PAYMENT } from "./words.ts";
@@ -28,13 +29,17 @@ export function draftOf({ direction, spans }: Gold): Draft {
   };
 }
 
-/** The names that the text gives, plus the Latin name of a brand if its Hindi name is still there. */
-function namesOf(shown: Gold, text: string, names: Span[]): string[] {
-  const chosen = names.map(({ start, end }) => text.slice(start, end));
-  const inText = (shown.spans.counterparty ?? []).map(({ start, end }) => text.slice(start, end));
-  const elsewhere = shown.counterparty.filter((form) => !inText.includes(form));
-  const kept = inText.some((form) => /\p{Script=Devanagari}/u.test(form) && chosen.includes(form));
-  return unique([...chosen, ...(kept ? elsewhere : [])]);
+/** The Latin name of each brand that a message can write in Hindi letters. */
+const LATIN = new Map(
+  Object.values(SHOPS)
+    .flatMap(({ shops }): Named[] => [...shops])
+    .flatMap(({ name, hi }) => (hi === undefined ? [] : [[hi.normalize("NFC"), name] as const])),
+);
+
+/** The names that the text gives, then the Latin names of brands among them. */
+function namesOf(text: string, places: Span[]): string[] {
+  const names = places.map(({ start, end }) => text.slice(start, end));
+  return unique([...names, ...names.flatMap((name) => LATIN.get(name) ?? [])]);
 }
 
 /** A balance or a limit, from the words right before a number. */
@@ -106,7 +111,7 @@ export function fixFrom(message: Message, shown: Gold, draft: Draft): Fix {
           direction,
           amountPaise: amount === null ? null : toPaise(read(amount)),
           accountTail: unique(accounts.map((place) => accountDigits(read(place)))),
-          counterparty: namesOf(shown, text, names),
+          counterparty: namesOf(text, names),
           spans: {
             direction: shown.spans.direction ?? [],
             amountPaise: amount === null ? [] : [amount],
