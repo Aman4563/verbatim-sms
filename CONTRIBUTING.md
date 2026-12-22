@@ -18,11 +18,19 @@ npm run types
 npm run lint
 npm test
 npm run scan
+npm run dev-set -- --check
 ```
 
 `npm run scan` looks for phone numbers, email addresses, card numbers and payment IDs in every file,
 and for claims in public text that the results don't support. It can't recognise names, account numbers
 or landline numbers, and it doesn't read commit messages. Check those yourself.
+
+## Changing the messages
+
+The public messages are built by code, so never edit `data/dev.jsonl` by hand. Change the wording in
+`src/messages/families/dev`, then run `npm run dev-set` and `npm run copy-check`. The second command
+downloads the tools' public files into `.cache/` and compares the wording with them. Never change a
+wording because of what a tool made of it.
 
 ## Connecting a tool
 

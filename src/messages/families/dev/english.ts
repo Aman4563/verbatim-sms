@@ -30,7 +30,7 @@ export const ENGLISH: Family[] = [
     kind: "upi",
     money: "grocery",
     template:
-      "{=Dr.} INR {amount|plain} A/c ..{acct.3} {date|ddMmmyy} {time|HH:mm:ss}. UPI/DR/{ref}/{shop|upper}/{shop.vpa}/order. Bal INR {balance}CR. {bank}",
+      "{date|ddMmmyy} {time|HH:mm:ss} INR {amount|plain} {=Dr.} in A/c ..{acct.3}. UPI/DR/{ref}/{shop|upper}/{shop.vpa}/order. Bal INR {balance}CR. {bank}",
     gold: debit,
   },
   {
@@ -39,7 +39,7 @@ export const ENGLISH: Family[] = [
     kind: "upi",
     money: "grocery",
     template:
-      "A/C X{acct.2} {=DEBITED} {amount|plain-short} ON {date|dd/MM} FOR UPI QR PYMT TO {shop.vpa}. IF NOT DONE BY U FWD THIS SMS TO {phone}. {bank.short|upper}",
+      "UPI QR PYMT {date|dd/MM}: {amount|plain-short} {=DEBITED}, A/C X{acct.2}, PAID TO {shop.vpa}. REPORT MISUSE AT {phone}. {bank.short|upper}",
     gold: debit,
   },
   {
@@ -84,7 +84,7 @@ export const ENGLISH: Family[] = [
     kind: "card",
     money: "travel",
     template:
-      "{=Spent}: INR {amount|short}\nCard: {bank.short} xx{card.4}\nAt: {shop}\nOn: {date|dd-Mmm}, {time|h:mm A}\nDon't recognise it? Lock the card in the app.",
+      "Card used: {bank.short} xx{card.4}\nMerchant: {shop}\n{=Spent}: INR {amount|short}\nWhen: {date|dd-Mmm}, {time|h:mm A}\nDon't recognise it? Lock the card in the app.",
     gold: debit,
   },
   {
@@ -129,7 +129,7 @@ export const ENGLISH: Family[] = [
     kind: "transfer",
     money: "transfer",
     template:
-      "IMPS {ref}: INR {amount} {=debited} from {bank.short} a/c -{acct.4} and sent to {person}, a/c -{other.4}, at {time|HH:mm} on {date|d/MM/yy}.",
+      "IMPS {ref} done, {date|d/MM/yy} {time|HH:mm}. We {=debited} INR {amount} from {bank.short} a/c -{acct.4} and sent it to {person}, a/c -{other.4}.",
     gold: debit,
   },
   {
@@ -175,7 +175,7 @@ export const ENGLISH: Family[] = [
     kind: "refund",
     money: "retail",
     template:
-      "Refund from {shop}: Rs.{amount} {=credited} to {bank.short} Card {card.4} on {date|dd-MM-yy}. This will show in your next statement.",
+      "Refund from {shop} is in. {bank.short} Card {card.4} {=credited} with Rs.{amount}, {date|dd-MM-yy}. This will show in your next statement.",
     gold: credit,
   },
   {

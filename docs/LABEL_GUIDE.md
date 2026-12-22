@@ -11,6 +11,8 @@ How each message is labelled, and what counts as reading it right. The same rule
 | Account      | The digits of the account or card that the message shows: the last 4, or 2 or 3 if it shows no more. If it shows a card and its account, either is right |
 | Counterparty | Who was paid or who paid, by name or by payment ID. If the message gives both, either is right                                                           |
 
+If the message also shows the other person's account, that is no answer for the account field.
+
 A field that the message doesn't give is left empty. The right answer is then to give nothing.
 
 If the direction is `none`, there is no payment to describe, so the other fields are left empty.
@@ -27,6 +29,8 @@ If the direction is `none`, there is no payment to describe, so the other fields
 | Warning about fraud                                                       | `none`                                          |
 | Refund or reversal that has reached the account                           | `credit`                                        |
 | Refund or reversal that is promised or on its way                         | `none`                                          |
+| Failed payment that says money will come back if it was taken              | `none`                                          |
+| Refund that has reached a credit card                                     | `credit`                                        |
 | Fake credit with a visible sign, such as a request to send the money back | `none`                                          |
 | Fake credit that copies a real alert exactly                              | No label, so it is left out of every scored set |
 | Two payments in one message                                               | No label, so it is left out too                 |
@@ -38,6 +42,9 @@ it is fake. A message with two payments has two right answers, and a label holds
 | -------------------------------------------------------------- | ---------------------------------------------------- |
 | Cash withdrawal at an ATM                                      | None. The machine or its place is not who was paid   |
 | Interest paid by the bank                                      | None                                                 |
+| Cash paid in at a branch                                       | None. The branch is not who paid                     |
+| Failed payment put back, with no name in the message           | None                                                 |
+| A name in Hindi letters, such as "स्विगी"                      | As the message writes it. "Swiggy" is wrong there    |
 | A bank's own string, such as `UPI/DR/412345678901/SWIGGY/food` | The name inside, "SWIGGY". The whole string is wrong |
 
 ## When a value is right

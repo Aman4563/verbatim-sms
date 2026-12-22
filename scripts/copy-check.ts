@@ -24,7 +24,7 @@ import { copiedRuns } from "../src/messages/overlap.ts";
 const CACHE = join(import.meta.dirname, "..", ".cache", "copy-check");
 // Source code, tests, data and pages. Lock files hold only package names.
 const TEXT = new Set(
-  ".ts .tsx .js .jsx .mjs .cjs .kt .kts .java .swift .py .json .jsonl .csv .tsv .txt .md .mdx .html .xml .yml .yaml .sql .ipynb".split(
+  ".ts .tsx .js .jsx .mjs .cjs .kt .kts .java .swift .py .json .jsonl .csv .tsv .txt .md .mdx .html .xml .yml .yaml .sql .ipynb .xcstrings .strings .plist .properties .log .sh".split(
     " ",
   ),
 );

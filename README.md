@@ -3,7 +3,8 @@
 How well do existing tools read Indian bank and UPI SMS? A benchmark, and a page that runs them
 privately.
 
-> **Status:** early stage. Nothing has been measured yet, so there are no results here.
+> **Status:** early stage. The public messages are here. Nothing has been measured yet, so there are no
+> results.
 
 ## The idea
 
@@ -19,12 +20,36 @@ they can't be compared. This project aims to:
 
 If existing tools turn out to be good enough, this page will say so.
 
+## The public messages
+
+[`data/dev.jsonl`](data/dev.jsonl) holds 300 invented messages in 60 wordings, five of each:
+
+|          | Payments | Other messages |
+| -------- | -------- | -------------- |
+| English  | 115      | 55             |
+| Hinglish | 55       | 30             |
+| Hindi    | 30       | 15             |
+
+"Other" means that no payment was made: one-time passwords, declined payments, requests to pay, bills,
+offers, fraud warnings, fake credits and the like.
+
+- **The wording was drafted with AI assistance** and imitates no bank's exact text.
+- **Every value comes from a list or a random rule** in [`src/messages`](src/messages). None comes from a
+  real message. `npm run dev-set -- --check` rebuilds the file and compares it.
+- **The labels were generated together with the messages** and have not yet been checked by a person.
+- **The wording was fixed before any tool's files were downloaded**, and no tool had been run on it. It
+  was then compared with those files, and seven wordings were changed.
+  [How the messages were made](docs/provenance.md) has the details.
+
 ## What it can't show
 
 All messages in the benchmark are invented. The scores will not say how a tool does on a real inbox.
+Payment IDs, phone numbers and links have made-up endings, which is less realistic.
 Nobody's real messages are collected, asked for or stored.
 
 ## Licence
 
-The code is under the [Apache License 2.0](LICENSE). Datasets and tools keep their own licences,
+The code is under the [Apache License 2.0](LICENSE). Our messages, in `data/dev.jsonl` and
+`src/messages/families`, are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Other
+datasets and tools keep their own licences,
 listed in [data and tool terms](docs/DATA_TERMS.md).

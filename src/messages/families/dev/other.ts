@@ -51,7 +51,7 @@ export const OTHER: Family[] = [
     kind: "upcoming",
     money: "subscription",
     template:
-      "Rs {amount} will be debited from {bank.short} A/c {acct.4} on {later|dd/MM/yyyy} towards {shop} (UMN {code}). To stop it, act at least a day earlier in the app where you set it up.",
+      "UPI AutoPay due {later|dd/MM/yyyy}: {shop}. Rs {amount} will be auto-debited, {bank.short} A/c {acct.4} (UMN {code}). To stop it, act at least a day earlier in the app where you set it up.",
   },
   {
     ...common,
@@ -106,7 +106,7 @@ export const OTHER: Family[] = [
     money: "person",
     fromPhone: true,
     template:
-      "Your a/c is credited by Rs.{amount|plain} from {person|upper} on {date|dd-MM-yy}. Sir this is sent wrongly to your number pls return it on {person.vpa} urgent, mother is in hospital",
+      "Hello sir {person} this side. By mistake Rs.{amount|plain} is credited in your a/c. Pls return it on {person.vpa} urgent, mother is in hospital",
   },
   {
     ...common,
