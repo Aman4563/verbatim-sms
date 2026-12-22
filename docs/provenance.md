@@ -70,12 +70,13 @@ these messages.**
 Amounts, dates, names and other values may stand between the words, but don't count. One value may stand
 for up to six words of the other text, so a name that we don't know can't hide a copy.
 
-Two families broke the rule and were reworded:
+Two families broke the rule. Each got the smallest change that ends the run, so the order of its fields
+is the original one:
 
-| Family                | Reason                                       |
-| --------------------- | -------------------------------------------- |
-| `en-upi-qr`           | 10 words in a row, mostly the closing line   |
-| `en-upcoming-autopay` | 8 words in a row around the account and date |
+| Family                | Reason                                                              |
+| --------------------- | ------------------------------------------------------------------- |
+| `en-upi-qr`           | 10 words in a row. Only the closing line was changed                |
+| `en-upcoming-autopay` | 8 words in a row, with "A/c" counted as two. "towards" became "for" |
 
 For a while the check also counted values as words, and five more families were reworded:
 `en-card-lines`, `en-imps-out`, `en-refund-card`, `en-upi-string` and `en-fake-credit`. What they shared

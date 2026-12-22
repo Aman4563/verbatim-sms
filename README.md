@@ -38,7 +38,8 @@ offers, fraud warnings, fake credits and the like.
   real message. `npm run dev-set -- --check` rebuilds the file and compares it.
 - **The labels were generated together with the messages** and have not yet been checked by a person.
 - **The wording was fixed before any tool's files were downloaded**, and no tool had been run on it. It
-  was then compared with those files, and two wordings were changed.
+  was then compared with those files, and two wordings were changed. Two more
+  had a slip of grammar corrected.
   [How the messages were made](docs/provenance.md) has the details.
 - **The 60 wordings count as 42.** Some say the same in two or three languages, so they are not
   independent, and intervals count them once. English and Hinglish together have 39.

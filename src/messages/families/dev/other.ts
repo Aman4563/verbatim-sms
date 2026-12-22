@@ -56,7 +56,7 @@ export const OTHER: Family[] = [
     kind: "upcoming",
     money: "subscription",
     template:
-      "UPI AutoPay due {later|dd/MM/yyyy}: {shop}. Rs {amount} will be auto-debited, {bank.short} A/c {acct.4} (UMN {code}). To stop it, act at least a day earlier in the app where you set it up.",
+      "Rs {amount} will be debited from {bank.short} A/c {acct.4} on {later|dd/MM/yyyy} for {shop} (UMN {code}). To stop it, act at least a day earlier in the app where you set it up.",
   },
   {
     ...common,

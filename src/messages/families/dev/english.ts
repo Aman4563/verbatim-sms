@@ -43,7 +43,7 @@ export const ENGLISH: Family[] = [
     kind: "upi",
     money: "grocery",
     template:
-      "UPI QR PYMT {date|dd/MM}: {amount|plain-short} {=DEBITED}, A/C X{acct.2}, PAID TO {shop.vpa}. REPORT MISUSE AT {phone}. {bank.short|upper}",
+      "A/C X{acct.2} {=DEBITED} {amount|plain-short} ON {date|dd/MM} FOR UPI QR PYMT TO {shop.vpa}. REPORT MISUSE AT {phone}. {bank.short|upper}",
     gold: debit,
   },
   {
