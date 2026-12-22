@@ -9,6 +9,7 @@ export const HINDI: Family[] = [
   {
     ...common,
     id: "hi-upi-sent",
+    root: "upi-sent",
     kind: "upi",
     money: "grocery",
     template:
@@ -18,6 +19,7 @@ export const HINDI: Family[] = [
   {
     ...common,
     id: "hi-upi-received",
+    root: "upi-received",
     kind: "upi",
     money: "person",
     template:
@@ -27,6 +29,7 @@ export const HINDI: Family[] = [
   {
     ...common,
     id: "hi-atm",
+    root: "atm",
     kind: "atm",
     money: "cash",
     template:
@@ -36,6 +39,7 @@ export const HINDI: Family[] = [
   {
     ...common,
     id: "hi-debit-card",
+    root: "hi-debit-card",
     kind: "card",
     money: "counter",
     template:
@@ -45,6 +49,7 @@ export const HINDI: Family[] = [
   {
     ...common,
     id: "hi-cash-deposit",
+    root: "cash-deposit",
     kind: "cash-deposit",
     money: "deposit",
     days: "working",
@@ -55,6 +60,7 @@ export const HINDI: Family[] = [
   {
     ...common,
     id: "hi-bill-autopay",
+    root: "bill-paid",
     kind: "autopay",
     money: "bill",
     template:

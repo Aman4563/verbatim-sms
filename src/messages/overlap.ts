@@ -13,8 +13,8 @@ export interface Overlap {
   /** The message, and what it shares wording with: another message, or the number of a source text. */
   a: string;
   b: string;
-  reason: "same wording" | "nearly the same" | "shared runs" | "copied run";
-  /** How many words in a row for a copied run. Otherwise the share of words or runs, from 0 to 1. */
+  reason: "same root" | "same wording" | "nearly the same" | "shared runs" | "copied run";
+  /** How many real words for a copied run. Otherwise the share of words or runs, from 0 to 1. */
   length: number;
 }
 
@@ -108,10 +108,12 @@ function wordChanges(a: string[], b: string[]): number {
 /**
  * Messages in `a` whose wording also stands in `b`: the same skeleton, at least 80% of its five-word
  * runs, or at least 85% of its words in the same order. The last rule is needed because one changed word
- * in the middle of 20 breaks 5 of the 16 runs. There is at most one finding per skeleton.
+ * in the middle of 20 breaks 5 of the 16 runs. A shared root counts too if the splits differ: it marks a
+ * translation, which no comparison of words can see. There is at most one finding per skeleton.
  */
 export function overlaps(a: Message[], b: Message[]): Overlap[] {
   const others = new Map<string, string>();
+  const roots = new Map(b.map((message) => [`${message.split}/${message.root}`, message]));
   for (const message of b) {
     const wording = skeletonOf(message);
     if (!others.has(wording)) others.set(wording, message.id);
@@ -127,6 +129,13 @@ export function overlaps(a: Message[], b: Message[]): Overlap[] {
     const wording = skeletonOf(message);
     if (seen.has(wording)) continue;
     seen.add(wording);
+    const related = [...roots.values()].find(
+      ({ root, split }) => root === message.root && split !== message.split,
+    );
+    if (related !== undefined) {
+      found.push({ a: message.id, b: related.id, reason: "same root", length: 1 });
+      continue;
+    }
     const same = others.get(wording);
     if (same !== undefined) {
       found.push({ a: message.id, b: same, reason: "same wording", length: 1 });
@@ -157,9 +166,9 @@ export function overlaps(a: Message[], b: Message[]): Overlap[] {
 }
 
 /**
- * Messages that share 8 or more words in a row with other text, such as a tool's test files. Masked
- * values count as words. One may stand for up to six words of the other text, so a name that we don't
- * know can't hide a copy, but a run must begin and end with a real word or a value in both.
+ * Messages that share 8 or more real words in a row with other text, such as a tool's test files. Values
+ * may stand between the words, but don't count. One may stand for up to six words of the other text, so
+ * a name that we don't know can't hide a copy.
  * `b` is the place of the text in `sources`. There is one finding per skeleton and source: the longest run.
  */
 export function copiedRuns(messages: Message[], sources: string[]): Overlap[] {
@@ -184,7 +193,7 @@ export function copiedRuns(messages: Message[], sources: string[]): Overlap[] {
       const runFrom = (i: number, j: number): number => {
         if (i >= mine.length || j >= theirs.length) return 0;
         if (mine[i] === theirs[j]) {
-          let longest = 1 + runFrom(i + 1, j + 1);
+          let longest = (mine[i] === MASK ? 0 : 1) + runFrom(i + 1, j + 1);
           if (mine[i] === MASK) longest = Math.max(longest, throughValue(i, j));
           return longest;
         }
@@ -196,7 +205,7 @@ export function copiedRuns(messages: Message[], sources: string[]): Overlap[] {
           // Two unknown values in a row would match anything.
           if (mine[i + 1] === theirs[j + skip]) after = Math.max(after, runFrom(i + 1, j + skip));
         }
-        return after === 0 ? 0 : 1 + after;
+        return after;
       };
       let longest = 0;
       mine.forEach((word, i) => {

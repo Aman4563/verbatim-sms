@@ -5,7 +5,7 @@ This page covers the 300 public messages in [`data/dev.jsonl`](../data/dev.jsonl
 ## Wording
 
 There are 60 wordings, called families. Each gives five messages that differ only in their values. They
-are in [`src/messages/families/dev`](../src/messages/families/dev).
+count as 42 independent ones ([below](#independent-wordings)). They are in [`src/messages/families/dev`](../src/messages/families/dev).
 
 - **Drafted with AI assistance**, then every message was read by the same assistant and corrected. No
   person has checked the wording or the labels yet.
@@ -19,12 +19,12 @@ are in [`src/messages/families/dev`](../src/messages/families/dev).
 Four web searches were made for background. Only their summaries were read, not the pages themselves,
 and no message text was taken from them. One page that each search found:
 
-| Topic                      | Page                                                                                                                                                 |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| What an alert must state   | [Reserve Bank directions](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=13543)                                                         |
-| UPI terms and mandates     | [NPCI circular](https://www.npci.org.in/uploads/UPI_Consolidated_Circular_f9c023a0ef.pdf)                                                            |
-| Sender names of banks      | [Real Check on bank SMS](https://realcheck.in/blog/how-to-spot-fake-bank-sms-india)                                                                  |
-| How sender names are built | [SMS Alert on the 2025 suffixes](https://kb.smsalert.co.in/knowledgebase/trai-mandates-header-suffixes-for-sms-new-rules-effective-from-may-6-2025/) |
+| Topic                      | Page                                                                                                                                                |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What an alert must state   | [Reserve Bank directions](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=13543)                                                        |
+| UPI terms and mandates     | [NPCI circular](https://www.npci.org.in/uploads/UPI_Consolidated_Circular_f9c023a0ef.pdf)                                                           |
+| Sender names of banks      | [Real Check on bank SMS](https://realcheck.in/blog/how-to-spot-fake-bank-sms-india)                                                                 |
+| How sender names are built | [SMS Alert on the 2025 endings](https://kb.smsalert.co.in/knowledgebase/trai-mandates-header-suffixes-for-sms-new-rules-effective-from-may-6-2025/) |
 
 ## Values
 
@@ -38,8 +38,22 @@ version and the seed, and CI rebuilds the file byte for byte.
   in `@examplebank`, `@exampleupi` or `@examplepay`, and links are under `.example`.
 - **Messages about fraud name no real bank or shop**, not even as the sender. Their bank is "Unnamed
   bank", so all 20 count as one bank in an interval by bank.
-- **Sender names** such as `VM-HDFCBK` are the usual short forms, written from general knowledge. We
-  confirmed only some of them. Since May 2025 real ones also end in a letter, as in `-S`. Ours don't.
+
+**Senders.** One looks like `VM-HDFCBK-T`: two letters for the phone network and region, the bank's
+name, and the kind of message.
+
+- **The ending follows the public rule.** The telecom regulator's
+  [amendment of 12 February 2025](https://www.trai.gov.in/sites/default/files/2025-02/Regulation_12022025.pdf)
+  asks for `-P` for promotional, `-S` for service, `-T` for transactional and `-G` for government messages.
+  It is also in the regulator's [consolidated text of May 2026](https://www.trai.gov.in/sites/default/files/2026-05/CA_21052026.pdf).
+- **One-time passwords end in `-T`, offers in `-P`, and reminders, requests and warnings in `-S`.**
+- **Alerts about a payment take `-T` or `-S` at random.** The rule calls them transactional within 30
+  minutes, but service if they carry service information. We don't know how each bank files them.
+- **Not verified per bank:** the bank's part, such as `HDFCBK`, is written from general knowledge, and we
+  confirmed only some. The two letters at the start are drawn at random.
+- **Messages about fraud** have the invented name `EXMPBK` or a phone number. So a tool that trusts only
+  senders it knows gets all 20 right without reading them. Results without any sender will be published as
+  well.
 
 **Banks.** There are 30. The three that the Reserve Bank calls systemically important are in all our test
 sets. A random draw from the other 27 set 8 apart for a closed test set and 4 for this one. The draw was
@@ -52,31 +66,23 @@ The wording was fixed in commit
 the check itself. Only then were the tools' files downloaded, on 2026-12-23. **No tool has been run on
 these messages.**
 
-**Rule:** no message may share 8 or more words in a row with a public file of a tool that we test. The check is
-stricter than it sounds. Values count as words, and one value may stand for up to six words of the other
-text. So "debited from # a/c # on #" is already 8.
+**Rule:** no message may share 8 or more real words in a row with a public file of a tool that we test.
+Amounts, dates, names and other values may stand between the words, but don't count. One value may stand
+for up to six words of the other text, so a name that we don't know can't hide a copy.
 
-Changes since then, each made only to end a shared run:
+Two families broke the rule and were reworded:
 
-| Family                | Reason                                                             |
-| --------------------- | ------------------------------------------------------------------ |
-| `en-card-lines`       | Same order of amount, card, shop and date                          |
-| `en-imps-out`         | Same order of account, receiver, time and date. Changed twice      |
-| `en-refund-card`      | Same order of amount, card and date                                |
-| `en-upi-qr`           | Same order of account, amount and date, and a similar closing line |
-| `en-upi-string`       | Same opening: amount, account, then the UPI string                 |
-| `en-upcoming-autopay` | Same phrase around the account and date. Changed twice             |
-| `en-fake-credit`      | Same order of amount, sender and date                              |
+| Family                | Reason                                       |
+| --------------------- | -------------------------------------------- |
+| `en-upi-qr`           | 10 words in a row, mostly the closing line   |
+| `en-upcoming-autopay` | 8 words in a row around the account and date |
 
-All seven moved away from an order of fields that some tool's files use, so this could count against those
-tools. If only real words counted, and not values, two of the seven would still have needed a change:
-`en-upi-qr` (10 words) and `en-upcoming-autopay` (8). In the wording now, no run has more than 5 real
-words. The original wording is in the commit above.
+For a while the check also counted values as words, and five more families were reworded:
+`en-card-lines`, `en-imps-out`, `en-refund-card`, `en-upi-string` and `en-fake-credit`. What they shared
+was mainly an order of fields that banks commonly use. Moving away from it could have disadvantaged tools
+that expect that order, so these five have their original wording again.
 
-One change was to values, not wording: cash deposits and cheques now fall only on days when a branch is
-open. It moved the date of six messages.
-
-**Result: no shared run of 8 words or more**, in any of these files:
+**Result: no shared run of 8 real words or more**, in any of these files:
 
 | Tool                   | Revision   | Files | SHA-256 of all files compared                                      |
 | ---------------------- | ---------- | ----- | ------------------------------------------------------------------ |
@@ -89,14 +95,65 @@ open. It moved the date of six messages.
 | altslate small         | `d923e79a` | 3     | `a452fcf4127cba9318100a9a7ae68f1d5b7d867a42fa8342fb378903e747a557` |
 | IndicFin-Edge v2       | `01ac17b0` | 4     | `c37e16ea86e1bff11fdce5a62b17f6def685ab2dbf88c5d2fbbc15dac0d3efd0` |
 
-- All text files count: source code, tests, data and pages. One file was skipped for its size, a
-  generated Android profile that lists class names.
+- All text files count: source code, tests, data and pages. Two were skipped for their
+  size: a generated Android profile that lists class names, and the word table of a language model.
 - For the two language models only the model pages could be compared. Their training messages are not
   part of the pinned files.
 - While we worked on this, our test runner once started some of the downloaded projects' own test files.
-  They never saw our messages, and the runner now ignores that folder.
+  They never saw our messages. The files are now kept as text inside data files, so nothing can start them.
 
 `npm run copy-check` repeats the check.
+
+## Corrections after the wording was fixed
+
+None of these came from what a tool did, because no tool had been run.
+
+| Where                                                  | Correction                                                                                                   |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `en-upi-qr`, `en-upcoming-autopay`                     | Reworded for the copy check, as above                                                                        |
+| `hi-reversal-pending`                                  | Grammar: "खाता XX… से" is now "खाते XX… से"                                                                     |
+| `hg-credit-plain`                                      | Grammar: "dwara UPI …" is now "UPI dwara … se"                                                               |
+| "Anand Medical and General", "Laxmi Sweets and Farsan" | The Hindi names were shorter than the Latin ones, and now match. This changed one message, `hi-debit-card-1` |
+| Cash deposits and cheques                              | Only on days when a branch is open. This moved the date of six messages                                      |
+| All bank senders                                       | Now end in `-T`, `-S` or `-P`                                                                                |
+| Labels of shops in Hindi letters                       | The Latin name is accepted too                                                                               |
+
+## Independent wordings
+
+Sixty families are not sixty independent tests. Some say the same in two or three languages, in nearly the
+same order. We read them side by side and gave those one **root**. Where it was a close call, they share
+one, because that gives the wider interval.
+
+| Root               | English                 | Hinglish          | Hindi                 |
+| ------------------ | ----------------------- | ----------------- | --------------------- |
+| `upi-lines`        | `en-upi-lines`          | `hg-upi-lines`    |                       |
+| `upi-received`     | `en-upi-received`       | `hg-upi-received` | `hi-upi-received`     |
+| `upi-credit`       | `en-upi-received-terse` | `hg-credit-plain` |                       |
+| `credit-card`      | `en-credit-card`        | `hg-credit-card`  |                       |
+| `atm`              | `en-atm`                | `hg-atm`          | `hi-atm`              |
+| `neft-out`         | `en-neft-out`           | `hg-neft-out`     |                       |
+| `salary`           | `en-salary`             | `hg-salary`       |                       |
+| `autopay-done`     | `en-autopay-done`       | `hg-autopay-done` |                       |
+| `refund`           | `en-refund-card`        | `hg-refund`       |                       |
+| `cash-deposit`     | `en-cash-deposit`       |                   | `hi-cash-deposit`     |
+| `upi-sent`         |                         | `hg-upi-sent`     | `hi-upi-sent`         |
+| `bill-paid`        |                         | `hg-bill-paid`    | `hi-bill-autopay`     |
+| `otp-shop`         | `en-otp-card`           | `hg-otp`          |                       |
+| `declined`         | `en-declined-card`      | `hg-declined-upi` |                       |
+| `reversal-pending` | `en-reversal-pending`   |                   | `hi-reversal-pending` |
+| `collect`          | `en-collect`            | `hg-collect`      |                       |
+
+The other 26 families each have a root of their own.
+
+| Messages             | Families | Roots |
+| -------------------- | -------- | ----- |
+| English              | 34       | 34    |
+| Hinglish             | 17       | 17    |
+| Hindi                | 9        | 9     |
+| English and Hinglish | 51       | 39    |
+| All                  | 60       | 42    |
+
+Intervals count roots, and the code refuses to count families. A root may be in one of our sets only.
 
 ## Overlap between our own sets
 
@@ -105,6 +162,6 @@ five-word runs, or 85% of its words in order, are in the other set. The second l
 changed word in the middle of 20 breaks 5 of 16 runs, so the first limit alone would miss it. The same
 test runs between the 60 families here, and finds nothing.
 
-**It can't see a translation.** Some Hinglish and Hindi families give the same facts in nearly the same
-order as an English one, such as money received by UPI. So the 60 families are less varied than their
-number suggests.
+**It can't see a translation.** That is what roots are for: a person or program that writes a new set
+has to compare its families with those here, in all three languages. If the same root is in two sets, the
+check reports it.

@@ -6,14 +6,14 @@ import { isScored, scoreMessage } from "../src/core/score.ts";
 import { assertRootsApart, build, DEV_SEED, type Family, toJsonl } from "../src/messages/build.ts";
 import { DEV_FAMILIES } from "../src/messages/families/dev/index.ts";
 import { debit, nothing } from "../src/messages/slots.ts";
-import { SHOPS } from "../src/messages/values.ts";
+import { type Named, SHOPS } from "../src/messages/values.ts";
 
 const messages = build(DEV_FAMILIES, DEV_SEED);
 /** Latin names of shops, with their names in Hindi letters. */
 const BRANDS = new Map<string, string>(
   Object.values(SHOPS)
-    .flatMap((group) => [...group.shops])
-    .map((shop) => [shop.name, shop.hi.normalize("NFC")]),
+    .flatMap((group): Named[] => [...group.shops])
+    .map((shop) => [shop.name, (shop.hi ?? "").normalize("NFC")]),
 );
 const count = <T>(items: T[], test: (item: T) => boolean) => items.filter(test).length;
 

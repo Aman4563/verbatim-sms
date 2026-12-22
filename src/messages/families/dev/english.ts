@@ -9,6 +9,7 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-upi-terse",
+    root: "en-upi-terse",
     kind: "upi",
     money: "food",
     template:
@@ -18,6 +19,7 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-upi-lines",
+    root: "upi-lines",
     kind: "upi",
     money: "person",
     template:
@@ -27,15 +29,17 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-upi-string",
+    root: "en-upi-string",
     kind: "upi",
     money: "grocery",
     template:
-      "{date|ddMmmyy} {time|HH:mm:ss} INR {amount|plain} {=Dr.} in A/c ..{acct.3}. UPI/DR/{ref}/{shop|upper}/{shop.vpa}/order. Bal INR {balance}CR. {bank}",
+      "{=Dr.} INR {amount|plain} A/c ..{acct.3} {date|ddMmmyy} {time|HH:mm:ss}. UPI/DR/{ref}/{shop|upper}/{shop.vpa}/order. Bal INR {balance}CR. {bank}",
     gold: debit,
   },
   {
     ...common,
     id: "en-upi-qr",
+    root: "en-upi-qr",
     kind: "upi",
     money: "grocery",
     template:
@@ -45,6 +49,7 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-upi-received",
+    root: "upi-received",
     kind: "upi",
     money: "person",
     template:
@@ -54,6 +59,7 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-upi-received-terse",
+    root: "upi-credit",
     kind: "upi",
     money: "transfer",
     template:
@@ -63,6 +69,7 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-credit-card",
+    root: "credit-card",
     kind: "card",
     money: "retail",
     template:
@@ -72,6 +79,7 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-debit-card-pos",
+    root: "en-debit-card-pos",
     kind: "card",
     money: "counter",
     template:
@@ -81,15 +89,17 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-card-lines",
+    root: "en-card-lines",
     kind: "card",
     money: "travel",
     template:
-      "Card used: {bank.short} xx{card.4}\nMerchant: {shop}\n{=Spent}: INR {amount|short}\nWhen: {date|dd-Mmm}, {time|h:mm A}\nDon't recognise it? Lock the card in the app.",
+      "{=Spent}: INR {amount|short}\nCard: {bank.short} xx{card.4}\nAt: {shop}\nOn: {date|dd-Mmm}, {time|h:mm A}\nDon't recognise it? Lock the card in the app.",
     gold: debit,
   },
   {
     ...common,
     id: "en-card-online",
+    root: "en-card-online",
     kind: "card",
     money: "retail",
     template:
@@ -99,6 +109,7 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-atm",
+    root: "atm",
     kind: "atm",
     money: "cash",
     template:
@@ -108,6 +119,7 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-atm-terse",
+    root: "en-atm-terse",
     kind: "atm",
     money: "cash",
     template:
@@ -117,6 +129,7 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-neft-out",
+    root: "neft-out",
     kind: "transfer",
     money: "supplier",
     template:
@@ -126,15 +139,17 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-imps-out",
+    root: "en-imps-out",
     kind: "transfer",
     money: "transfer",
     template:
-      "IMPS {ref} done, {date|d/MM/yy} {time|HH:mm}. We {=debited} INR {amount} from {bank.short} a/c -{acct.4} and sent it to {person}, a/c -{other.4}.",
+      "IMPS {ref}: INR {amount} {=debited} from {bank.short} a/c -{acct.4} and sent to {person}, a/c -{other.4}, at {time|HH:mm} on {date|d/MM/yy}.",
     gold: debit,
   },
   {
     ...common,
     id: "en-imps-in",
+    root: "en-imps-in",
     kind: "transfer",
     money: "transfer",
     template:
@@ -144,6 +159,7 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-salary",
+    root: "salary",
     kind: "salary",
     money: "salary",
     days: "month-end",
@@ -154,6 +170,7 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-autopay-done",
+    root: "autopay-done",
     kind: "autopay",
     money: "subscription",
     template:
@@ -163,6 +180,7 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-nach-emi",
+    root: "en-nach-emi",
     kind: "autopay",
     money: "lender",
     template:
@@ -172,15 +190,17 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-refund-card",
+    root: "refund",
     kind: "refund",
     money: "retail",
     template:
-      "Refund from {shop} is in. {bank.short} Card {card.4} {=credited} with Rs.{amount}, {date|dd-MM-yy}. This will show in your next statement.",
+      "Refund from {shop}: Rs.{amount} {=credited} to {bank.short} Card {card.4} on {date|dd-MM-yy}. This will show in your next statement.",
     gold: credit,
   },
   {
     ...common,
     id: "en-reversal-done",
+    root: "en-reversal-done",
     kind: "refund",
     money: "person",
     template:
@@ -190,6 +210,7 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-interest",
+    root: "en-interest",
     kind: "interest",
     money: "interest",
     days: "quarter-end",
@@ -200,6 +221,7 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-cheque",
+    root: "en-cheque",
     kind: "cheque",
     money: "cheque",
     days: "working",
@@ -210,6 +232,7 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-cash-deposit",
+    root: "cash-deposit",
     kind: "cash-deposit",
     money: "deposit",
     days: "working",

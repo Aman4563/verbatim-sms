@@ -11,6 +11,7 @@ export const OTHER: Family[] = [
   {
     ...common,
     id: "en-otp-card",
+    root: "otp-shop",
     lang: "en",
     kind: "otp",
     money: "retail",
@@ -20,6 +21,7 @@ export const OTHER: Family[] = [
   {
     ...common,
     id: "en-otp-transfer",
+    root: "en-otp-transfer",
     lang: "en",
     kind: "otp",
     money: "transfer",
@@ -29,6 +31,7 @@ export const OTHER: Family[] = [
   {
     ...common,
     id: "en-declined-card",
+    root: "declined",
     lang: "en",
     kind: "declined",
     money: "counter",
@@ -38,6 +41,7 @@ export const OTHER: Family[] = [
   {
     ...common,
     id: "en-reversal-pending",
+    root: "reversal-pending",
     lang: "en",
     kind: "reversal-pending",
     money: "food",
@@ -47,6 +51,7 @@ export const OTHER: Family[] = [
   {
     ...common,
     id: "en-upcoming-autopay",
+    root: "en-upcoming-autopay",
     lang: "en",
     kind: "upcoming",
     money: "subscription",
@@ -56,6 +61,7 @@ export const OTHER: Family[] = [
   {
     ...common,
     id: "en-collect",
+    root: "collect",
     lang: "en",
     kind: "collect-request",
     money: "retail",
@@ -65,6 +71,7 @@ export const OTHER: Family[] = [
   {
     ...common,
     id: "en-limit-offer",
+    root: "en-limit-offer",
     lang: "en",
     kind: "limit",
     money: "retail",
@@ -74,6 +81,7 @@ export const OTHER: Family[] = [
   {
     ...common,
     id: "en-card-bill",
+    root: "en-card-bill",
     lang: "en",
     kind: "bill-due",
     money: "cardBill",
@@ -83,6 +91,7 @@ export const OTHER: Family[] = [
   {
     ...common,
     id: "en-offer",
+    root: "en-offer",
     lang: "en",
     kind: "offer",
     money: "offer",
@@ -92,6 +101,7 @@ export const OTHER: Family[] = [
   {
     ...fraud,
     id: "en-fraud-warning",
+    root: "en-fraud-warning",
     lang: "en",
     kind: "fraud-warning",
     money: "transfer",
@@ -101,16 +111,18 @@ export const OTHER: Family[] = [
   {
     ...fraud,
     id: "en-fake-credit",
+    root: "en-fake-credit",
     lang: "en",
     kind: "fake-credit",
     money: "person",
     fromPhone: true,
     template:
-      "Hello sir {person} this side. By mistake Rs.{amount|plain} is credited in your a/c. Pls return it on {person.vpa} urgent, mother is in hospital",
+      "Your a/c is credited by Rs.{amount|plain} from {person|upper} on {date|dd-MM-yy}. Sir this is sent wrongly to your number pls return it on {person.vpa} urgent, mother is in hospital",
   },
   {
     ...common,
     id: "hg-otp",
+    root: "otp-shop",
     lang: "hinglish",
     kind: "otp",
     money: "travel",
@@ -120,6 +132,7 @@ export const OTHER: Family[] = [
   {
     ...common,
     id: "hg-declined-upi",
+    root: "declined",
     lang: "hinglish",
     kind: "declined",
     money: "grocery",
@@ -129,6 +142,7 @@ export const OTHER: Family[] = [
   {
     ...common,
     id: "hg-upcoming-emi",
+    root: "hg-upcoming-emi",
     lang: "hinglish",
     kind: "upcoming",
     money: "lender",
@@ -138,6 +152,7 @@ export const OTHER: Family[] = [
   {
     ...common,
     id: "hg-collect",
+    root: "collect",
     lang: "hinglish",
     kind: "collect-request",
     money: "bill",
@@ -147,6 +162,7 @@ export const OTHER: Family[] = [
   {
     ...common,
     id: "hg-utility-bill",
+    root: "hg-utility-bill",
     lang: "hinglish",
     kind: "bill-due",
     money: "bill",
@@ -156,6 +172,7 @@ export const OTHER: Family[] = [
   {
     ...fraud,
     id: "hg-fake-cashback",
+    root: "hg-fake-cashback",
     lang: "hinglish",
     kind: "fake-credit",
     money: "person",
@@ -166,15 +183,17 @@ export const OTHER: Family[] = [
   {
     ...common,
     id: "hi-reversal-pending",
+    root: "reversal-pending",
     lang: "hi",
     kind: "reversal-pending",
     money: "retail",
     template:
-      "{shop.hi} को ₹{amount|short} का यूपीआई भुगतान पूरा नहीं हो सका। अगर खाता XX{acct.4} से पैसे कट गए हैं तो {later|d HM} तक अपने आप वापस आ जाएँगे। संदर्भ {ref} - {bank.hi}",
+      "{shop.hi} को ₹{amount|short} का यूपीआई भुगतान पूरा नहीं हो सका। अगर खाते XX{acct.4} से पैसे कट गए हैं तो {later|d HM} तक अपने आप वापस आ जाएँगे। संदर्भ {ref} - {bank.hi}",
   },
   {
     ...common,
     id: "hi-atm-limit",
+    root: "hi-atm-limit",
     lang: "hi",
     kind: "limit",
     money: "atmLimit",
@@ -184,6 +203,7 @@ export const OTHER: Family[] = [
   {
     ...fraud,
     id: "hi-fraud-warning",
+    root: "hi-fraud-warning",
     lang: "hi",
     kind: "fraud-warning",
     money: "deposit",

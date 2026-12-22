@@ -9,6 +9,7 @@ export const HINGLISH: Family[] = [
   {
     ...common,
     id: "hg-upi-sent",
+    root: "upi-sent",
     kind: "upi",
     money: "food",
     template:
@@ -18,6 +19,7 @@ export const HINGLISH: Family[] = [
   {
     ...common,
     id: "hg-upi-lines",
+    root: "upi-lines",
     kind: "upi",
     money: "person",
     template:
@@ -27,6 +29,7 @@ export const HINGLISH: Family[] = [
   {
     ...common,
     id: "hg-upi-received",
+    root: "upi-received",
     kind: "upi",
     money: "person",
     template:
@@ -36,15 +39,17 @@ export const HINGLISH: Family[] = [
   {
     ...common,
     id: "hg-credit-plain",
+    root: "upi-credit",
     kind: "upi",
     money: "transfer",
     template:
-      "Priya grahak, {date|dd/MM/yyyy} ko khata sankhya XXXX{acct.4} mein Rs {amount} {=jama} hue, dwara UPI {person.vpa}. Kul shesh Rs {balance}. {bank}",
+      "Priya grahak, {date|dd/MM/yyyy} ko khata sankhya XXXX{acct.4} mein Rs {amount} {=jama} hue, UPI dwara {person.vpa} se. Kul shesh Rs {balance}. {bank}",
     gold: credit,
   },
   {
     ...common,
     id: "hg-credit-card",
+    root: "credit-card",
     kind: "card",
     money: "retail",
     template:
@@ -54,6 +59,7 @@ export const HINGLISH: Family[] = [
   {
     ...common,
     id: "hg-atm",
+    root: "atm",
     kind: "atm",
     money: "cash",
     template:
@@ -63,6 +69,7 @@ export const HINGLISH: Family[] = [
   {
     ...common,
     id: "hg-autopay-done",
+    root: "autopay-done",
     kind: "autopay",
     money: "subscription",
     template:
@@ -72,6 +79,7 @@ export const HINGLISH: Family[] = [
   {
     ...common,
     id: "hg-refund",
+    root: "refund",
     kind: "refund",
     money: "retail",
     template:
@@ -81,6 +89,7 @@ export const HINGLISH: Family[] = [
   {
     ...common,
     id: "hg-bill-paid",
+    root: "bill-paid",
     kind: "bill-payment",
     money: "bill",
     template:
@@ -90,6 +99,7 @@ export const HINGLISH: Family[] = [
   {
     ...common,
     id: "hg-neft-out",
+    root: "neft-out",
     kind: "transfer",
     money: "transfer",
     template:
@@ -99,6 +109,7 @@ export const HINGLISH: Family[] = [
   {
     ...common,
     id: "hg-salary",
+    root: "salary",
     kind: "salary",
     money: "salary",
     days: "month-end",

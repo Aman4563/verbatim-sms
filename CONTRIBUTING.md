@@ -32,6 +32,9 @@ The public messages are built by code, so never edit `data/dev.jsonl` by hand. C
 downloads the tools' public files into `.cache/` and compares the wording with them. Never change a
 wording because of what a tool made of it.
 
+Each family needs a `root`. If it says the same as a family in another language, in nearly the same
+order, give both the same one. Otherwise repeat its own ID. A root may be in one set of messages only.
+
 ## Connecting a tool
 
 Pass on what the tool returns, even if it looks wrong. Scoring marks a value that can't be used as

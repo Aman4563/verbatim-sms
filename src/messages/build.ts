@@ -3,6 +3,7 @@ import { randomFrom } from "./random.ts";
 import { credit, type Days, fillTemplate, makeScene, type Slot } from "./slots.ts";
 import {
   BANKS,
+  endingsFor,
   type MoneyKind,
   NETWORKS,
   type ShopGroup,
@@ -13,6 +14,11 @@ import {
 /** One phrasing with one order of fields. Its messages differ only in their values. */
 export interface Family {
   id: string;
+  /**
+   * The family's own ID, or one that it shares with families in other languages that say the same in
+   * nearly the same order. Set by reading, because no program can compare languages.
+   */
+  root: string;
   split: "dev" | "sealed";
   lang: Lang;
   kind: string;
@@ -28,7 +34,7 @@ export interface Family {
 }
 
 /** Goes up whenever the same family and seed would give another message. */
-const VERSION = 1;
+const VERSION = 2;
 export const DEV_SEED = 20261223;
 export const PER_FAMILY = 5;
 
@@ -49,12 +55,16 @@ export function fill(
   const direction = family.gold === credit ? "credit" : "debit";
   const { text, slots } = fillTemplate(family.template, scene, direction);
   const phone = `+91${scene.values.phone}`;
-  const sender = `${random.pick(NETWORKS)}-${bank?.sender ?? UNNAMED_SENDER}`;
+  const network = random.pick(NETWORKS);
+  const gold = family.gold(slots);
+  const ending = random.pick(endingsFor(family.kind, gold.direction !== "none"));
+  const sender = `${network}-${bank?.sender ?? UNNAMED_SENDER}-${ending}`;
   return {
     message: {
       id: `${family.id}-${index + 1}`,
       split: family.split,
       family: family.id,
+      root: family.root,
       bank: name ?? UNNAMED_BANK,
       reservedBank: bank !== null && bank.set !== "both",
       lang: family.lang,
@@ -62,14 +72,24 @@ export function fill(
       sender: family.fromPhone ? phone : sender,
       text,
       receivedOn: scene.sentOn,
-      gold: family.gold(slots),
+      gold,
       origin: `generator ${VERSION}, seed ${seed}`,
     },
     slots,
   };
 }
 
+/** Fail if two splits share a root, because then neither tests new wording. */
+export function assertRootsApart(families: Family[]): void {
+  const splitOf = new Map<string, string>();
+  for (const { root, split } of families) {
+    if ((splitOf.get(root) ?? split) !== split) throw new Error(`root "${root}" is in two splits`);
+    splitOf.set(root, split);
+  }
+}
+
 export function build(families: Family[], seed: number): Message[] {
+  assertRootsApart(families);
   return families.flatMap((family) =>
     Array.from({ length: PER_FAMILY }, (_, index) => fill(family, seed, index).message),
   );

@@ -14,7 +14,7 @@ export interface Bank {
   name: string;
   short: string;
   hi: string;
-  /** The part of the sender after the two letters for the phone network. */
+  /** The sender without the two letters for the phone network and the ending. Not checked per bank. */
   sender: string;
   /** Which of our test sets may use it. */
   set: "both" | "dev" | "sealed";
@@ -108,7 +108,7 @@ export const SHOPS = {
       ["Haldiram's", "हल्दीराम"],
       ["Annapurna Tiffin Centre", "अन्नपूर्णा टिफ़िन सेंटर"],
       ["Green Chilli Restaurant", "ग्रीन चिली रेस्टोरेंट"],
-      ["Laxmi Sweets and Farsan", "लक्ष्मी स्वीट्स"],
+      ["Laxmi Sweets and Farsan", "लक्ष्मी स्वीट्स एंड फरसाण"],
     ),
   },
   grocery: {
@@ -156,7 +156,7 @@ export const SHOPS = {
       ["Apollo Pharmacy", "अपोलो फ़ार्मेसी"],
       ["Highway Star Fuels", "हाईवे स्टार फ्यूल्स"],
       ["Trends", "ट्रेंड्स"],
-      ["Anand Medical and General", "आनंद मेडिकल"],
+      ["Anand Medical and General", "आनंद मेडिकल एंड जनरल"],
       ["PVR Inox", "पीवीआर आइनॉक्स"],
       ["More Supermarket", "मोर सुपरमार्केट"],
     ),
@@ -263,5 +263,16 @@ export const PLACES: readonly Named[] = named(
 export const ID_ENDINGS = ["examplebank", "exampleupi", "examplepay"] as const;
 export const HELPLINE = "1800 000 0000";
 export const LINKS = ["claim-reward", "cashback-desk", "kyc-refund"] as const;
+/**
+ * The letter that ends a sender: transactional, service or promotional. The rule counts alerts about a
+ * payment that was just made as transactional, but as service if they come later or carry other
+ * information. We can't know how each bank files its alerts, so those take either. See the sources in
+ * docs/provenance.md.
+ */
+export function endingsFor(kind: string, payment: boolean): readonly ("T" | "S" | "P")[] {
+  if (kind === "offer") return ["P"];
+  if (kind === "otp") return ["T"];
+  return payment || kind === "declined" || kind === "reversal-pending" ? ["T", "S"] : ["S"];
+}
 /** Phone network and region: the two letters before a sender. */
 export const NETWORKS = ["VM", "AX", "JD", "VK", "AD", "BP", "TM", "JM", "VA", "CP"] as const;

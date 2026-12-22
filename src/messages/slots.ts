@@ -22,6 +22,8 @@ export interface Slot extends Span {
   /** Paise for money, an ISO date for dates, otherwise the text itself. */
   value: string;
   text: string;
+  /** The Latin name of a shop that the text writes in Hindi letters. */
+  latin?: string;
 }
 
 /**
@@ -253,6 +255,8 @@ export function fillTemplate(
       const value = (count === undefined ? whole : whole.slice(-Number(count))).normalize("NFC");
       const written = write(name, value, style || undefined).normalize("NFC");
       slot = { name: digits ?? name, value, text: deva ? toDevanagari(written) : written };
+      const latin = scene.values.shop;
+      if (name === "shop.hi" && latin !== undefined) slot.latin = latin;
     }
     slots.push({ ...slot, start: text.length, end: text.length + slot.text.length });
     text += slot.text;
@@ -275,7 +279,11 @@ function payment(direction: "debit" | "credit", slots: Slot[]): Gold {
     direction,
     amountPaise: amounts[0] === undefined ? null : Number(amounts[0].value),
     accountTail: unique(accounts.map(({ value }) => value)),
-    counterparty: unique(payees.map(({ text }) => text)),
+    // A brand has a Latin name of its own. A person's name counts only as written.
+    counterparty: unique([
+      ...payees.map(({ text }) => text),
+      ...payees.flatMap(({ latin }) => latin ?? []),
+    ]),
     spans: {
       direction: spansOf(slots.filter(({ name }) => name === "said")),
       amountPaise: spansOf(amounts),

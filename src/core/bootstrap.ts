@@ -2,13 +2,14 @@
  * Intervals for messages that come in groups.
  *
  * Messages of one family share their wording, so a tool tends to get all of them right or all of
- * them wrong. What counts is therefore the number of families, not of messages.
+ * them wrong. Families of one root are close translations of each other, so they count once too. What
+ * counts is therefore the number of roots, not of families or messages.
  *
  * For one tool, an interval is the widest of three:
  * - a percentile bootstrap that redraws whole clusters within each stratum;
  * - the exact interval for a share, with one try per cluster;
  * - the exact bound in `worstLoss`, which matters if clusters differ much in size.
- * The bootstrap alone claims too much when nearly every cluster has the same outcome: 40 families
+ * The bootstrap alone claims too much when nearly every cluster has the same outcome: 40 clusters
  * that are all right would give 100% to 100%.
  *
  * For the difference between two tools it is a Student's t interval on the differences per cluster,
@@ -245,7 +246,7 @@ export function pairedInterval(
     .map((row) => {
       const other = others.get(row.id) as IntervalRow;
       if (other.cluster !== row.cluster || other.stratum !== row.stratum) {
-        throw new Error(`message ${row.id} is not in the same family or bank in both`);
+        throw new Error(`message ${row.id} is not in the same root or bank in both`);
       }
       return { ...row, value: row.value - other.value };
     });
@@ -260,22 +261,33 @@ export function pairedInterval(
 }
 
 /**
- * Rows for an interval by family or by bank. The caller doesn't choose strata, because the right ones
- * depend on the clusters. A family is either a payment or not, so the two kinds are drawn apart. A
- * bank has both, so all banks are drawn together. Rows from anywhere else are refused, and so are
- * messages that have no fair answer.
+ * Rows for an interval by root or by bank. There is no way to ask for families, because they would make
+ * an interval too narrow. The caller doesn't choose strata, because the right ones depend on the
+ * clusters. A root is either a payment or not, so the two kinds are drawn apart. A bank has both, so
+ * all banks are drawn together. Rows from anywhere else are refused, and so are messages that have no
+ * fair answer.
  */
 export function intervalRows(
   items: { message: Message; value: number }[],
-  by: "family" | "bank",
+  by: "root" | "bank",
 ): IntervalRow[] {
+  if (by !== "root" && by !== "bank") throw new Error('rows are made by "root" or "bank" only');
+  const splitOf = new Map<string, string>();
   return items.map(({ message, value }) => {
     if (!isScored(message)) throw new Error(`message ${message.id} can't be scored`);
+    if (by === "root") {
+      if (typeof message.root !== "string" || message.root.trim() === "") {
+        throw new Error(`message ${message.id} has no root`);
+      }
+      const split = splitOf.get(message.root) ?? message.split;
+      if (split !== message.split) throw new Error(`root ${message.root} is in two sets`);
+      splitOf.set(message.root, split);
+    }
     const kind = message.gold.direction === "none" ? "other" : "payment";
     const row: IntervalRow =
       by === "bank"
         ? { id: message.id, cluster: message.bank, stratum: "all", value }
-        : { id: message.id, cluster: message.family, stratum: kind, value };
+        : { id: message.id, cluster: message.root, stratum: kind, value };
     madeRows.add(Object.freeze(row));
     return row;
   });

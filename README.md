@@ -38,13 +38,21 @@ offers, fraud warnings, fake credits and the like.
   real message. `npm run dev-set -- --check` rebuilds the file and compares it.
 - **The labels were generated together with the messages** and have not yet been checked by a person.
 - **The wording was fixed before any tool's files were downloaded**, and no tool had been run on it. It
-  was then compared with those files, and seven wordings were changed.
+  was then compared with those files, and two wordings were changed.
   [How the messages were made](docs/provenance.md) has the details.
+- **The 60 wordings count as 42.** Some say the same in two or three languages, so they are not
+  independent, and intervals count them once. English and Hinglish together have 39.
 
 ## What it can't show
 
 All messages in the benchmark are invented. The scores will not say how a tool does on a real inbox.
 Payment IDs, phone numbers and links have made-up endings, which is less realistic.
+
+**Senders are plausible, not verified.** We haven't checked the sender name of each bank.
+
+**Messages about fraud are easy for some tools.** They name no real bank, so their sender is a phone
+number or an invented name. A tool that trusts only senders it knows gets these 20 right without reading
+them. Results without any sender will be published as well.
 Nobody's real messages are collected, asked for or stored.
 
 ## Licence

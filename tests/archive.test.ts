@@ -1,13 +1,16 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { filesInArchive } from "../scripts/archive.ts";
+
+let folder = "";
+afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
 test("an archive is read in memory, with long and Hindi names, and without its top folder", () => {
   const cache = join(import.meta.dirname, "..", ".cache");
   mkdirSync(cache, { recursive: true });
-  const folder = mkdtempSync(join(cache, "archive-test-"));
+  folder = mkdtempSync(join(cache, "archive-test-"));
   const files: Record<string, string> = {
     "a.txt": "one\n",
     "empty.txt": "",
@@ -22,11 +25,13 @@ test("an archive is read in memory, with long and Hindi names, and without its t
   // GNU tar and the one on a Mac both know these two.
   for (const format of ["pax", process.platform === "darwin" ? "gnutar" : "gnu"]) {
     const archive = join(folder, `${format}.tar.gz`);
-    execFileSync("tar", ["-czf", archive, `--format=${format}`, "-C", folder, "top"]);
+    execFileSync("tar", ["-czf", archive, `--format=${format}`, "-C", folder, "top"], {
+      // Otherwise a Mac adds a file of its own for each of ours.
+      env: { ...process.env, COPYFILE_DISABLE: "1" },
+    });
     const read = filesInArchive(readFileSync(archive));
     expect(
       Object.fromEntries(read.map(({ path, data }) => [path.normalize("NFC"), String(data)])),
     ).toEqual(files);
   }
-  rmSync(folder, { recursive: true });
 });
