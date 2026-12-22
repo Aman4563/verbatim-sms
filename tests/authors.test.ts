@@ -31,10 +31,17 @@ describe("authors", () => {
     ["committer name on a website merge", { cn: "Someone Else", ce: "noreply@github.com" }],
     ["website address as author", { an: "GitHub", ae: "noreply@github.com" }],
     ["co-author", { body: "Add it\n\nco-authored-by: X <x@example.com>\n" }],
+    ["sign-off", { body: "Add it\n\nSigned-off-by: X <x@example.com>\n" }],
+    ["reviewer", { body: "Add it\n\nreviewed-by: X <x@example.com>\n" }],
     ["co-author name", { body: `Add it\n\nCo-authored-by: Someone Else <${OWNER}>\n` }],
     ["co-author without an email", { body: "Add it\n\nCo-Authored-By: Aman4563\n" }],
   ])("a foreign %s is flagged", (_, changes) => {
     expect(authorProblems(record(changes))).toHaveLength(1);
+  });
+
+  test("the owner's own sign-off passes, and so does ordinary text", () => {
+    const body = `Reviewed by eye\n\nSigned-off-by: Aman4563 <${OWNER}>\n`;
+    expect(authorProblems(record({ body }))).toEqual([]);
   });
 
   test("the owner as co-author passes", () => {

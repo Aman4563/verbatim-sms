@@ -3,7 +3,8 @@
  *
  * Usage: node scripts/authors.ts [git log revision arguments, default HEAD]
  *
- * Authors and co-authors must have the owner's name and email. Committers may also be
+ * Authors, co-authors and people named in lines such as "Signed-off-by" must have the owner's name and
+ * email. Committers may also be
  * "GitHub <noreply@github.com>", which GitHub writes on merges made on the website.
  * Unreadable or empty history is an error, not a pass.
  */
@@ -16,6 +17,10 @@ export const OWNER_EMAILS: readonly string[] = [
 // The account name, and the profile name that GitHub writes on merges made on the website.
 const OWNER_NAMES: readonly string[] = ["Aman4563", "Aman Yadav"];
 const FORMAT = "%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%B%x1e";
+
+// Lines at the end of a commit message that credit a person.
+const TRAILER =
+  /^[ \t]*((?:co-authored|co-developed|signed-off|reviewed|acked|approved|tested|reported|suggested|helped)-by):(.*)$/gim;
 
 const isOwner = (name: string, email: string) =>
   OWNER_NAMES.includes(name) && OWNER_EMAILS.includes(email.toLowerCase());
@@ -55,10 +60,10 @@ export function authorProblems(log: string): string[] {
     if (!isOwner(committerName, committer) && !isWebsite(committerName, committer)) {
       found.push(`${commit}: committer ${committerName} <${committer}> is not the owner`);
     }
-    for (const [, person = ""] of message.matchAll(/^[ \t]*co-authored-by:(.*)$/gim)) {
+    for (const [, role = "", person = ""] of message.matchAll(TRAILER)) {
       const [, name = "", email = ""] = /^\s*([^<>]*?)\s*<([^<>]*)>\s*$/.exec(person) ?? [];
       if (!isOwner(name, email)) {
-        found.push(`${commit}: co-author ${person.trim()} is not the owner`);
+        found.push(`${commit}: ${role}: ${person.trim()} is not the owner`);
       }
     }
     return found;

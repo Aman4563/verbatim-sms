@@ -15,6 +15,9 @@ describe("public text", () => {
       "first paragraph after a badge and a quote",
       "# One\n\n![CI](b.svg)\n\n> Status\n\nBy OpenAI.",
     ],
+    ["a small model", "# Phi-4 reads SMS\n\nText."],
+    ["an Indian model", "# Sarvam\n\nText."],
+    ["an encoder", "# One\n\nBuilt on mmBERT-small."],
     ["a published SMS model", "# IndicFin-Edge on a phone\n\nText."],
   ])("a model brand is rejected in: %s", (_, text) => {
     expect(check(text)).toHaveLength(1);
@@ -24,7 +27,7 @@ describe("public text", () => {
     ["later text", "# One\n\nText.\n\nQwen is in the table."],
     ["H4", "# One\n\nText.\n\n#### Qwen\n"],
     ["a code block", "# One\n\n```\n# Qwen\n```\n\nText."],
-    ["other words", "# Maxair and the llamas\n\nText."],
+    ["other words", "# Maxair, Philip and the llamas\n\nText."],
   ])("a model brand is allowed in: %s", (_, text) => {
     expect(check(text)).toEqual([]);
   });
@@ -43,6 +46,16 @@ describe("public text", () => {
     "the **best** parser",
     "the best and fastest parsers",
     "state-of-the-art",
+    "the most accurate parser",
+    "India's #1 parser",
+    "India's most popular SMS parser",
+    "Most accurate parser",
+    "the No. 1 benchmark",
+    "The first, and only, benchmark",
+    "the fastest SMS parser",
+    "the best parser in India",
+    "the best parser on the market",
+    "the only parser in this table",
   ])("a claim is rejected: %s", (claim) => {
     expect(check(`# One\n\n${claim}`)).toHaveLength(1);
   });
@@ -57,6 +70,14 @@ describe("public text", () => {
     "First run the benchmark.",
     "The first number after the rupee sign. A parser reads it.",
     "The benchmark comes first.",
+    "The best parser in this table scored 71%.",
+    "The best parser here is wrong on 3 of 10 messages.",
+    "The most accurate parser we tested got 71%.",
+    "We only benchmark open tools.",
+    "It can only benchmark open tools.",
+    "Most parsers miss the name.",
+    "Most Indian bank SMS parsers miss the name.",
+    "First, parsers read the amount.",
   ])("ordinary wording passes: %s", (text) => {
     expect(check(`# One\n\n${text}`)).toEqual([]);
   });
@@ -96,6 +117,11 @@ describe("unearned claims", () => {
     "verified\nlabels",
     "checked by hand",
     "manually verified",
+    "reviewed by hand",
+    "verified by a person",
+    "human-reviewed",
+    "not only hand-checked",
+    "not generated but hand-checked",
   ])("%s needs checked labels", (claim) => {
     const text = `# One\n\nThese are ${claim}.`;
     expect(checkPublicText("README.md", text, "generated")).toHaveLength(1);
@@ -103,8 +129,34 @@ describe("unearned claims", () => {
     expect(checkPublicText("README.md", text, "checked")).toEqual([]);
   });
 
-  test("the honest wording passes", () => {
-    const honest = "Labels generated together with the messages, not yet checked by a person.";
+  test.each([
+    "Labels generated together with the messages, not yet checked by a person.",
+    "The labels are not hand-checked.",
+    "The labels aren't hand-checked.",
+    "The labels have not been reviewed by hand.",
+    "The labels were never fully human-checked.",
+  ])("honest wording passes: %s", (honest) => {
     expect(check(`# One\n\n${honest}`)).toEqual([]);
+  });
+
+  test("a whole claim about labels is caught", () => {
+    expect(check("# One\n\nEvery label was reviewed by hand.")).toHaveLength(1);
+  });
+});
+
+describe("package.json", () => {
+  const describing = (description: string) => JSON.stringify({ name: "x", description });
+
+  test("its description is checked like a page's opening", () => {
+    expect(check(describing("The best parser"), "package.json")).toHaveLength(1);
+    expect(check(describing("Built with Qwen"), "package.json")).toHaveLength(1);
+    expect(check(describing("Hand-checked"), "package.json")).toHaveLength(1);
+    expect(check(describing("Reads bank SMS"), "package.json")).toEqual([]);
+    expect(check("{}", "package.json")).toEqual([]);
+  });
+
+  test("the rest of it is not prose", () => {
+    const text = JSON.stringify({ scripts: { "task-2": "x" }, description: "Fine" });
+    expect(check(text, "package.json")).toEqual([]);
   });
 });
