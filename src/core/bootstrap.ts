@@ -3,7 +3,8 @@
  *
  * Messages of one family share their wording, so a tool tends to get all of them right or all of
  * them wrong. Each resample therefore draws whole clusters, with replacement, as many as there are.
- * It does so within each stratum, so the mix of payments and other messages never changes.
+ * It does so within each stratum, so the number of payment families and other families never changes.
+ * The number of messages can, if families differ in size.
  *
  * If every cluster has the same outcome, no resample can differ and the interval has no width. That
  * means "no variation was seen", not "no uncertainty".
