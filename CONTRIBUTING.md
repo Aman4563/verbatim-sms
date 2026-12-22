@@ -43,8 +43,8 @@ A new name also goes into `tests/names.test.ts`.
 ## Checking the labels
 
 `npm run check -- dev` opens a page on your own computer that shows one message and its label at a time.
-Enter means right, E fixes, U is unsure and Z undoes. You can close it at any time.
-[labels/README.md](labels/README.md) explains the file it writes. To try the page without leaving
+Enter means right, E fixes, U is unsure and Z undoes. You can close it at any time, and only one can run at
+once. [labels/README.md](labels/README.md) explains the file it writes and when the labels count as checked. To try the page without leaving
 answers in `labels/`, add `--folder .cache/try`.
 
 `npm run test:page` tests that page in a browser. It needs `npx playwright install chromium` once.
