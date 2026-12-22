@@ -33,10 +33,10 @@ const MOBILE = new RegExp(
   "g",
 );
 const CARD = new RegExp(
-  String.raw`${START}(?:(\d{4})(?:${GAP})?(\d{4})(?:${GAP})?(\d{4})(?:${GAP})?(\d{4})|3[47]\d{2}(?:${GAP})?\d{6}(?:${GAP})?\d{5})${END}`,
+  String.raw`${START}(?:\d{4}(?:(?:${GAP})?\d{4}){3}|3[47]\d{2}(?:${GAP})?\d{6}(?:${GAP})?\d{5})${END}`,
   "g",
 );
-const YEAR = /^(?:19|20)\d\d$/;
+const FOUR_YEARS = /^(?:(?:19|20)\d\d\D*){4}$/;
 const ADDRESS = /[\p{L}\p{M}\p{N}._%+'-]( ?)@([a-z][\w.-]*)(\/?)/giu;
 const FILE_HASH = /\b(?=\d*[a-f])[\da-f]{32,}\b/gi;
 
@@ -67,14 +67,11 @@ function plainText(text: string): string {
 
 export function scanPrivacy(text: string): Finding[] {
   const found: { pattern: Pattern; index: number }[] = [];
-  let plain = plainText(text);
-  // Blank out each card, so that part of it isn't also taken for a mobile number.
-  plain = plain.replace(CARD, (card, ...rest) => {
-    const groups = rest.slice(0, 4) as (string | undefined)[];
-    if (groups.every((group) => group !== undefined && YEAR.test(group))) return card;
-    found.push({ pattern: "card", index: rest[4] as number });
-    return "#".repeat(card.length);
-  });
+  const plain = plainText(text);
+  for (const { index, 0: card } of plain.matchAll(CARD)) {
+    // Four years in a row are not a card.
+    if (!FOUR_YEARS.test(card)) found.push({ pattern: "card", index });
+  }
   for (const { index } of plain.matchAll(MOBILE)) found.push({ pattern: "mobile", index });
   for (const match of plain.matchAll(ADDRESS)) {
     const spaced = match[1] === " ";
