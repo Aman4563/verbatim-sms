@@ -64,7 +64,9 @@ export function inWords(gold: Gold, kind: string): Words {
   }
   const out = gold.direction === "debit";
   const [account, ...accounts] = gold.accountTail;
-  const [name, ...names] = gold.counterparty;
+  // A name says more than a payment ID, so it comes first.
+  const isId = (form: string) => form.includes("@");
+  const [name, ...names] = gold.counterparty.toSorted((a, b) => Number(isId(a)) - Number(isId(b)));
   const parts: Part[] = [
     gold.amountPaise === null
       ? { text: "An amount that isn't given" }

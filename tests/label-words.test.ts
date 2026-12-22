@@ -37,6 +37,7 @@ describe("a label in plain words", () => {
     ["en-upi-qr-1", "Rs 2,903.50 left account ending 13, paid to zepto@exampleupi"],
     ["en-salary-1", "Rs 1,14,710 arrived in account ending 6951, from Bluepeak Logistics"],
     ["en-autopay-done-1", "Rs 599 left the account (no number shown), paid to Spotify"],
+    ["en-upi-trf-vpa-1", "Rs 429.50 left account ending 5112, paid to SHREE GANESH KIRANA"],
     ["en-atm-1", "Rs 5,000 left account ending 2423, no name given"],
     ["en-otp-card-1", "Not a payment"],
   ])("%s", (id, sentence) => {
@@ -90,6 +91,15 @@ describe("what changed since the last message", () => {
       }
     }
   });
+});
+
+test("dates, times and amounts are not offered as accounts", () => {
+  const text = "A/c XX5422, 31/03/2026 14:52 Rs 1,200.50 card 9181234 xx77.";
+  expect(accountsIn(text).map(({ start, end }) => text.slice(start, end))).toEqual([
+    "5422",
+    "1234",
+    "77",
+  ]);
 });
 
 describe("fixing a label", () => {

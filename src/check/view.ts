@@ -1,4 +1,5 @@
 /** What the page gets to show. It follows from the answers alone, so a reload changes nothing. */
+import { relative } from "node:path";
 import type { Gold } from "../core/types.ts";
 import { draftOf } from "./fix.ts";
 import { accountsIn, amountsIn, changesFrom, wordsIn } from "./places.ts";
@@ -54,7 +55,7 @@ export function viewOf(
   const status = item === null ? statusFrom(source, lines) : null;
   return {
     split,
-    file,
+    file: relative(process.cwd(), file),
     done: answers.length,
     total: messages.length,
     blocks: blocksOf(messages).length,

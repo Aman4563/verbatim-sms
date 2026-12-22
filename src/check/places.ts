@@ -14,9 +14,17 @@ export const amountsIn = (text: string): Span[] =>
     ({ start, end }) => toPaise(text.slice(start, end)) !== null,
   );
 
-/** Every run of two or more digits, or its last four. */
+/**
+ * Every run of two or more digits, or its last four. Numbers with a dot, a comma, a colon or a slash inside
+ * are amounts, times and dates, so their parts are left out.
+ */
 export const accountsIn = (text: string): Span[] =>
-  found(text, /\p{Nd}{2,}/gu).map(({ start, end }) => ({ start: Math.max(start, end - 4), end }));
+  found(text, /(?<!\p{Nd}[.,:/])(?<!\p{Nd})\p{Nd}{2,}(?![.,:/]?\p{Nd})/gu).map(
+    ({ start, end }) => ({
+      start: Math.max(start, end - 4),
+      end,
+    }),
+  );
 
 /**
  * The words of a message. Slashes, dashes and brackets part them, so the name inside a bank's own string

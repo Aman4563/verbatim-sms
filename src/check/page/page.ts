@@ -80,7 +80,10 @@ function pieces(
 const inside = (outer: Span, { start, end }: Span) => outer.start <= start && outer.end >= end;
 
 function messageText(text: string, lang: Lang, marks: Mark[], changed: Span[] | null): HTMLElement {
-  const spans = [...marks, ...(changed ?? [])];
+  // Each mark stays in one piece, so that its background has no gaps.
+  const whole = (at: number) => !marks.some(({ start, end }) => start < at && at < end);
+  const edges = (changed ?? []).flatMap(({ start, end }) => [start, end]).filter(whole);
+  const spans = [...marks, ...edges.map((at) => ({ start: at, end: at }))];
   return make(
     "p",
     { className: "text", lang: lang === "hi" ? "hi" : "en" },
@@ -217,10 +220,13 @@ function editText(item: ItemView): HTMLElement {
     ...draft.accounts.map((span) => ({ ...span, field: "accountTail" as const })),
     ...draft.names.map((span) => ({ ...span, field: "counterparty" as const })),
   ];
-  const shown = draft.direction === "none" ? [] : marks;
+  const isPicked = (span: Span) => span.start === picked?.start && span.end === picked.end;
+  const clear = (span: Span) =>
+    picked === undefined || span.end <= picked.start || span.start >= picked.end;
+  // What is being picked is always visible, even if it lies inside another value.
+  const shown = draft.direction === "none" ? [] : marks.filter((m) => isPicked(m) || clear(m));
   /** All pieces of one mark stand in one element, so that its frame has no gaps. */
   const text = make("p", { className: "text", lang: item.lang === "hi" ? "hi" : "en" });
-  const isPicked = (span: Span) => span.start === picked?.start && span.end === picked.end;
   let end = 0;
   const plain = (until: number) => {
     const spans = choices
@@ -337,7 +343,8 @@ function plantedLine({ planted, caught }: { planted: number; caught: number }): 
   if (caught === planted) {
     return `${count} in this block ${was} wrong on purpose, and you caught ${planted === 1 ? "it" : "them all"}.`;
   }
-  return `${count} in this block ${was} wrong on purpose. You missed ${planted === 1 ? "it" : planted - caught}.`;
+  const missed = planted === 1 ? "it" : caught === 0 ? "them all" : `${planted - caught} of them`;
+  return `${count} in this block ${was} wrong on purpose. You missed ${missed}.`;
 }
 
 function blockScreen(): HTMLElement {
@@ -411,9 +418,7 @@ function doneScreen(): HTMLElement {
             ...entryOf(`${finished.caught} of ${finished.planted}`, "planted mistakes were caught"),
           ),
         ]),
-    make("p", {}, "Your answers are in"),
-    make("p", { className: "small" }, view.file),
-    make("p", {}, "You can close this page."),
+    make("p", {}, `Your answers are in ${view.file}. You can close this page.`),
   );
 }
 
