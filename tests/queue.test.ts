@@ -39,7 +39,7 @@ describe("the order", () => {
   });
 
   test("is the same each time", () => {
-    expect(screens(source)).toEqual(all);
+    expect(screens({ ...source })).toEqual(all);
   });
 
   test("comes in blocks of 25, and no block mixes Hindi with the rest", () => {

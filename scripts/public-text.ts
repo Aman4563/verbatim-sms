@@ -4,13 +4,13 @@
  *
  * Usage: node scripts/public-text.ts
  */
+import { execFileSync } from "node:child_process";
 import { basename, extname } from "node:path";
+import { type LabelState, labelStatus } from "../src/check/status.ts";
 import { lineOf, publicFiles, report } from "./files.ts";
 
 /** How far a person has checked the labels. "generated" means nobody has. */
-export type LabelStatus = "generated" | "partly" | "checked";
-
-const LABEL_STATUS: LabelStatus = "generated";
+export type LabelStatus = LabelState;
 
 // JSON is data, not prose. An empty extension covers LICENSE, dotfiles and Git hooks.
 const PROSE = new Set(
@@ -135,7 +135,12 @@ const isChecked = (path: string) =>
   (PROSE.has(extname(path)) || basename(path) === "package.json") && !EXEMPT.has(path);
 
 if (import.meta.main) {
+  // The answers of the repository that is checked, which may be another one than this.
+  const root = execFileSync("git", ["rev-parse", "--show-toplevel"], {
+    encoding: "utf8",
+  }).trimEnd();
+  const { state } = labelStatus("dev", { root });
   const files = publicFiles().filter(({ path }) => isChecked(path));
-  const problems = files.flatMap(({ path, text }) => checkPublicText(path, text, LABEL_STATUS));
+  const problems = files.flatMap(({ path, text }) => checkPublicText(path, text, state));
   report("public-text", files.length, problems);
 }

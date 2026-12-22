@@ -30,13 +30,22 @@ export interface Item {
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
+const hashes = new WeakMap<Message, string>();
+
 /** Changes if the text or any part of its label does. */
-export function labelHash({ text, gold }: Message): string {
+export function labelHash(message: Message): string {
+  const known = hashes.get(message);
+  if (known !== undefined) return known;
+  const { text, gold } = message;
   const { direction, amountPaise, accountTail, counterparty, spans } = gold;
   const places = [spans.direction, spans.amountPaise, spans.accountTail, spans.counterparty].map(
     (list = []) => list.map(({ start, end }) => [start, end]),
   );
-  return sha256(JSON.stringify([text, direction, amountPaise, accountTail, counterparty, places]));
+  const hash = sha256(
+    JSON.stringify([text, direction, amountPaise, accountTail, counterparty, places]),
+  );
+  hashes.set(message, hash);
+  return hash;
 }
 
 const LANGS: Lang[] = ["en", "hinglish", "hi"];
@@ -54,8 +63,22 @@ interface Options {
   again?: number[][];
 }
 
-/** All messages in the order they are asked, with the planted ones among them. */
+const arranged = new WeakMap<Source, Map<string, ToCheck[]>>();
+
+/**
+ * All messages in the order they are asked, with the planted ones among them. They are worked out once for
+ * each source, so an answer takes no time.
+ */
 export function screens(source: Source, options: Options = {}): ToCheck[] {
+  const known = arranged.get(source) ?? new Map<string, ToCheck[]>();
+  arranged.set(source, known);
+  const key = JSON.stringify(options);
+  const all = known.get(key) ?? arrange(source, options);
+  known.set(key, all);
+  return all;
+}
+
+function arrange(source: Source, options: Options): ToCheck[] {
   const { families, seed } = source;
   const { rate = PLANTED_RATE, round = 0, again = [] } = options;
   const real = Map.groupBy(build(families, seed), ({ family }) => family);

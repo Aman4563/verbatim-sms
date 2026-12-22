@@ -12,10 +12,11 @@
     "authors": "node scripts/authors.ts",
     "format": "biome check --write .",
     "lint": "biome check --error-on-warnings .",
-    "scan": "node scripts/public-text.ts && node scripts/privacy-scan.ts",
+    "scan": "node scripts/public-text.ts && node scripts/privacy-scan.ts && node scripts/sealed-scan.ts",
     "test": "vitest run",
     "types": "tsc",
     "dev-set": "node scripts/dev-set.ts",
+    "check": "node --disable-warning=ExperimentalWarning scripts/check.ts",
     "label-sheet": "node scripts/label-sheet.ts",
     "copy-check": "node scripts/copy-check.ts"
   },
