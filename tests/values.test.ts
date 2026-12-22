@@ -9,6 +9,7 @@ import {
   bankNames,
   drawReserved,
   EMPLOYERS,
+  endingFor,
   PEOPLE,
   PLACES,
   SHOPS,
@@ -140,27 +141,42 @@ test("a bill asks for a consumer number only from a supplier that uses one", () 
 });
 
 describe("senders", () => {
-  test("a bank's sender ends in the letter that the rule gives for the kind of message", () => {
-    for (const { message } of rows.filter(({ message }) => message.kind !== "fake-credit")) {
-      const [, ending = ""] = /^[A-Z]{2}-[A-Z]{6}-([A-Z])$/.exec(message.sender) ?? [];
-      let allowed =
-        message.kind === "offer"
-          ? "P"
-          : message.kind === "otp"
-            ? "T"
-            : message.gold.direction !== "none" ||
-                ["declined", "reversal-pending"].includes(message.kind)
-              ? "TS"
-              : "S";
-      if (["salary", "interest"].includes(message.kind)) allowed = "S";
-      expect(allowed, `${message.id}: ${message.sender}`).toContain(ending || "missing");
+  /** By hand, from the regulator's rule. "T": the customer has just started it. "P": an offer. */
+  const ENDINGS = {
+    T: `en-upi-terse en-upi-lines en-upi-string en-upi-qr en-credit-card en-debit-card-pos en-card-lines
+      en-card-online en-atm en-atm-terse en-neft-out en-imps-out en-cash-deposit
+      hg-upi-sent hg-upi-lines hg-credit-card hg-atm hg-bill-paid hg-neft-out
+      hi-upi-sent hi-atm hi-debit-card hi-cash-deposit
+      en-otp-card en-otp-transfer hg-otp en-declined-card hg-declined-upi
+      en-reversal-pending hi-reversal-pending
+      en-upi-party-credited en-upi-trf-vpa en-card-spent-limit hg-upi-payment-debit`,
+    S: `en-upi-received en-upi-received-terse en-imps-in en-salary en-autopay-done en-nach-emi
+      en-refund-card en-reversal-done en-interest en-cheque
+      hg-upi-received hg-credit-plain hg-autopay-done hg-refund hg-salary
+      hi-upi-received hi-bill-autopay
+      en-upcoming-autopay en-collect en-limit-offer en-card-bill en-fraud-warning
+      hg-upcoming-emi hg-collect hg-utility-bill hi-atm-limit hi-fraud-warning
+      en-upi-credit-vpa en-card-bill-received en-neft-credit-info en-charge-taken
+      en-standing-instruction hg-upi-credit-mile en-balance-only en-min-balance-notice`,
+    P: "en-offer",
+  };
+  const endingOf = new Map(
+    Object.entries(ENDINGS).flatMap(([ending, ids]) =>
+      ids.split(/\s+/).map((id): [string, string] => [id, ending]),
+    ),
+  );
+
+  test("every message of a family ends in the letter that the rule gives", () => {
+    const banks = rows.filter(({ message }) => message.kind !== "fake-credit");
+    for (const { message } of banks) {
+      const [, ending] = /^[A-Z]{2}-[A-Z]{6}-([A-Z])$/.exec(message.sender) ?? [];
+      expect(ending, `${message.id}: ${message.sender}`).toBe(endingOf.get(message.family));
     }
+    expect(new Set(banks.map(({ family }) => family.id))).toEqual(new Set(endingOf.keys()));
   });
 
-  test("payment alerts use both endings", () => {
-    const paid = rows.filter(({ message }) => message.gold.direction !== "none");
-    const endings = new Set(paid.map(({ message }) => message.sender.slice(-2)));
-    expect(endings).toEqual(new Set(["-T", "-S"]));
+  test("a kind that nobody has compared with the rule stops the build", () => {
+    expect(() => endingFor("something new", "debit")).toThrow("something new");
   });
 
   test("a fake credit comes from a phone", () => {

@@ -4,7 +4,7 @@ import { randomFrom } from "./random.ts";
 import { credit, type Days, fillTemplate, makeScene, type Slot } from "./slots.ts";
 import {
   BANKS,
-  endingsFor,
+  endingFor,
   type MoneyKind,
   NETWORKS,
   type ShopGroup,
@@ -28,15 +28,13 @@ export interface Family {
   /** Which amounts fit, and which shops go with them. */
   money: ShopGroup | MoneyKind;
   days?: Days;
-  /** The last letter of the sender. Without it, the kind of message decides. */
-  ending?: "T" | "S" | "P";
   /** A fake comes from somebody's phone, not from a bank's sender name. */
   fromPhone?: boolean;
   template: string;
   gold: (slots: Slot[]) => Gold;
 }
 
-/** Goes up whenever the same family and seed would give another message. */
+/** Goes up whenever a published family and seed would give another message. */
 const VERSION = 3;
 export const DEV_SEED = 20261223;
 export const PER_FAMILY = 5;
@@ -60,7 +58,7 @@ export function fill(
   const phone = `+91${scene.values.phone}`;
   const network = random.pick(NETWORKS);
   const gold = family.gold(slots);
-  const ending = family.ending ?? random.pick(endingsFor(family.kind, gold.direction !== "none"));
+  const ending = endingFor(family.kind, gold.direction);
   const sender = `${network}-${bank?.sender ?? UNNAMED_SENDER}-${ending}`;
   return {
     message: {

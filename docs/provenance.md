@@ -46,14 +46,12 @@ name, and the kind of message.
   [amendment of 12 February 2025](https://www.trai.gov.in/sites/default/files/2025-02/Regulation_12022025.pdf)
   asks for `-P` for promotional, `-S` for service, `-T` for transactional and `-G` for government messages.
   It is also in the regulator's [consolidated text of May 2026](https://www.trai.gov.in/sites/default/files/2026-05/CA_21052026.pdf).
-- **`-T` is for what the customer started**, and the message must come within 30 minutes. So one-time
-  passwords end in `-T`.
-- **Offers end in `-P`. Salaries, interest, reminders, requests and warnings end in `-S`**, because the
-  customer didn't start them.
-- **Other alerts about a payment take `-T` or `-S` at random.** The same alert is service if it carries
-  service information. We don't know how each bank files them.
-- **The 12 families that were added later follow the rule more closely:** `-T` for a payment that the
-  customer just made, `-S` for all else.
+- **`-T` is for what the customer just started.** The rule gives it 30 minutes. It covers one-time
+  passwords, payments that the customer makes, cash taken out or paid in, and payments that failed.
+- **`-S` is for the rest:** money received, salaries, interest, charges, autopay, cheques, refunds,
+  reminders, requests and warnings. A refund counts here because it usually comes later than 30 minutes.
+- **Offers end in `-P`.**
+- **Every family follows this, and nothing is random.** Real banks may file some alerts differently.
 - **Not verified per bank:** the bank's part, such as `HDFCBK`, is written from general knowledge, and we
   confirmed only some. The two letters at the start are drawn at random.
 - **Messages about fraud** have the invented name `EXMPBK` or a phone number. So a tool that trusts only
@@ -72,7 +70,8 @@ reason. So 12 families were added, before any tool had been run.
 
 - **Their writer was another AI assistant that had seen no tool**, no tool's files and no list of the tools.
 - **The text was entered exactly as written**, and committed in
-  [`6f95626`](https://github.com/Aman4563/verbatim-sms/commit/6f95626) before the copy check ran on it.
+  [`6f95626`](https://github.com/Aman4563/verbatim-sms/commit/6f95626) before the copy check ran on it. The
+  same writer later changed two of them for [that check](#copy-check).
 - **They follow the common style**, written from memory. None was copied on purpose, but a short everyday
   alert may read much like a real one.
 - **Their templates** are in [`common.ts`](../src/messages/families/dev/common.ts).
@@ -102,9 +101,15 @@ For a while the check also counted values as words, and five more families were 
 was mainly an order of fields that banks commonly use. Moving away from it could have disadvantaged tools
 that expect that order, so these five have their original wording again.
 
-**Result:** the first 300 messages share no run of 8 real words or more with any of these files. Of the 12
-families added later, two share exactly 8, which is the limit: `en-neft-credit-info` and `en-charge-taken`.
-"A/c" counts as two of the eight. Their writer will reword them.
+Two of the 12 families that were added later shared exactly 8 words, the limit. Their writer, not we,
+changed them, and still without seeing a tool's text:
+
+| Family                | Change                                                                 |
+| --------------------- | ---------------------------------------------------------------------- |
+| `en-neft-credit-info` | "credited to your" became "credited in your"                           |
+| `en-charge-taken`     | "from your A/c … Avl Bal: Rs." became "from A/c … Your Avl Bal is Rs." |
+
+**Result for all present messages: no shared run of 8 real words or more**, in any of these files:
 
 | Tool                   | Revision   | Files | SHA-256 of all files compared                                      |
 | ---------------------- | ---------- | ----- | ------------------------------------------------------------------ |
@@ -164,6 +169,13 @@ None of these came from what a tool did, because no tool had been run. Once one 
 | Branches                             | Also closed on 1 April, when banks close their yearly accounts                                 |
 | Salaries and interest                | Senders end in `-S`, as the rule asks                                                          |
 
+**After that review:**
+
+| Where                 | Change and reason                                                                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Senders               | The endings of payment alerts were drawn at random between `-T` and `-S`. Now all follow the rule, because one rule is easier to check. This changed 99 senders and no text or label |
+| `en-card-spent-limit` | It shares the root `credit-card`: the same facts in another order. This makes intervals a little wider                                                                               |
+
 ## Independent wordings
 
 Not every family is an independent test. Some say the same in two or three languages, or nearly so, and in
@@ -178,7 +190,7 @@ close call, they share one, because that gives the wider interval.
 | `upi-sent`         | `en-upi-qr`, `en-upi-party-credited`         | `hg-upi-sent`                     | `hi-upi-sent`         |
 | `upi-received`     | `en-upi-received`                            | `hg-upi-received`                 | `hi-upi-received`     |
 | `upi-credit`       | `en-upi-received-terse`, `en-upi-credit-vpa` | `hg-credit-plain`                 |                       |
-| `credit-card`      | `en-credit-card`                             | `hg-credit-card`                  | `hi-debit-card`       |
+| `credit-card`      | `en-credit-card`, `en-card-spent-limit`      | `hg-credit-card`                  | `hi-debit-card`       |
 | `atm`              | `en-atm`                                     | `hg-atm`                          | `hi-atm`              |
 | `neft-out`         | `en-neft-out`                                | `hg-neft-out`                     |                       |
 | `salary`           | `en-salary`                                  | `hg-salary`                       |                       |
@@ -190,15 +202,15 @@ close call, they share one, because that gives the wider interval.
 | `reversal-pending` | `en-reversal-pending`                        |                                   | `hi-reversal-pending` |
 | `collect`          | `en-collect`                                 | `hg-collect`                      |                       |
 
-The other 34 families each have a root of their own.
+The other 33 families each have a root of their own.
 
 | Messages             | Families | Roots |
 | -------------------- | -------- | ----- |
-| English              | 44       | 42    |
+| English              | 44       | 41    |
 | Hinglish             | 19       | 18    |
 | Hindi                | 9        | 9     |
-| English and Hinglish | 63       | 47    |
-| All                  | 72       | 49    |
+| English and Hinglish | 63       | 46    |
+| All                  | 72       | 48    |
 
 <!-- /counts -->
 

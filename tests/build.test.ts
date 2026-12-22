@@ -188,12 +188,6 @@ describe("values for bank notices", () => {
     }
     expect(() => build([{ ...example, template }], 1)).toThrow("minimum");
   });
-
-  test("a family can fix the ending of its sender", () => {
-    for (const ending of ["T", "S"] as const) {
-      for (const { message } of make({ ending })) expect(message.sender).toMatch(`-${ending}`);
-    }
-  });
 });
 
 describe("names in Hindi letters", () => {
@@ -222,7 +216,7 @@ describe("roots", () => {
     for (const alike of [
       ["en-upi-qr", "hg-upi-sent", "hi-upi-sent"],
       ["en-autopay-done", "hg-autopay-done", "hg-bill-paid", "hi-bill-autopay"],
-      ["en-credit-card", "hg-credit-card", "hi-debit-card"],
+      ["en-credit-card", "hg-credit-card", "hi-debit-card", "en-card-spent-limit"],
       ["en-upi-qr", "en-upi-party-credited"],
       ["en-upi-received-terse", "en-upi-credit-vpa"],
     ]) {

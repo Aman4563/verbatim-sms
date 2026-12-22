@@ -47,7 +47,7 @@ offers, fraud warnings, fake credits and the like.
 
 <!-- counts:independent -->
 
-The 72 wordings count as 49 independent ones. English and Hinglish together have 47. So even a tool that reads every one of those right gets an interval of 90.0% to 100%.
+The 72 wordings count as 48 independent ones. English and Hinglish together have 46. So even a tool that reads every one of those right gets an interval of 89.5% to 100%.
 
 <!-- /counts -->
 

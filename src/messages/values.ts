@@ -2,6 +2,7 @@
  * Everything that a message can name. Banks and well-known shops are real, because tools look for
  * them. People, employers, suppliers and small shops are invented. No value comes from a real message.
  */
+import type { Direction } from "../core/types.ts";
 import { randomFrom } from "./random.ts";
 
 export interface Named {
@@ -283,16 +284,27 @@ export const ID_ENDINGS = ["examplebank", "exampleupi", "examplepay"] as const;
 export const HELPLINE = "1800 000 0000";
 export const LINKS = ["claim-reward", "cashback-desk", "kyc-refund"] as const;
 /**
- * The letter that ends a sender: transactional, service or promotional. The rule keeps
- * transactional for what the customer started within the last half hour, so salaries and interest are
- * service. An alert that also carries other information is service too. We can't know how each bank files its alerts, so those take either. See the sources in
- * docs/provenance.md.
+ * The regulator keeps transactional for what the customer started within the last half hour. These kinds
+ * are that whatever the direction, and the next ones only if money left the account.
  */
-export function endingsFor(kind: string, payment: boolean): readonly ("T" | "S" | "P")[] {
-  if (kind === "offer") return ["P"];
-  if (kind === "otp") return ["T"];
-  if (kind === "salary" || kind === "interest") return ["S"];
-  return payment || kind === "declined" || kind === "reversal-pending" ? ["T", "S"] : ["S"];
+const STARTED = "otp,card,atm,cash-deposit,bill-payment,declined,reversal-pending".split(",");
+const STARTED_IF_SENT = ["upi", "transfer"];
+/**
+ * Everything that comes from someone else, from a schedule or from the bank. A refund too: the customer
+ * paid earlier, and the shop or the bank sends the money back later.
+ */
+const SERVICE =
+  "salary,autopay,standing-instruction,refund,interest,cheque,charge,card-bill-payment,upcoming,collect-request,limit,bill-due,fraud-warning,fake-credit,balance,low-balance".split(
+    ",",
+  );
+
+/** The letter that ends a sender: transactional, service or promotional. Sources: docs/provenance.md. */
+export function endingFor(kind: string, direction: Direction): "T" | "S" | "P" {
+  if (kind === "offer") return "P";
+  if (STARTED.includes(kind)) return "T";
+  if (STARTED_IF_SENT.includes(kind)) return direction === "debit" ? "T" : "S";
+  if (SERVICE.includes(kind)) return "S";
+  throw new Error(`no sender ending is set for the kind "${kind}"`);
 }
 /** Phone network and region: the two letters before a sender. */
 export const NETWORKS = ["VM", "AX", "JD", "VK", "AD", "BP", "TM", "JM", "VA", "CP"] as const;
