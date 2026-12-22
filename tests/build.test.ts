@@ -53,7 +53,6 @@ describe("labels sit in the text", () => {
     }
     expect(at("direction").length).toBeGreaterThan(0);
     expect(at("amountPaise").map(toPaise)).toEqual([gold.amountPaise]);
-    expect(gold.accountTail.length).toBeGreaterThan(0);
     expect(new Set(at("accountTail").map((part) => accountDigits(part)))).toEqual(
       new Set(gold.accountTail),
     );
@@ -62,6 +61,17 @@ describe("labels sit in the text", () => {
     for (const { start, end } of gold.spans.accountTail ?? []) {
       expect(text.slice(start - 1, start) + text.slice(end, end + 1)).not.toMatch(/\p{Nd}/u);
     }
+  });
+
+  test("a few payments leave out the account or the name, as real alerts do", () => {
+    const without = (field: "accountTail" | "counterparty") =>
+      DEV_FAMILIES.filter(({ id }) => {
+        const gold = messages.find((message) => message.family === id)?.gold;
+        return gold?.direction !== "none" && gold?.[field].length === 0;
+      }).map(({ id }) => id);
+    expect(without("accountTail").length).toBeGreaterThanOrEqual(2);
+    expect(without("accountTail").length).toBeLessThanOrEqual(4);
+    expect(without("counterparty").length).toBeGreaterThanOrEqual(5);
   });
 
   test("a perfect reading of each message is right", () => {

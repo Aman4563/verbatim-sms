@@ -18,7 +18,7 @@ const rows = DEV_FAMILIES.flatMap((family) =>
   [0, 1, 2, 3, 4].map((i) => ({ family, ...fill(family, DEV_SEED, i) })),
 );
 const shops = Object.values(SHOPS).flatMap((group) => group.shops);
-const forms = (items: { name: string; hi?: string }[]) =>
+const forms = (items: readonly { name: string; hi?: string }[]) =>
   new Set(items.flatMap(({ name, hi }) => [name, ...(hi ? [hi] : [])]).map((s) => s.toLowerCase()));
 
 const LISTS: Record<string, Set<string>> = {
@@ -29,18 +29,20 @@ const LISTS: Record<string, Set<string>> = {
   place: forms(PLACES),
 };
 const MONEY = /^\d[\d,]*(?:\.\d{1,2})?$/;
-const DATE = /^[\dA-Za-z]+(?:[-/ ,.]*[\dA-Za-z]+)*$/;
+const DATE = /^[\d\p{L}\p{M}]+(?:[-/ ,.]*[\d\p{L}\p{M}]+)*$/u;
 const RULES: Record<string, RegExp> = {
   amount: MONEY,
   balance: MONEY,
   limit: MONEY,
   oldLimit: MONEY,
+  available: MONEY,
   part: MONEY,
   acct: /^\d{2,4}$/,
   card: /^\d{4}$/,
   other: /^\d{4}$/,
   date: DATE,
   later: DATE,
+  due: DATE,
   past: DATE,
   time: /^\d{1,2}:\d\d(?::\d\d)?(?: ?[APap][Mm])?$/,
   ref: /^6\d{11}$/,
@@ -105,10 +107,10 @@ describe("dates and amounts make sense", () => {
     for (const { message, slots } of rows) {
       expect(real(message.receivedOn)).toBe(true);
       for (const { name, value } of slots) {
-        if (!["date", "later", "past"].includes(name)) continue;
+        if (!["date", "later", "due", "past"].includes(name)) continue;
         expect(real(value)).toBe(true);
         if (name === "date") expect(value).toBe(message.receivedOn);
-        if (name === "later") expect(value > message.receivedOn).toBe(true);
+        if (name === "later" || name === "due") expect(value > message.receivedOn).toBe(true);
         if (name === "past") expect(value < message.receivedOn).toBe(true);
       }
     }
