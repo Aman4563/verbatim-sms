@@ -1,4 +1,4 @@
-/** The messages as people get them who check the labels: nothing in the sheet hints at the answer. */
+/** The messages as people get them who check the labels: no IDs, kinds or labels. */
 import type { Message } from "../core/types.ts";
 import { randomFrom } from "./random.ts";
 

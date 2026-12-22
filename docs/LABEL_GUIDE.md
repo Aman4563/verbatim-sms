@@ -160,7 +160,7 @@ on most roots, all of equal size. There the lower end was above the true differe
 end was too low more often, up to 6.3%, when one tool was never worse than the other.
 
 **The public set has roots of unequal size**: 5 to 25 messages. We repeated both simulations for it,
-and there each end missed the true value less than 1% of the time.
+and there each end missed the true value at most 1.2% of the time.
 
 **A lopsided case is worse.** Suppose one tool rarely wins, but then wins whole roots, while the other
 often wins single messages. With no true difference, the second tool looked better up to 6.1% of the

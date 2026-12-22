@@ -40,8 +40,7 @@ Then read the first message of the family and write its answer into `tests/readi
 looking at the built label.
 A new name also goes into `tests/names.test.ts`.
 
-People who check the labels get `npm run label-sheet`: a shuffled table of senders and texts, with
-nothing that hints at the answer.
+People who check the labels get `npm run label-sheet`: a shuffled table of senders and texts, without IDs, kinds or labels. The sender's last letter still hints at the direction, so judge by the text.
 
 ## Connecting a tool
 
