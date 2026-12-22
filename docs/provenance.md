@@ -155,33 +155,33 @@ close call, they share one, because that gives the wider interval.
 
 <!-- counts:roots -->
 
-| Root               | English                 | Hinglish                          | Hindi                 |
-| ------------------ | ----------------------- | --------------------------------- | --------------------- |
-| `upi-lines`        | `en-upi-lines`          | `hg-upi-lines`                    |                       |
-| `upi-sent`         | `en-upi-qr`             | `hg-upi-sent`                     | `hi-upi-sent`         |
-| `upi-received`     | `en-upi-received`       | `hg-upi-received`                 | `hi-upi-received`     |
-| `upi-credit`       | `en-upi-received-terse` | `hg-credit-plain`                 |                       |
-| `credit-card`      | `en-credit-card`        | `hg-credit-card`                  | `hi-debit-card`       |
-| `atm`              | `en-atm`                | `hg-atm`                          | `hi-atm`              |
-| `neft-out`         | `en-neft-out`           | `hg-neft-out`                     |                       |
-| `salary`           | `en-salary`             | `hg-salary`                       |                       |
-| `autopay-done`     | `en-autopay-done`       | `hg-autopay-done`, `hg-bill-paid` | `hi-bill-autopay`     |
-| `refund`           | `en-refund-card`        | `hg-refund`                       |                       |
-| `cash-deposit`     | `en-cash-deposit`       |                                   | `hi-cash-deposit`     |
-| `otp-shop`         | `en-otp-card`           | `hg-otp`                          |                       |
-| `declined`         | `en-declined-card`      | `hg-declined-upi`                 |                       |
-| `reversal-pending` | `en-reversal-pending`   |                                   | `hi-reversal-pending` |
-| `collect`          | `en-collect`            | `hg-collect`                      |                       |
+| Root               | English                                      | Hinglish                          | Hindi                 |
+| ------------------ | -------------------------------------------- | --------------------------------- | --------------------- |
+| `upi-lines`        | `en-upi-lines`                               | `hg-upi-lines`                    |                       |
+| `upi-sent`         | `en-upi-qr`, `en-upi-party-credited`         | `hg-upi-sent`                     | `hi-upi-sent`         |
+| `upi-received`     | `en-upi-received`                            | `hg-upi-received`                 | `hi-upi-received`     |
+| `upi-credit`       | `en-upi-received-terse`, `en-upi-credit-vpa` | `hg-credit-plain`                 |                       |
+| `credit-card`      | `en-credit-card`                             | `hg-credit-card`                  | `hi-debit-card`       |
+| `atm`              | `en-atm`                                     | `hg-atm`                          | `hi-atm`              |
+| `neft-out`         | `en-neft-out`                                | `hg-neft-out`                     |                       |
+| `salary`           | `en-salary`                                  | `hg-salary`                       |                       |
+| `autopay-done`     | `en-autopay-done`                            | `hg-autopay-done`, `hg-bill-paid` | `hi-bill-autopay`     |
+| `refund`           | `en-refund-card`                             | `hg-refund`                       |                       |
+| `cash-deposit`     | `en-cash-deposit`                            |                                   | `hi-cash-deposit`     |
+| `otp-shop`         | `en-otp-card`                                | `hg-otp`                          |                       |
+| `declined`         | `en-declined-card`                           | `hg-declined-upi`                 |                       |
+| `reversal-pending` | `en-reversal-pending`                        |                                   | `hi-reversal-pending` |
+| `collect`          | `en-collect`                                 | `hg-collect`                      |                       |
 
-The other 24 families each have a root of their own.
+The other 34 families each have a root of their own.
 
 | Messages             | Families | Roots |
 | -------------------- | -------- | ----- |
-| English              | 34       | 34    |
-| Hinglish             | 17       | 16    |
+| English              | 44       | 42    |
+| Hinglish             | 19       | 18    |
 | Hindi                | 9        | 9     |
-| English and Hinglish | 51       | 37    |
-| All                  | 60       | 39    |
+| English and Hinglish | 63       | 47    |
+| All                  | 72       | 49    |
 
 <!-- /counts -->
 

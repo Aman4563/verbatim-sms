@@ -24,12 +24,12 @@ If existing tools turn out to be good enough, this page will say so.
 
 <!-- counts:messages -->
 
-[`data/dev.jsonl`](data/dev.jsonl) holds 300 invented messages in 60 wordings, five of each:
+[`data/dev.jsonl`](data/dev.jsonl) holds 360 invented messages in 72 wordings, five of each:
 
 |          | Payments | Other messages |
 | -------- | -------- | -------------- |
-| English  | 115      | 55             |
-| Hinglish | 55       | 30             |
+| English  | 155      | 65             |
+| Hinglish | 65       | 30             |
 | Hindi    | 30       | 15             |
 
 <!-- /counts -->
@@ -47,7 +47,7 @@ offers, fraud warnings, fake credits and the like.
 
 <!-- counts:independent -->
 
-The 60 wordings count as 39 independent ones. English and Hinglish together have 37.
+The 72 wordings count as 49 independent ones. English and Hinglish together have 47.
 
 <!-- /counts -->
 
