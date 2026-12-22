@@ -3,9 +3,11 @@ import { describe, expect, test } from "vitest";
 import {
   clusterInterval,
   type IntervalRow,
+  intervalRows,
   pairedInterval,
   resampledMeans,
 } from "../src/core/bootstrap.ts";
+import type { Direction, Message } from "../src/core/types.ts";
 
 /** 40 families of 5 messages with the same outcome, of which `right` families are right. */
 const families = (right: number): IntervalRow[] =>
@@ -118,7 +120,7 @@ describe("clusterInterval", () => {
   });
 
   test("the same seed repeats, another seed differs", () => {
-    const rows = families(36).map((row, i) => ({ ...row, value: ((i * 7) % 11) / 11 }));
+    const rows = families(36).map((row, i) => ({ ...row, value: ((i * 7) % 11) / 16 }));
     expect(clusterInterval(rows, { seed: 5 })).toEqual(clusterInterval(rows, { seed: 5 }));
     expect(clusterInterval(rows, { seed: 5 })).not.toEqual(clusterInterval(rows, { seed: 6 }));
   });
@@ -127,7 +129,7 @@ describe("clusterInterval", () => {
     const rows = Array.from({ length: 30 }, (_, i) => ({
       cluster: `c${(i * 7) % 11}`,
       stratum: (i * 7) % 11 < 6 ? "payments" : "others",
-      value: (i * i * 37) % 101,
+      value: ((i * i * 37) % 101) / 128,
     }));
     expect(clusterInterval(rows.toReversed())).toEqual(clusterInterval(rows));
   });
@@ -140,6 +142,8 @@ describe("clusterInterval", () => {
   test.each<[string, IntervalRow[], object]>([
     ["no rows", [], {}],
     ["a value that isn't a number", cluster("s", "a", [Number.NaN]), {}],
+    ["a value above 1", cluster("s", "a", [2]), {}],
+    ["a value below 0", cluster("s", "a", [-1]), {}],
     ["one cluster in two strata", [...cluster("s", "a", [1]), ...cluster("t", "a", [1])], {}],
     ["too few resamples for the level", cluster("s", "a", [1]), { resamples: 10 }],
     ["a level of 1", cluster("s", "a", [1]), { level: 1 }],
@@ -152,9 +156,9 @@ describe("pairedInterval", () => {
   const layout = fc.array(
     fc.record({
       cluster: fc.constantFrom("a", "b", "c", "d", "e"),
-      // Whole numbers add up exactly. A wide range makes ties rare, so a cut that is off by one shows.
-      a: fc.integer({ min: 0, max: 1000 }),
-      b: fc.integer({ min: 0, max: 1000 }),
+      // Many different values make ties rare, so a cut that is off by one shows.
+      a: fc.integer({ min: 0, max: 1024 }).map((n) => n / 1024),
+      b: fc.integer({ min: 0, max: 1024 }).map((n) => n / 1024),
     }),
     { minLength: 1, maxLength: 40 },
   );
@@ -179,12 +183,132 @@ describe("pairedInterval", () => {
   });
 
   test("a tool against itself is exactly zero", () => {
-    expect(pairedInterval(families(36), families(36))).toEqual({ mean: 0, low: 0, high: 0 });
+    expect(pairedInterval(families(36), families(36))).toMatchObject({
+      mean: 0,
+      low: 0,
+      high: 0,
+    });
   });
 
   test("refuses rows that don't line up", () => {
     const rows = families(36);
     expect(() => pairedInterval(rows, rows.slice(1))).toThrow();
     expect(() => pairedInterval(rows, rows.toReversed())).toThrow();
+  });
+});
+
+describe("no variation between families", () => {
+  /** `count` families of `size` messages that all have the same value. */
+  const same = (stratum: string, count: number, size: number, value: number) =>
+    Array.from({ length: count }, (_, i) =>
+      cluster(stratum, `${stratum}${i}`, Array(size).fill(value)),
+    ).flat();
+
+  test("ordinary intervals carry no bound", () => {
+    expect(clusterInterval(families(36))).toMatchObject({ noVariation: false, bound: null });
+    expect(clusterInterval(families(39)).noVariation).toBe(false);
+    expect(clusterInterval(families(1)).noVariation).toBe(false);
+  });
+
+  test("all right gives the exact lower bound on the number of families", () => {
+    const { low, high, noVariation, bound } = clusterInterval(families(40));
+    expect({ low, high, noVariation }).toEqual({ low: 1, high: 1, noVariation: true });
+    // The chance that 40 of 40 families are right is 5% at this share, and less below it.
+    expect((bound?.low ?? 0) ** 40).toBeCloseTo(0.05, 10);
+    expect(bound?.high).toBe(1);
+  });
+
+  test("all wrong gives the exact upper bound", () => {
+    const { bound } = clusterInterval(families(0));
+    expect((1 - (bound?.high ?? 0)) ** 40).toBeCloseTo(0.05, 10);
+    expect(bound?.low).toBe(0);
+  });
+
+  test("one family says almost nothing", () => {
+    expect(clusterInterval(cluster("s", "a", [1, 1, 1])).bound?.low).toBeCloseTo(0.05, 10);
+  });
+
+  test("the level sets the bound", () => {
+    const { bound } = clusterInterval(families(40), { level: 0.9 });
+    expect((bound?.low ?? 0) ** 40).toBeCloseTo(0.1, 10);
+  });
+
+  test("families that are all partly right are bounded on both sides", () => {
+    const rows = ["a", "b", "c"].flatMap((name) => cluster("s", name, [1, 1, 1, 0]));
+    const { noVariation, bound } = clusterInterval(rows);
+    const share = 0.05 ** (1 / 3);
+    expect(noVariation).toBe(true);
+    expect(bound?.low).toBeCloseTo(0.75 * share, 10);
+    expect(bound?.high).toBeCloseTo(0.75 * share + (1 - share), 10);
+  });
+
+  test("two tools that never differ are bounded around zero", () => {
+    const { noVariation, bound } = pairedInterval(families(36), families(36));
+    expect(noVariation).toBe(true);
+    expect(bound?.high).toBeCloseTo(1 - 0.05 ** (1 / 40), 10);
+    expect(bound?.low).toBeCloseTo(-(bound?.high ?? 0), 10);
+  });
+
+  test("equal family sizes give the same bound as one stratum", () => {
+    const rows = [...same("payments", 40, 5, 1), ...same("others", 20, 5, 1)];
+    expect(clusterInterval(rows).bound?.low).toBeCloseTo(0.05 ** (1 / 60), 10);
+  });
+
+  test.each([
+    ["all right, few families with many messages", 1, 1],
+    ["one kind all right, the other all wrong", 1, 0],
+  ])("two strata take the worst case: %s", (_, payments, others) => {
+    const rows = [...same("payments", 30, 2, payments), ...same("others", 4, 10, others)];
+    const { noVariation, bound } = clusterInterval(rows);
+    expect(noVariation).toBe(true);
+    // Try every split of the doubt between the strata: p^30 * q^4 = 5%.
+    let [low, high] = [1, 0];
+    for (let i = 0; i <= 200_000; i++) {
+      const p = 0.05 ** ((1 / 30) * (i / 200_000));
+      const q = (0.05 / p ** 30) ** (1 / 4);
+      low = Math.min(low, 0.6 * p * payments + 0.4 * q * others);
+      high = Math.max(high, 0.6 * (1 - p + p * payments) + 0.4 * (1 - q + q * others));
+    }
+    expect(bound?.low).toBeCloseTo(low, 6);
+    expect(bound?.high).toBeCloseTo(high, 6);
+    // Pooling the families would be less cautious.
+    expect(bound?.low).toBeLessThan(clusterInterval(rows).mean * 0.05 ** (1 / 34));
+  });
+});
+
+describe("intervalRows", () => {
+  const item = (bank: string, family: string, direction: Direction, value: number) => ({
+    message: { bank, family, gold: { direction } } as Message,
+    value,
+  });
+  const items = [
+    item("A", "f1", "debit", 1),
+    item("A", "f2", "none", 0),
+    item("B", "f3", "credit", 1),
+    item("B", "f4", "none", 1),
+  ];
+
+  test("families are drawn apart for payments and others", () => {
+    expect(intervalRows(items, "family")).toEqual([
+      { cluster: "f1", stratum: "payment", value: 1 },
+      { cluster: "f2", stratum: "other", value: 0 },
+      { cluster: "f3", stratum: "payment", value: 1 },
+      { cluster: "f4", stratum: "other", value: 1 },
+    ]);
+  });
+
+  test("banks are always drawn together", () => {
+    const rows = intervalRows(items, "bank");
+    expect(rows.map((row) => row.cluster)).toEqual(["A", "A", "B", "B"]);
+    expect(new Set(rows.map((row) => row.stratum)).size).toBe(1);
+    expect(clusterInterval(rows).mean).toBe(0.75);
+  });
+
+  test("banks split into payments and others are refused", () => {
+    const rows = intervalRows(items, "family").map((row, i) => ({
+      ...row,
+      cluster: items[i]?.message.bank ?? "",
+    }));
+    expect(() => clusterInterval(rows)).toThrow("two strata");
   });
 });
