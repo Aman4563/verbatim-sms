@@ -9,6 +9,7 @@ const message = (text: string, id = "a"): Message => ({
   id,
   split: "dev",
   family: id,
+  root: id,
   bank: "HDFC Bank",
   reservedBank: false,
   lang: "en",
@@ -85,6 +86,16 @@ describe("overlap is caught", () => {
   });
 });
 
+test("a root that is in two sets is caught, although the words differ", () => {
+  const mine = { ...message("Money sent to Swiggy"), root: "sent" };
+  const theirs = { ...message("Swiggy ko paise bheje", "b"), root: "sent" };
+  expect(overlaps([mine], [{ ...theirs, split: "sealed" }])).toEqual([
+    { a: "a", b: "b", reason: "same root", length: 1 },
+  ]);
+  // In one set, two languages may share a root.
+  expect(overlaps([mine], [theirs])).toEqual([]);
+});
+
 describe("copied runs", () => {
   const ours = [message("Rs.450 went out of a/c XX4521 on 03-12-26 to Swiggy by UPI")];
 
@@ -100,7 +111,14 @@ describe("copied runs", () => {
     ).toHaveLength(1);
   });
 
-  test("7 words are not", () => {
+  test("7 words are not, however many values stand between them", () => {
+    // Real words: went, out, of, a, c, on, to. With the two values between them there are 9.
+    expect(copiedRuns(ours, ["went out of a/c XX4521 on 03-12-26 to nobody"])).toEqual([]);
+    const [found] = copiedRuns(ours, ["went out of a/c XX4521 on 03-12-26 to Zed by nobody"]);
+    expect(found?.length).toBe(8);
+  });
+
+  test("7 words without the values are not", () => {
     // went out of a c # on
     expect(copiedRuns(ours, ["went out of a/c XX4521 on time"])).toEqual([]);
   });

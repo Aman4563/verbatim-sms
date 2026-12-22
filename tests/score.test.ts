@@ -418,6 +418,7 @@ test("messages that can't be scored are set apart and can be counted", () => {
     id,
     split: "dev",
     family: id,
+    root: id,
     bank: "Example Bank",
     reservedBank: false,
     lang: "en",
@@ -455,10 +456,10 @@ test("the score doesn't depend on the order of the messages", async () => {
     clusterInterval(
       intervalRows(
         items.map((i) => ({
-          message: { id: i.id, family: i.cluster, gold: i.gold } as Message,
+          message: { id: i.id, root: i.cluster, gold: i.gold } as Message,
           value: Number(scoreMessage(i.gold, i.reading).coreExact),
         })),
-        "family",
+        "root",
       ),
       { resamples: 200 },
     );

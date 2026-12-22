@@ -1,16 +1,25 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
+import { intervalRows } from "../src/core/bootstrap.ts";
 import { accountDigits, toPaise } from "../src/core/normalise.ts";
 import { isScored, scoreMessage } from "../src/core/score.ts";
-import { build, DEV_SEED, type Family, toJsonl } from "../src/messages/build.ts";
+import { assertRootsApart, build, DEV_SEED, type Family, toJsonl } from "../src/messages/build.ts";
 import { DEV_FAMILIES } from "../src/messages/families/dev/index.ts";
 import { debit, nothing } from "../src/messages/slots.ts";
+import { SHOPS } from "../src/messages/values.ts";
 
 const messages = build(DEV_FAMILIES, DEV_SEED);
+/** Latin names of shops, with their names in Hindi letters. */
+const BRANDS = new Map<string, string>(
+  Object.values(SHOPS)
+    .flatMap((group) => [...group.shops])
+    .map((shop) => [shop.name, shop.hi.normalize("NFC")]),
+);
 const count = <T>(items: T[], test: (item: T) => boolean) => items.filter(test).length;
 
 const example: Family = {
   id: "example",
+  root: "example",
   split: "dev",
   lang: "en",
   kind: "upi",
@@ -39,7 +48,7 @@ describe("rebuild is identical", () => {
   });
 
   test("each row says how it was made", () => {
-    for (const { origin } of messages) expect(origin).toBe(`generator 1, seed ${DEV_SEED}`);
+    for (const { origin } of messages) expect(origin).toBe(`generator 2, seed ${DEV_SEED}`);
   });
 });
 
@@ -56,7 +65,12 @@ describe("labels sit in the text", () => {
     expect(new Set(at("accountTail").map((part) => accountDigits(part)))).toEqual(
       new Set(gold.accountTail),
     );
-    expect(new Set(at("counterparty"))).toEqual(new Set(gold.counterparty));
+    // A brand in Hindi letters may also be given by its own Latin name, which isn't in the text.
+    const written = new Set(at("counterparty"));
+    expect(gold.counterparty.filter((form) => written.has(form))).toEqual([...written]);
+    for (const form of gold.counterparty.filter((form) => !written.has(form))) {
+      expect(BRANDS.get(form.normalize("NFC"))).toBe([...written][0]);
+    }
     // The digits of the account aren't cut out of a longer number.
     for (const { start, end } of gold.spans.accountTail ?? []) {
       expect(text.slice(start - 1, start) + text.slice(end, end + 1)).not.toMatch(/\p{Nd}/u);
@@ -101,6 +115,59 @@ describe("labels sit in the text", () => {
   test("a misspelt slot stops the build", () => {
     expect(() => build([{ ...example, template: "Paid {amuont}" }], 1)).toThrow("amuont");
     expect(() => build([{ ...example, template: "Paid {amount|roman}" }], 1)).toThrow("roman");
+  });
+});
+
+describe("names in Hindi letters", () => {
+  const [shop] = build([{ ...example, template: "{shop.hi} {amount} {acct.4}" }], 1);
+  const [person] = build([{ ...example, template: "{person.hi} {amount} {acct.4}" }], 1);
+
+  test("a brand counts as written and by its own Latin name", () => {
+    const { counterparty = [], spans } = shop?.gold ?? {};
+    expect(counterparty).toHaveLength(2);
+    expect(BRANDS.get(counterparty[1] ?? "")).toBe(counterparty[0]);
+    expect(spans?.counterparty).toHaveLength(1);
+  });
+
+  test("a person counts only as written", () => {
+    expect(person?.gold.counterparty).toEqual([person?.text.split(/ \d/)[0]]);
+  });
+
+  test("a Latin name in the text gets no Hindi form", () => {
+    expect(build([example], 1)[0]?.gold.counterparty).toHaveLength(1);
+  });
+});
+
+describe("roots", () => {
+  test("two languages may share a root, but one language never repeats it", () => {
+    for (const lang of ["en", "hinglish", "hi"]) {
+      const roots = DEV_FAMILIES.filter((family) => family.lang === lang).map(({ root }) => root);
+      expect(new Set(roots).size).toBe(roots.length);
+    }
+  });
+
+  test("the number of independent wordings", () => {
+    const roots = (...langs: string[]) =>
+      new Set(DEV_FAMILIES.filter(({ lang }) => langs.includes(lang)).map(({ root }) => root)).size;
+    expect([roots("en"), roots("hinglish"), roots("hi")]).toEqual([34, 17, 9]);
+    // The first is what the decision rests on.
+    expect([roots("en", "hinglish"), roots("en", "hinglish", "hi")]).toEqual([39, 42]);
+  });
+
+  test("a root holds only payments or only other messages, and reaches the message", () => {
+    const rows = intervalRows(
+      messages.map((message) => ({ message, value: 1 })),
+      "root",
+    );
+    expect(new Set(rows.map((row) => `${row.cluster}/${row.stratum}`)).size).toBe(42);
+    expect(new Set(rows.map((row) => row.cluster)).size).toBe(42);
+  });
+
+  test("a root in two splits is refused", () => {
+    expect(() => assertRootsApart(DEV_FAMILIES)).not.toThrow();
+    const other: Family = { ...example, id: "other", split: "sealed" };
+    expect(() => assertRootsApart([example, other])).toThrow('root "example"');
+    expect(() => build([example, other], 1)).toThrow('root "example"');
   });
 });
 

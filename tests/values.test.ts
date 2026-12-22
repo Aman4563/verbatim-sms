@@ -100,6 +100,36 @@ describe("values are invented", () => {
   });
 });
 
+describe("senders", () => {
+  test("a bank's sender ends in the letter that the rule gives for the kind of message", () => {
+    for (const { message } of rows.filter(({ message }) => message.kind !== "fake-credit")) {
+      const [, ending = ""] = /^[A-Z]{2}-[A-Z]{6}-([A-Z])$/.exec(message.sender) ?? [];
+      const allowed =
+        message.kind === "offer"
+          ? "P"
+          : message.kind === "otp"
+            ? "T"
+            : message.gold.direction !== "none" ||
+                ["declined", "reversal-pending"].includes(message.kind)
+              ? "TS"
+              : "S";
+      expect(allowed, `${message.id}: ${message.sender}`).toContain(ending || "missing");
+    }
+  });
+
+  test("payment alerts use both endings", () => {
+    const paid = rows.filter(({ message }) => message.gold.direction !== "none");
+    const endings = new Set(paid.map(({ message }) => message.sender.slice(-2)));
+    expect(endings).toEqual(new Set(["-T", "-S"]));
+  });
+
+  test("a fake credit comes from a phone", () => {
+    for (const { message } of rows.filter(({ message }) => message.kind === "fake-credit")) {
+      expect(message.sender).toMatch(/^\+915\d{9}$/);
+    }
+  });
+});
+
 describe("dates and amounts make sense", () => {
   const real = (iso: string) => new Date(`${iso}T00:00:00Z`).toISOString().slice(0, 10) === iso;
 
