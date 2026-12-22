@@ -25,19 +25,20 @@ const GAP = "[ .()-]{1,4}";
 // Neither may start or end inside a longer number, or start in a decimal fraction.
 const START = String.raw`(?<!\d|\d\.)`;
 const END = String.raw`(?!\d)`;
-// Without a gap, "91" and ten digits could be a payment reference, so that needs a plus or a gap.
-const COUNTRY = String.raw`(?:(?:\+|00)91(?:${GAP})?|91${GAP}|0[ (-]{0,2})?`;
-const MOBILE = new RegExp(
-  // Any single spaces or hyphens, or wider gaps between groups of three or more digits.
-  String.raw`${START}${COUNTRY}(?:[6-9](?:[ -]?\d){9}|(?=(?:\d(?:${GAP})?){10}${END})[6-9]\d+(?:${GAP}\d{3,}){1,2})${END}`,
-  "g",
-);
+const COUNTRY = String.raw`(?:(?:\+|00)?91(?:${GAP})?|0[ (-]{0,2})?`;
+const MOBILE = new RegExp(`${START}${COUNTRY}(?=[6-9])((?:\\d(?:${GAP})?){9}\\d)${END}`, "g");
+// 12 digits right after one of these are a payment reference, even if they start with 91.
+const REFERENCE =
+  /(?<![\p{L}\p{N}])(?:ref|reference|rrn|utr|txn|transaction)(?: ?(?:no|number|id))?[ .:#-]*$/iu;
+const IP_ADDRESS = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?!$)|$)){4}$/;
+const DECIMAL = /^\d+\.\d+$/;
 const CARD = new RegExp(
   String.raw`${START}(?:\d{4}(?:(?:${GAP})?\d{4}){3}|3[47]\d{2}(?:${GAP})?\d{6}(?:${GAP})?\d{5})${END}`,
   "g",
 );
 const FOUR_YEARS = /^(?:(?:19|20)\d\d\D*){4}$/;
-const ADDRESS = /[\p{L}\p{M}\p{N}._%+'-]( ?)@([a-z][\w.-]*)(\/?)/giu;
+// The name needs a letter or digit, so that the quote in '@scope/name' isn't taken for one.
+const ADDRESS = /[\p{L}\p{M}\p{N}][._%+'-]*( ?)@([a-z][\w.-]*)(\/?)/giu;
 const FILE_HASH = /\b(?=\d*[a-f])[\da-f]{32,}\b/gi;
 
 /** Domains set aside for examples, and the address GitHub uses for commits. */
@@ -65,14 +66,52 @@ function plainText(text: string): string {
     .replace(FILE_HASH, "#");
 }
 
+/** The runs of digits and dots that a match touches, in full. "1200" in "1200.000" gives all of it. */
+function numbersAt(text: string, start: number, end: number): string[] {
+  const before = /[\d.]*$/.exec(text.slice(0, start))?.[0] ?? "";
+  const after = /^[\d.]*/.exec(text.slice(end))?.[0] ?? "";
+  const whole = before + text.slice(start, end) + after;
+  return whole.split(/[^\d.]+/).map((number) => number.replace(/^\.+|\.+$/g, ""));
+}
+
+/** Two or more decimals in a row, such as "850.000 1200.000". One alone could be a mobile number. */
+function areDecimals(numbers: string[]): boolean {
+  return numbers.length > 1 && numbers.every((number) => DECIMAL.test(number));
+}
+
+function isMobile(text: string, start: number, match: string, digits: string): boolean {
+  if (/^91\d{10}$/.test(match) && REFERENCE.test(text.slice(0, start))) return false;
+  const numbers = numbersAt(text, start, start + match.length);
+  if (areDecimals(numbers) || numbers.some((number) => IP_ADDRESS.test(number))) return false;
+  // After a country code, any gaps will do.
+  if (/^(?:\+|00)?91/.test(match.slice(0, -digits.length))) return true;
+  // Single spaces and hyphens may stand anywhere. Wider gaps and dots need longer groups.
+  if (/^\d(?:[ -]?\d)*$/.test(digits)) return true;
+  const [first = "", second = ""] = digits.split(/\D+/);
+  return first.length >= 2 && second.length >= 3;
+}
+
+function mobiles(text: string): number[] {
+  const found: number[] = [];
+  const pattern = new RegExp(MOBILE);
+  for (let match = pattern.exec(text); match !== null; match = pattern.exec(text)) {
+    if (isMobile(text, match.index, match[0], match[1] ?? "")) found.push(match.index);
+    // A number may still start inside what was turned down.
+    else pattern.lastIndex = match.index + 1;
+  }
+  return found;
+}
+
 export function scanPrivacy(text: string): Finding[] {
   const found: { pattern: Pattern; index: number }[] = [];
   const plain = plainText(text);
   for (const { index, 0: card } of plain.matchAll(CARD)) {
     // Four years in a row are not a card.
-    if (!FOUR_YEARS.test(card)) found.push({ pattern: "card", index });
+    const harmless =
+      FOUR_YEARS.test(card) || areDecimals(numbersAt(plain, index, index + card.length));
+    if (!harmless) found.push({ pattern: "card", index });
   }
-  for (const { index } of plain.matchAll(MOBILE)) found.push({ pattern: "mobile", index });
+  for (const index of mobiles(plain)) found.push({ pattern: "mobile", index });
   for (const match of plain.matchAll(ADDRESS)) {
     const spaced = match[1] === " ";
     const domain = (match[2] ?? "").toLowerCase().replace(/[.-]+$/, "");

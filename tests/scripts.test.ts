@@ -33,6 +33,27 @@ const GOOD = { "README.md": "# Example\n\nReads SMS.\n" };
 const claim = ["The best", "parser"].join(" ");
 const mobile = ["98765", "43210"].join("");
 
+test("the author check reads merge commits too", () => {
+  const folder = repo(GOOD);
+  const as = (email: string, ...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=Aman4563", "-c", `user.email=${email}`, ...args], {
+      cwd: folder,
+      stdio: "pipe",
+    });
+  const owner = OWNER_EMAILS[0] ?? "";
+  as(owner, "checkout", "--quiet", "-b", "side");
+  as(owner, "commit", "--quiet", "--allow-empty", "--message", "Side");
+  as(owner, "checkout", "--quiet", "-");
+  expect(run("authors.ts", folder).status).toBe(0);
+  as("other@example.com", "merge", "--quiet", "--no-ff", "--message", "Merge", "side");
+  expect(run("authors.ts", folder).status).toBe(1);
+});
+
+test("labels count as unchecked until a person has checked them", () => {
+  const claim = ["The labels are hand", "checked."].join("-");
+  expect(run("public-text.ts", repo({ "README.md": `# Example\n\n${claim}\n` })).status).toBe(1);
+});
+
 describe("each check fails the build on a bad repository and passes a good one", () => {
   test.each([
     ["authors.ts", GOOD, "other@example.com", "other@example.com"],
