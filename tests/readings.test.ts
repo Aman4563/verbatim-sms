@@ -465,7 +465,7 @@ const ANSWERS: Record<string, Answer> = {
     counterparty: [],
   },
   "en-neft-credit-info": {
-    text: "Dear Customer, INR 1,51,577.00 credited to your A/c XX7988 on 23-Mar-26. Info: NEFT-N08226391798283-BLUEPEAK LOGISTICS. Avl Bal INR 1,54,031.22. -Bandhan Bank",
+    text: "Dear Customer, INR 1,51,577.00 credited in your A/c XX7988 on 23-Mar-26. Info: NEFT-N08226391798283-BLUEPEAK LOGISTICS. Avl Bal INR 1,54,031.22. -Bandhan Bank",
     direction: "credit",
     says: ["credited"],
     amount: ["1,51,577.00", 15157700],
@@ -473,7 +473,7 @@ const ANSWERS: Record<string, Answer> = {
     counterparty: ["BLUEPEAK LOGISTICS"],
   },
   "en-charge-taken": {
-    text: "Dear Customer, SMS alert charges of Rs.29.50 (incl. GST) for the last quarter have been debited from your A/c X7771 on 06-Oct-26. Avl Bal: Rs.2,706.86. -DCB Bank",
+    text: "Dear Customer, SMS alert charges of Rs.29.50 (incl. GST) for the last quarter have been debited from A/c X7771 on 06-Oct-26. Your Avl Bal is Rs.2,706.86. -DCB Bank",
     direction: "debit",
     says: ["debited"],
     amount: ["29.50", 2950],

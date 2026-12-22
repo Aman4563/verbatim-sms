@@ -78,7 +78,7 @@ export const COMMON: Family[] = [
     money: "supplier",
     ending: "S",
     template:
-      "Dear Customer, INR {amount} {=credited} to your A/c XX{acct.4} on {date|dd-Mmm-yy}. Info: NEFT-{utr}-{employer|upper}. Avl Bal INR {balance}. -{bank}",
+      "Dear Customer, INR {amount} {=credited} in your A/c XX{acct.4} on {date|dd-Mmm-yy}. Info: NEFT-{utr}-{employer|upper}. Avl Bal INR {balance}. -{bank}",
     gold: credit,
   },
   {
@@ -91,7 +91,7 @@ export const COMMON: Family[] = [
     days: "quarter-start",
     ending: "S",
     template:
-      "Dear Customer, SMS alert charges of Rs.{amount} (incl. GST) for the last quarter have been {=debited} from your A/c X{acct.4} on {date|dd-Mmm-yy}. Avl Bal: Rs.{balance}. -{bank}",
+      "Dear Customer, SMS alert charges of Rs.{amount} (incl. GST) for the last quarter have been {=debited} from A/c X{acct.4} on {date|dd-Mmm-yy}. Your Avl Bal is Rs.{balance}. -{bank}",
     gold: debit,
   },
   {
