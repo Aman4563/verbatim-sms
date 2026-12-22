@@ -1,166 +1,143 @@
 /**
  * Extra messages with a wrong label. They measure how closely somebody looks, and are never data. Each is
- * a new message of a real family, so nothing about it stands out.
+ * a new message of a real family, and its label has the same form as the family's other labels. So only
+ * reading the message shows that it is wrong.
  */
 import { nameKey } from "../core/normalise.ts";
-import type { Gold, Span } from "../core/types.ts";
+import type { Field, Gold, Span } from "../core/types.ts";
 import { type Family, fill, PER_FAMILY } from "../messages/build.ts";
-import { randomFrom } from "../messages/random.ts";
-import { credit, debit, type Slot } from "../messages/slots.ts";
-import { EMPTY } from "./fix.ts";
+import { type Random, randomFrom } from "../messages/random.ts";
+import type { Slot } from "../messages/slots.ts";
 import type { Mistake, ToCheck } from "./types.ts";
 import { rupees } from "./words.ts";
 
-interface Wrong extends Omit<Mistake, "right"> {
-  gold: Gold;
-  shownKind?: string;
-}
+/**
+ * What can be wrong. A turned direction is left out: the four labels beside it have the other one, so it
+ * stands out without reading. For the same reason a message without a payment never gets a mistake.
+ */
+export const WRONG_FIELDS: Field[] = ["amountPaise", "accountTail", "counterparty"];
+/** How many messages are tried before a family is given up. Each round has its own. */
+const TRIES = 40;
 
-const MONEY = ["amount", "balance", "available", "limit", "oldLimit", "minimum", "low", "charge"];
-const OTHER_NAMES = ["bank", "place"];
-const LONG_NUMBERS = ["ref", "utr", "cheque", "customer", "otp", "phone"];
-/** Kinds where money seems to arrive. In the others that are no payment, it seems to leave. */
-const SEEMS_CREDIT = [
-  "reversal-pending",
-  "fraud-warning",
-  "fake-credit",
-  "offer",
-  "limit",
-  "balance",
-];
+interface Wrong {
+  gold: Gold;
+  why: string;
+}
+interface Made {
+  gold: Gold;
+  slots: Slot[];
+  /** The labels of the family's real messages. */
+  real: Gold[];
+  /** Labels of other messages of the family, for values that look like its own. */
+  donors: Gold[];
+  random: Random;
+}
 
 const placeOf = ({ start, end }: Span): Span => ({ start, end });
+const cents = (paise: number) => paise % 100;
 
-/** Every label that a careless reader or a slip in the code could give this payment. */
-function wrongPayments({ gold, slots }: { gold: Gold; slots: Slot[] }): Wrong[] {
-  const { direction, amountPaise, accountTail, counterparty, spans } = gold;
-  const out = direction === "debit";
-  // The reason that stands beside a name left out. It has to be one that the guide gives.
-  const unnamed = out ? "charge" : "refund";
-  const wrong: Wrong[] = [
-    {
-      field: "direction",
-      gold: { ...gold, direction: out ? "credit" : "debit" },
-      ...(counterparty.length === 0 ? { shownKind: unnamed } : {}),
-      why: `The money ${out ? "left" : "arrived in"} the account`,
-    },
-    {
-      field: "direction",
-      gold: EMPTY,
-      shownKind: out ? "upcoming" : "reversal-pending",
-      why: "The message reports a payment that has happened",
-    },
-  ];
-  for (const slot of slots) {
-    const value = Number(slot.value);
-    if (MONEY.includes(slot.name) && value !== amountPaise && value > 0 && amountPaise !== null) {
-      wrong.push({
-        field: "amountPaise",
-        gold: { ...gold, amountPaise: value, spans: { ...spans, amountPaise: [placeOf(slot)] } },
-        why: `${rupees(value)} is not what was paid. The amount is ${rupees(amountPaise)}`,
-      });
-    }
+/** The balance, if it could pass for a payment, or else what another message of the family says. */
+function wrongAmount({ gold, slots, real, donors, random }: Made): Wrong | null {
+  const { amountPaise, spans } = gold;
+  if (amountPaise === null) return null;
+  const right = `The amount is ${rupees(amountPaise)}`;
+  const amounts = real.flatMap((label) => label.amountPaise ?? []);
+  const balance = slots.find(({ name }) => name === "balance" || name === "available");
+  const value = Number(balance?.value);
+  // Odd paise or a far larger sum would give a balance away beside the other four.
+  const passes =
+    amounts.filter((amount) => cents(amount) % 50 !== 0).length > 1 &&
+    value > Math.min(...amounts) &&
+    value < Math.max(...amounts);
+  if (balance !== undefined && passes && value !== amountPaise && random.whole(0, 1) === 0) {
+    return {
+      gold: { ...gold, amountPaise: value, spans: { ...spans, amountPaise: [placeOf(balance)] } },
+      why: `${rupees(value)} is the balance or the limit. ${right}`,
+    };
   }
-  const taken = Object.values(spans).flat();
-  for (const slot of slots) {
-    const theirs = slot.name === "other";
-    if (!theirs && !LONG_NUMBERS.includes(slot.name)) continue;
-    const start = Math.max(slot.start, slot.end - 4);
-    const digits = slot.value.slice(-(slot.end - start));
-    if (accountTail.length === 0 || accountTail.includes(digits) || !/^\d{2,4}$/.test(digits))
-      continue;
-    wrong.push({
-      field: "accountTail",
-      gold: {
-        ...gold,
-        accountTail: [digits],
-        spans: { ...spans, accountTail: [{ start, end: slot.end }] },
-      },
-      why: theirs ? "That is the other person's account" : "Those digits are not an account number",
-    });
-  }
-  if (accountTail.length > 0) {
-    wrong.push({
-      field: "accountTail",
-      gold: { ...gold, accountTail: [], spans: { ...spans, accountTail: [] } },
-      why: "The message does show an account number",
-    });
-  }
-  for (const slot of slots) {
-    const isName = OTHER_NAMES.includes(slot.name.split(".")[0] ?? "");
-    const free = taken.every(({ start, end }) => end <= slot.start || start >= slot.end);
-    if (!isName || !free || counterparty.some((form) => nameKey(form) === nameKey(slot.text)))
-      continue;
-    wrong.push({
-      field: "counterparty",
-      gold: {
-        ...gold,
-        counterparty: [slot.text],
-        spans: { ...spans, counterparty: [placeOf(slot)] },
-      },
-      why: slot.name.startsWith("bank")
-        ? `The bank only signs the message. It did not ${out ? "get" : "send"} the money`
-        : "A machine or a branch is not who was paid or who paid",
-    });
-  }
-  if (counterparty.length > 0) {
-    wrong.push({
-      field: "counterparty",
-      gold: { ...gold, counterparty: [], spans: { ...spans, counterparty: [] } },
-      shownKind: unnamed,
-      why: `The message does say who ${out ? "was paid" : "paid"}`,
-    });
-  }
-  return wrong;
+  const other = donors.find((label) => label.amountPaise !== amountPaise)?.amountPaise;
+  if (other === null || other === undefined) return null;
+  return { gold: { ...gold, amountPaise: other }, why: right };
 }
 
-/** The label that a message without a payment would have if somebody took it for one. */
-function wrongNonPayment(kind: string, slots: Slot[], why: string): Wrong[] {
-  const isCredit = SEEMS_CREDIT.includes(kind);
-  // The first sum in the message, whatever it is.
-  const sum = slots.find(({ name }) => MONEY.includes(name));
-  if (sum === undefined) return [];
-  const read = (isCredit ? credit : debit)(
-    slots.filter(({ name }) => name !== "amount").concat({ ...sum, name: "amount" }),
+/** Two digits changed round, or the digits of another message. */
+function wrongAccount({ gold, donors, random }: Made): Wrong | null {
+  const [digits, ...rest] = gold.accountTail;
+  if (digits === undefined) return null;
+  const at = random.whole(0, digits.length - 2);
+  const swapped = digits.slice(0, at) + digits[at + 1] + digits[at] + digits.slice(at + 2);
+  const other = donors.map(({ accountTail }) => accountTail[0]);
+  const choices = random.whole(0, 1) === 0 ? [swapped, ...other] : other;
+  const wrong = choices.find((item) => item !== undefined && !gold.accountTail.includes(item));
+  if (wrong === undefined) return null;
+  return {
+    gold: { ...gold, accountTail: [wrong, ...rest] },
+    why: `The message shows ${digits}`,
+  };
+}
+
+/** A name of the same sort that is nowhere in the message, with the payment ID that goes with it. */
+function wrongName({ gold, real, donors }: Made): Wrong | null {
+  if (gold.counterparty.length === 0) return null;
+  const keys = (label: Gold) => label.counterparty.map(nameKey);
+  const taken = new Set([gold, ...real].flatMap(keys));
+  const other = donors.find(
+    (label) =>
+      label.counterparty.length === gold.counterparty.length &&
+      keys(label).every((key) => !taken.has(key)),
   );
-  return [
-    {
-      field: "direction",
-      gold: read,
-      why,
-      ...(read.counterparty.length === 0 ? { shownKind: isCredit ? "refund" : "charge" } : {}),
-    },
-  ];
+  if (other === undefined) return null;
+  return {
+    gold: { ...gold, counterparty: other.counterparty },
+    why: `The message says ${gold.counterparty[0]}`,
+  };
 }
 
-/** An extra message of a family, with a wrong label. Null if the family offers nothing to get wrong. */
+function turned({ gold }: Made): Wrong {
+  const out = gold.direction === "debit";
+  return {
+    gold: { ...gold, direction: out ? "credit" : "debit" },
+    why: `The money ${out ? "left" : "arrived"}`,
+  };
+}
+
+const MAKE: Record<Field, (made: Made) => Wrong | null> = {
+  direction: turned,
+  amountPaise: wrongAmount,
+  accountTail: wrongAccount,
+  counterparty: wrongName,
+};
+
+/**
+ * An extra message of a family with a wrong label, or null for a family without payments. `taken` are texts
+ * that it must not repeat. Each round has messages of its own.
+ */
 export function plantedIn(
   family: Family,
   seed: number,
   round: number,
-  reasons: Record<string, string>,
+  taken: ReadonlySet<string>,
+  fields: Field[] = WRONG_FIELDS,
 ): ToCheck | null {
-  const { message, slots } = fill(family, seed, PER_FAMILY + round);
-  const { gold } = message;
+  const real = Array.from({ length: PER_FAMILY }, (_, i) => fill(family, seed, i).message.gold);
+  if (real[0]?.direction === "none") return null;
   const random = randomFrom(`${seed}/planted/${family.id}/${round}`);
-  const wrong =
-    gold.direction === "none"
-      ? wrongNonPayment(
-          family.kind,
-          slots,
-          `No payment: ${reasons[family.kind] ?? "none was made"}`,
-        )
-      : wrongPayments({ gold, slots });
-  const fields = [...new Set(wrong.map(({ field }) => field))];
-  if (fields.length === 0) return null;
-  // The field first, so that a field with many ways to go wrong doesn't come up more often.
-  const field = random.pick(fields);
-  const { gold: label, why, shownKind } = random.pick(wrong.filter((item) => item.field === field));
-  return {
-    ...message,
-    id: `${family.id}-planted-${round + 1}`,
-    gold: label,
-    planted: { field, right: gold, why },
-    ...(shownKind === undefined ? {} : { shownKind }),
-  };
+  const order = random.shuffle(fields);
+  const from = PER_FAMILY + round * TRIES;
+  for (const field of order) {
+    for (let i = from; i < from + TRIES; i += 1) {
+      const { message, slots } = fill(family, seed, i);
+      if (taken.has(message.text)) continue;
+      const donors = Array.from(
+        { length: 12 },
+        (_, n) => fill(family, seed, i + n + 1).message.gold,
+      );
+      const { gold } = message;
+      const wrong = MAKE[field]({ gold, slots, real, donors, random });
+      if (wrong === null) continue;
+      const planted: Mistake = { field, right: gold, why: wrong.why };
+      return { ...message, id: `${family.id}-planted-${round + 1}`, gold: wrong.gold, planted };
+    }
+  }
+  return null;
 }

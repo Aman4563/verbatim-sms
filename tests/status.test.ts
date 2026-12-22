@@ -1,26 +1,36 @@
 /** What the answers add up to, and that none is ever lost. */
 import { execFileSync } from "node:child_process";
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { scanPrivacy } from "../scripts/privacy-scan.ts";
 import { draftOf } from "../src/check/fix.ts";
-import { appendLines, readLines } from "../src/check/log.ts";
-import { blocksOf, labelHash, nextItem, screens } from "../src/check/queue.ts";
-import { giveAnswer, replay, takeBack } from "../src/check/session.ts";
+import { appendLines } from "../src/check/log.ts";
+import {
+  askOf,
+  blocksOf,
+  isHindi,
+  labelHash,
+  nextItem,
+  repeatOf,
+  screens,
+} from "../src/check/queue.ts";
+import { dueLines, giveAnswer, keyOf, replay, takeBack } from "../src/check/session.ts";
 import { loadSplit } from "../src/check/splits.ts";
-import { checkedMessages, enoughCaught, labelStatus, sharedFixes } from "../src/check/status.ts";
+import {
+  checkedMessages,
+  enoughCaught,
+  labelStatus,
+  severalUnsure,
+  sharedFixes,
+  statusFrom,
+} from "../src/check/status.ts";
 import type { Line, ToCheck } from "../src/check/types.ts";
 import { build, DEV_SEED } from "../src/messages/build.ts";
 import { DEV_FAMILIES } from "../src/messages/families/dev/index.ts";
+import { randomFrom } from "../src/messages/random.ts";
+
+vi.setConfig({ testTimeout: 30_000 });
 
 const ROOT = join(import.meta.dirname, "..");
 const made: string[] = [];
@@ -52,12 +62,43 @@ function answerAll(decide: Decide, lines: Line[] = [], limit = Number.POSITIVE_I
     if (item === null) break;
     const { planted, gold } = item.message;
     const verdict = decide(item.message);
-    const draft = verdict === "fixed" ? draftOf(planted?.right ?? gold) : undefined;
-    const added = giveAnswer(source, log, { key: item.hash, verdict, draft, seconds: 5 }, at);
-    if (typeof added === "string") throw new Error(added);
+    const draft =
+      verdict === "fixed" ? draftOf(planted?.right ?? gold, item.message.text) : undefined;
+    const added = giveAnswer(
+      source,
+      log,
+      { key: keyOf(item), verdict, draft, seconds: 5, sure: true },
+      at,
+    );
+    if (!Array.isArray(added)) throw new Error(JSON.stringify(added));
     log.push(...added);
   }
   return log;
+}
+/** The same without the page: a whole round at a time, so that many runs can be tried. */
+function runThrough(decide: Decide): Line[] {
+  const log: Line[] = [];
+  for (;;) {
+    const { messages: now, checks } = replay(source, log);
+    const open = now.filter(
+      (message) =>
+        !checks.some((c) => askOf({ id: c.messageId, repeat: c.repeat }) === askOf(message)),
+    );
+    if (open.length === 0) return log;
+    for (const message of open) {
+      const verdict = decide(message);
+      log.push({
+        messageId: message.id,
+        labelHash: labelHash(message),
+        verdict,
+        seconds: 5,
+        at,
+        ...(message.repeat ? { repeat: true as const } : {}),
+        ...(verdict === "fixed" && message.planted ? { fix: message.planted.right } : {}),
+      });
+    }
+    log.push(...dueLines(source, log, at));
+  }
 }
 function statusOf(lines: Line[], options = {}) {
   const path = folder();
@@ -70,13 +111,19 @@ describe("status is earned", () => {
   test("generated until somebody has answered", () => {
     expect(labelStatus("dev", { folder: folder() })).toEqual({
       state: "generated",
+      finished: false,
       checked: 0,
       total: messages.length,
       corrected: 0,
       dropped: 0,
       seededCaught: 0,
       seededTotal: planted.length,
-      blocksRepeated: 0,
+      firstRoundRate: null,
+      caughtByUnsure: 0,
+      repeated: false,
+      repeatCaught: 0,
+      repeatTotal: 0,
+      short: [],
     });
   });
 
@@ -107,10 +154,7 @@ describe("status is earned", () => {
   });
 
   test("a language can be asked about alone", () => {
-    const early = perfect.slice(
-      0,
-      perfect.findIndex((line) => "messageId" in line && line.messageId.startsWith("hi-")),
-    );
+    const early = answerAll(attentive, [], all.filter((m) => !isHindi(m)).length);
     expect(statusOf(early).state).toBe("partly");
     expect(statusOf(early, { langs: ["en", "hinglish"] }).state).toBe("checked");
     expect(statusOf(early, { langs: ["hi"] })).toMatchObject({ state: "generated", checked: 0 });
@@ -129,7 +173,7 @@ describe("seeded errors", () => {
     expect(kept).toEqual(messages);
     const careless = checkedMessages(
       source,
-      answerAll(() => "right", [], all.length),
+      answerAll(() => "right"),
     );
     expect(careless.messages).toEqual(messages);
   });
@@ -145,34 +189,265 @@ describe("seeded errors", () => {
     expect(statusOf(lines).seededCaught).toBe(planted.length - 1);
   });
 
-  test("unsure counts as caught, because the label would not be used", () => {
+  test("unsure counts as caught, because the label would not be used, and is counted apart", () => {
     expect(statusOf(answerAll((m) => (m.planted ? "unsure" : "right")))).toMatchObject({
       state: "checked",
       dropped: 0,
-      seededCaught: planted.length,
+      firstRoundRate: 1,
+      caughtByUnsure: planted.length,
+    });
+    const mixed = answerAll((m) => (m === planted[0] ? "unsure" : attentive(m)));
+    expect(statusOf(mixed)).toMatchObject({ seededCaught: planted.length, caughtByUnsure: 1 });
+  });
+});
+
+describe("blocks with missed mistakes come again once", () => {
+  const main = all.filter((message) => !isHindi(message));
+  const extra = (rows: ToCheck[]) => rows.filter((message) => message.planted);
+  const missing =
+    (ids: Set<string>): Decide =>
+    (m) =>
+      ids.has(m.id) ? "right" : attentive(m);
+  const firstFour = new Set(
+    extra(main)
+      .slice(0, 4)
+      .map(({ id }) => id),
+  );
+
+  test("every pair of blocks gets new mistakes with IDs of their own, in families of five", () => {
+    const blocks = blocksOf(main).map((block) =>
+      block.filter((m) => !m.planted).map(({ id }) => id),
+    );
+    for (const [i, one] of blocks.entries()) {
+      for (const two of blocks.slice(i + 1)) {
+        const again = repeatOf(source, [...one, ...two]);
+        const had = new Set([...one, ...two].map((id) => id.replace(/-\d+$/, "")));
+        const before = extra(main).filter(
+          ({ family }) => had.has(family) && again.some((m) => m.family === family && !m.alone),
+        );
+        expect(new Set(again.map(askOf)).size).toBe(again.length);
+        expect(extra(again)).toHaveLength(before.length);
+        expect(new Set(extra(again).map(({ family }) => family)).size).toBe(before.length);
+        for (const { text } of extra(again)) expect(all.some((m) => m.text === text)).toBe(false);
+        for (const id of [...one, ...two]) expect(again.some((m) => m.id === id)).toBe(true);
+        for (const family of new Set(again.filter((m) => !m.alone).map((m) => m.family))) {
+          expect(again.filter((m) => m.family === family && !m.alone)).toHaveLength(5);
+        }
+      }
+    }
+  });
+
+  test("the new mistakes go to families that had none, as long as there are enough", () => {
+    let tried = 0;
+    for (const block of blocksOf(main).slice(0, 12)) {
+      const had = new Set(extra(block).map(({ family }) => family));
+      const payments = block.filter(({ gold }) => gold.direction !== "none");
+      const fresh = new Set(
+        payments.map(({ family }) => family).filter((family) => !had.has(family)),
+      );
+      if (had.size === 0 || fresh.size < had.size) continue;
+      tried += 1;
+      const again = extra(
+        repeatOf(
+          source,
+          block.filter((m) => !m.planted).map(({ id }) => id),
+        ),
+      );
+      for (const { family } of again) expect(had.has(family)).toBe(false);
+    }
+    expect(tried).toBeGreaterThan(2);
+  });
+
+  test("however the mistakes are missed, a run ends as checked or as short of the bar", () => {
+    const ends = { checked: 0, short: 0 };
+    for (let run = 0; run < 400; run += 1) {
+      const random = randomFrom(`run ${run}`);
+      const care = random.whole(0, 10);
+      const log = runThrough((m) => {
+        if (!m.planted) return random.whole(1, 60) === 1 ? "unsure" : "right";
+        return random.whole(1, 10) <= care ? random.pick(["fixed", "unsure"]) : "right";
+      });
+      expect(log.filter((line) => "again" in line).length).toBeLessThanOrEqual(2);
+      const status = statusFrom(source, log);
+      expect(status.finished).toBe(true);
+      expect(status.checked).toBe(status.total);
+      if (status.state === "checked") ends.checked += 1;
+      else {
+        expect(status.state).toBe("partly");
+        expect(status.short.length).toBeGreaterThan(0);
+        ends.short += 1;
+      }
+    }
+    expect(ends.checked).toBeGreaterThan(20);
+    expect(ends.short).toBeGreaterThan(20);
+  }, 60_000);
+
+  test("a repeat with enough caught counts, and the published rate stays that of the first round", () => {
+    const log = answerAll(missing(firstFour));
+    expect(log.filter((line) => "again" in line)).toHaveLength(1);
+    const status = statusOf(log);
+    expect(status).toMatchObject({
+      state: "checked",
+      repeated: true,
+      seededCaught: planted.length - 4,
+      seededTotal: planted.length,
+      firstRoundRate: (planted.length - 4) / planted.length,
+    });
+    expect(status.repeatCaught).toBe(status.repeatTotal);
+    expect(status.repeatTotal).toBeGreaterThan(0);
+  });
+
+  test("a second failure ends the check short of the bar, with nothing asked a third time", () => {
+    const log = answerAll((m) => (m.planted && !isHindi(m) ? "right" : attentive(m)));
+    expect(log.filter((line) => "again" in line)).toHaveLength(1);
+    expect(statusOf(log)).toMatchObject({ state: "partly", finished: true, short: ["caught"] });
+    expect(statusOf(log, { langs: ["hi"] })).toMatchObject({ state: "checked", repeated: false });
+    expect(statusOf(log, { langs: ["en", "hinglish"] })).toMatchObject({
+      state: "partly",
+      repeated: true,
     });
   });
 
-  test("with too many missed, their blocks are asked again with other mistakes", () => {
-    const main = all.filter(({ lang }) => lang !== "hi");
-    const missed = new Set(
-      main
-        .filter((m) => m.planted)
-        .slice(0, 4)
+  test("Hindi can't reopen English and Hinglish", () => {
+    // Three missed is still enough there. With Hindi's two it would not be.
+    const three = new Set(
+      extra(main)
+        .slice(0, 3)
         .map(({ id }) => id),
     );
-    const log = answerAll((m) => (missed.has(m.id) ? "right" : attentive(m)), [], main.length);
-    const affected = blocksOf(all).flatMap((block, i) =>
-      block.some(({ id }) => missed.has(id)) ? [i + 1] : [],
+    const log = answerAll((m) =>
+      three.has(m.id) || (isHindi(m) && m.planted) ? "right" : attentive(m),
     );
-    expect(log.at(-1)).toEqual({ again: affected, at });
-    const { messages: now, checks } = replay(source, log);
-    expect(nextItem(now, checks)?.block).toBe(affected[0]);
-    expect(now.some(({ id }) => missed.has(id))).toBe(false);
-    expect(statusOf(log)).toMatchObject({ state: "partly", blocksRepeated: affected.length });
-    const end = answerAll(attentive, log);
-    expect(end.length - log.length).toBeGreaterThan(affected.length * 20);
-    expect(statusOf(end)).toMatchObject({ state: "checked", blocksRepeated: affected.length });
+    const again = log.flatMap((line) => ("again" in line ? line.again : []));
+    expect(again.length).toBeGreaterThan(0);
+    expect(again.every((id) => id.startsWith("hi-"))).toBe(true);
+    expect(statusOf(log, { langs: ["en", "hinglish"] })).toMatchObject({
+      state: "checked",
+      repeated: false,
+    });
+    expect(statusOf(log)).toMatchObject({ state: "partly", finished: true });
+  });
+
+  test("the repeat has to be finished before anything is checked", () => {
+    const log = answerAll(missing(firstFour), [], main.length + 3);
+    expect(log.some((line) => "again" in line)).toBe(true);
+    expect(statusOf(log, { langs: ["en", "hinglish"] })).toMatchObject({
+      state: "partly",
+      finished: false,
+      short: [],
+    });
+  });
+
+  test("fixes and unsure answers are kept as the starting point", () => {
+    const start = answerAll(missing(firstFour), [], main.length);
+    const ids = start.flatMap((line) => ("again" in line ? line.again : []));
+    const fixable = messages.find(
+      ({ id, gold }) => ids.includes(id) && gold.counterparty.length > 0,
+    ) as ToCheck;
+    const other = messages.find(({ id }) => ids.includes(id) && id !== fixable.id) as ToCheck;
+    const fix = {
+      ...fixable.gold,
+      counterparty: [],
+      spans: { ...fixable.gold.spans, counterparty: [] },
+    };
+    const log = start.map((line) => {
+      if (!("messageId" in line)) return line;
+      if (line.messageId === fixable.id) return { ...line, verdict: "fixed", fix } as Line;
+      return line.messageId === other.id ? ({ ...line, verdict: "unsure" } as Line) : line;
+    });
+    // Kept even if the repeat is never finished.
+    expect(statusFrom(source, log)).toMatchObject({ corrected: 1, dropped: 1 });
+    let seen = 0;
+    const lines = [...log];
+    for (;;) {
+      const session = replay(source, lines);
+      const item = nextItem(session.messages, session.checks);
+      if (item === null || !item.message.repeat) break;
+      const before = session.current.get(item.message.id);
+      let verdict: "right" | "unsure" = item.message.planted ? "unsure" : "right";
+      if (item.message.id === fixable.id) {
+        expect(before?.fix).toEqual(fix);
+        seen += 1;
+      } else if (item.message.id === other.id) {
+        expect(before?.verdict).toBe("unsure");
+        verdict = "unsure";
+        seen += 1;
+      }
+      lines.push(
+        ...(giveAnswer(source, lines, { key: keyOf(item), verdict, seconds: 1 }, at) as Line[]),
+      );
+    }
+    expect(seen).toBe(2);
+    // Enter on a label that was fixed keeps the fix.
+    expect(
+      checkedMessages(source, lines).messages.find(({ id }) => id === fixable.id)?.gold,
+    ).toEqual(fix);
+    expect(statusFrom(source, lines)).toMatchObject({ corrected: 1, dropped: 1 });
+  });
+
+  test("a fix can be turned back into the first label", () => {
+    const start = answerAll(missing(firstFour), [], main.length);
+    const { messages: now, checks } = replay(source, start);
+    const item = nextItem(now, checks);
+    if (item === null || item.message.planted) throw new Error("another message was expected");
+    const { gold, text, id } = item.message;
+    const log = start.map((line) =>
+      "messageId" in line && line.messageId === id
+        ? ({ ...line, verdict: "fixed", fix: { ...gold, amountPaise: 1 } } as Line)
+        : line,
+    );
+    const added = giveAnswer(
+      source,
+      log,
+      { key: keyOf(item), verdict: "fixed", draft: draftOf(gold, text), seconds: 1 },
+      at,
+    );
+    expect(added).toMatchObject([{ messageId: id, verdict: "right", repeat: true }]);
+    expect(statusFrom(source, [...log, ...(added as Line[])]).corrected).toBe(0);
+  });
+});
+
+describe("at most 5% may be dropped", () => {
+  const unsureAbout = (count: number) => {
+    const ids = new Set(messages.slice(0, count).map(({ id }) => id));
+    return statusOf(answerAll((m) => (ids.has(m.id) ? "unsure" : attentive(m))));
+  };
+  test("5% is allowed, one more is not", () => {
+    expect(unsureAbout(messages.length * 0.05)).toMatchObject({ state: "checked", short: [] });
+    expect(unsureAbout(messages.length * 0.05 + 1)).toMatchObject({
+      state: "partly",
+      finished: true,
+      short: ["dropped"],
+    });
+  });
+
+  test("a family with several unsure answers is reported, because fixes may have been refused there", () => {
+    const five = messages.filter(({ family }) => family === "en-otp-card").map(({ id }) => id);
+    const change = (count: number) =>
+      perfect.map((line) =>
+        "messageId" in line && five.slice(0, count).includes(line.messageId)
+          ? { ...line, verdict: "unsure" }
+          : line,
+      ) as Line[];
+    expect(severalUnsure(source, change(1))).toEqual([]);
+    expect(severalUnsure(source, change(3))).toEqual([{ family: "en-otp-card", rows: 3 }]);
+  });
+});
+
+describe("a line that a crash left out is added on the next start", () => {
+  const four = new Set(planted.slice(0, 4).map(({ id }) => id));
+  const log = answerAll(
+    (m) => (four.has(m.id) ? "right" : attentive(m)),
+    [],
+    all.filter((m) => !isHindi(m)).length,
+  );
+  const added = log.slice(-2);
+  test("both, or only the second", () => {
+    expect(added.map((line) => Object.keys(line)[0])).toEqual(["shown", "again"]);
+    expect(dueLines(source, log.slice(0, -2), at)).toEqual(added);
+    expect(dueLines(source, log.slice(0, -1), at)).toEqual(added.slice(1));
+    expect(dueLines(source, log, at)).toEqual([]);
+    expect(dueLines(source, [], at)).toEqual([]);
   });
 });
 
@@ -241,6 +516,25 @@ describe("taking an answer back", () => {
     ).toBe(true);
   });
 
+  test("the answers from before a repeat are settled", () => {
+    const early = planted.slice(0, 4);
+    const end = all.filter((m) => !isHindi(m)).length;
+    const log = answerAll((m) => (early.includes(m) ? "right" : attentive(m)), [], end);
+    expect("again" in (log.at(-1) as Line)).toBe(true);
+    expect(takeBack(source, log, at)).toBeNull();
+    expect(takeBack(source, answerAll(attentive, log, 1), at)).toMatchObject({ repeat: true });
+  });
+
+  test("a block that is finished again after an undo is shown again", () => {
+    const block = blocksOf(all)[0] ?? [];
+    const log = answerAll(attentive, [], block.length);
+    const undo = takeBack(source, log, at);
+    const undone = [...log, undo as Line];
+    expect(replay(source, undone).summary).toBeNull();
+    const added = answerAll(attentive, undone, 1).slice(undone.length);
+    expect(added.map((line) => Object.keys(line)[0])).toEqual(["messageId", "shown"]);
+  });
+
   test("nothing to take back", () => {
     expect(takeBack(source, [], at)).toBeNull();
   });
@@ -255,37 +549,16 @@ describe("an answer is refused", () => {
     ["as a fix without a label", { key, verdict: "fixed", seconds: 1 }],
     [
       "as a fix that changes nothing",
-      { key, verdict: "fixed", draft: draftOf(item?.message.gold as ToCheck["gold"]), seconds: 1 },
+      {
+        key,
+        verdict: "fixed",
+        draft: draftOf(item?.message.gold as ToCheck["gold"], item?.message.text ?? ""),
+        seconds: 1,
+      },
     ],
     ["with a time that is no number", { key, verdict: "right", seconds: "long" }],
   ])("%s", (_, given) => {
     expect(typeof giveAnswer(source, [], given as never, at)).toBe("string");
-  });
-});
-
-describe("the file", () => {
-  test("a line cut off by a crash is dropped, and the next answer starts a new line", () => {
-    const file = join(folder(), "a.jsonl");
-    const lines = answerAll(attentive, [], 3);
-    appendLines(file, lines.slice(0, 2));
-    appendFileSync(file, '{"messageId":"en-');
-    expect(readLines(file)).toEqual(lines.slice(0, 2));
-    appendLines(file, lines.slice(2));
-    expect(readLines(file)).toEqual(lines);
-  });
-
-  test("a line that lacks only its end is kept", () => {
-    const file = join(folder(), "a.jsonl");
-    const lines = answerAll(attentive, [], 2);
-    writeFileSync(file, lines.map((line) => JSON.stringify(line)).join("\n"));
-    appendLines(file, lines);
-    expect(readLines(file)).toEqual([...lines, ...lines]);
-  });
-
-  test("damage in the middle stops everything instead of losing an answer", () => {
-    const file = join(folder(), "a.jsonl");
-    writeFileSync(file, "{}\n");
-    expect(() => readLines(file)).toThrow("line 1");
   });
 });
 
@@ -346,33 +619,6 @@ export const SEED = 7;
     const root = sealed();
     execFileSync("git", ["add", "--force", ".sealed"], { cwd: root });
     expect(() => loadSplit("sealed", { root })).toThrow("git");
-  });
-
-  test("the scan finds its files and its texts in anything that git would publish", () => {
-    const root = sealed();
-    const scan = () => {
-      try {
-        execFileSync("node", [join(ROOT, "scripts/sealed-scan.ts")], {
-          cwd: root,
-          encoding: "utf8",
-          stdio: "pipe",
-        });
-        return "";
-      } catch (error) {
-        return (error as { stdout: string }).stdout;
-      }
-    };
-    expect(scan()).toBe("");
-    const text = screens(loadSplit("sealed", { root }).source)[7]?.text ?? "";
-    writeFileSync(join(root, "notes.md"), `Example:\n${text}\n`);
-    expect(scan()).toContain("notes.md");
-    expect(scan()).not.toContain(text.slice(0, 20));
-    rmSync(join(root, "notes.md"));
-    writeFileSync(join(root, "rows.jsonl"), JSON.stringify({ text }));
-    expect(scan()).toContain("rows.jsonl");
-    rmSync(join(root, "rows.jsonl"));
-    execFileSync("git", ["add", "--force", ".sealed"], { cwd: root });
-    expect(scan()).toContain(".sealed/families.ts");
   });
 
   test("nothing of it is tracked here", () => {

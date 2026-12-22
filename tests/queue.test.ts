@@ -1,9 +1,11 @@
 /** Which message is asked next, and the planted mistakes among them. */
 import { describe, expect, test } from "vitest";
 import { draftOf, fixFrom, sameLabel } from "../src/check/fix.ts";
+import { plantedIn } from "../src/check/plant.ts";
 import { blocksOf, labelHash, nextItem, screens } from "../src/check/queue.ts";
 import type { Check, ToCheck } from "../src/check/types.ts";
 import { inWords, marksOf } from "../src/check/words.ts";
+import { toPaise } from "../src/core/normalise.ts";
 import type { Message } from "../src/core/types.ts";
 import { build, DEV_SEED, PER_FAMILY } from "../src/messages/build.ts";
 import { DEV_FAMILIES } from "../src/messages/families/dev/index.ts";
@@ -33,9 +35,40 @@ describe("the order", () => {
     expect(real).toHaveLength(messages.length);
   });
 
-  test("keeps families together, and Hindi last", () => {
-    expect(runs(all, ({ family }) => family)).toHaveLength(DEV_FAMILIES.length);
-    expect(runs(all, ({ lang }) => lang)).toEqual(["en", "hinglish", "hi"]);
+  test("keeps families together, with English and Hinglish before Hindi", () => {
+    const parts = [
+      all.filter(({ lang }) => lang !== "hi"),
+      all.filter(({ lang }) => lang === "hi"),
+    ];
+    expect(parts.flat()).toEqual(all);
+    for (const part of parts) {
+      const extra = part.filter((message) => message.planted).length;
+      // The rows that made room for a planted one stand alone at the end.
+      const together = part.slice(0, part.length - extra);
+      const families = new Set(part.map(({ family }) => family)).size;
+      expect(runs(together, ({ family }) => family)).toHaveLength(families);
+      expect(runs(together, ({ lang }) => lang).length).toBeLessThanOrEqual(2);
+      expect(part.slice(-extra).every((message) => !message.planted)).toBe(true);
+    }
+  });
+
+  test("shows five screens of every family together, planted or not", () => {
+    for (const { id } of DEV_FAMILIES) {
+      const first = all.findIndex(({ family }) => family === id);
+      const five = all.slice(first, first + PER_FAMILY);
+      expect(
+        five.every(({ family }) => family === id),
+        id,
+      ).toBe(true);
+      expect(all[first + PER_FAMILY]?.family).not.toBe(id);
+    }
+  });
+
+  test("a sort of message that the label guide has no reason for stops it", () => {
+    const families = DEV_FAMILIES.map((family) =>
+      family.id === "en-otp-card" ? { ...family, kind: "something new" } : family,
+    );
+    expect(() => screens({ families, seed: DEV_SEED })).toThrow("something new");
   });
 
   test("is the same each time", () => {
@@ -115,61 +148,69 @@ describe("seeded errors", () => {
     }
   });
 
-  // Every family, several times, so that the rounds after the first are covered too.
-  const many = Array.from({ length: 6 }, (_, round) => screens(source, { rate: 0.2, round }))
-    .flat()
-    .filter((message) => message.planted !== undefined);
+  // Every payment family, several times, so that the repeat is covered too.
+  const many = Array.from({ length: 4 }, (_, round) =>
+    DEV_FAMILIES.flatMap((family) => plantedIn(family, DEV_SEED, round, new Set()) ?? []),
+  ).flat();
 
   test("are wrong under the label guide, and the right label would be accepted as a fix", () => {
-    expect(new Set(many.map(({ family }) => family)).size).toBeGreaterThan(60);
+    const payments = new Set(
+      messages.filter((m) => m.gold.direction !== "none").map((m) => m.family),
+    );
+    expect(new Set(many.map(({ family }) => family))).toEqual(payments);
     for (const message of many) {
       const right = message.planted?.right;
       if (right === undefined) throw new Error("no right label");
       expect(sameLabel(message.gold, right), message.id).toBe(false);
-      const fix = fixFrom(message, message.gold, draftOf(right));
+      const fix = fixFrom(message, message.gold, draftOf(right, message.text));
       expect(fix.problem, `${message.id}: ${message.text}`).toBeNull();
       expect(sameLabel(fix.gold, right), message.id).toBe(true);
+      expect(message.planted?.why).toMatch(/\d|says/);
     }
   });
 
-  test("look like any other label", () => {
-    for (const { gold, text, kind, shownKind } of many) {
-      const { note, parts } = inWords(gold, shownKind ?? kind);
-      const sentence = parts.map((part) => part.text).join("");
-      expect(sentence).not.toMatch(/undefined|isn't given/);
-      if (gold.direction === "none" || gold.counterparty.length === 0) expect(note).not.toBeNull();
-      if (gold.direction !== "none") {
-        const amount = marksOf(gold).find(({ field }) => field === "amountPaise");
-        expect(amount && text.slice(amount.start, amount.end)).toMatch(/\p{Nd}/u);
-      }
+  test("are wrong in the field that they name, and right in every other", () => {
+    for (const { gold, planted } of many) {
+      if (planted === undefined) throw new Error("not planted");
+      expect(
+        sameLabel({ ...gold, [planted.field]: planted.right[planted.field] }, planted.right),
+      ).toBe(true);
     }
   });
 
-  test("come in every field", () => {
-    expect(new Set(many.map((m) => m.planted?.field))).toEqual(
-      new Set(["direction", "amountPaise", "accountTail", "counterparty"]),
-    );
-    expect(new Set(planted.map((m) => m.planted?.field)).size).toBeGreaterThan(2);
+  test("have the same form as the family's own labels", () => {
+    const form = ({ gold, kind }: Message) => [
+      gold.direction,
+      gold.accountTail.map((digits) => digits.length),
+      gold.counterparty.map((name) => name.includes("@")),
+      inWords(gold, kind).note,
+    ];
+    for (const message of many) {
+      const own = messages.find(({ family }) => family === message.family);
+      expect(form(message), message.id).toEqual(form(own as Message));
+      expect(marksOf(message.gold)).toHaveLength(marksOf((own as Message).gold).length);
+    }
+  });
+
+  test("a wrong value that isn't in its place has to be picked anew, so opening a fix mends nothing", () => {
+    for (const { gold, text } of many) {
+      const draft = draftOf(gold, text);
+      for (const { start, end } of draft.names)
+        expect(gold.counterparty).toContain(text.slice(start, end));
+      const amount = draft.amount && toPaise(text.slice(draft.amount.start, draft.amount.end));
+      if (amount !== null) expect(amount).toBe(gold.amountPaise);
+    }
+  });
+
+  test("come in every field but the direction, which would stand out", () => {
+    const fields = ["amountPaise", "accountTail", "counterparty"];
+    expect(new Set(many.map((m) => m.planted?.field))).toEqual(new Set(fields));
+    expect(new Set(planted.map((m) => m.planted?.field))).toEqual(new Set(fields));
   });
 
   test("stand at no fixed place in their family", () => {
     const places = planted.map((m) => all.filter(({ family }) => family === m.family).indexOf(m));
     expect(new Set(places).size).toBeGreaterThan(2);
-    for (const place of places) expect(place).toBeLessThanOrEqual(PER_FAMILY);
-  });
-
-  test("are replaced in a block that is asked again, and nowhere else", () => {
-    const blocks = blocksOf(all);
-    const number = blocks.findIndex((block) => block.some((m) => m.planted)) + 1;
-    const next = blocksOf(screens(source, { again: [[number]] }));
-    const real = (block?: ToCheck[]) => block?.filter((m) => !m.planted).map(({ id }) => id);
-    const extra = (block?: ToCheck[]) =>
-      block?.filter((m) => m.planted).map(({ text }) => text) ?? [];
-    expect(next.map((block) => block.length)).toEqual(blocks.map((block) => block.length));
-    for (const [i, block] of next.entries()) {
-      expect(real(block)).toEqual(real(blocks[i]));
-      if (i !== number - 1) expect(extra(block)).toEqual(extra(blocks[i]));
-      else for (const text of extra(block)) expect(extra(blocks[i])).not.toContain(text);
-    }
+    for (const place of places) expect(place).toBeLessThan(PER_FAMILY);
   });
 });

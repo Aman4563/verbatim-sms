@@ -4,8 +4,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { stripTypeScriptTypes } from "node:module";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { appendLines, readLines } from "./log.ts";
-import { type Answer, giveAnswer, takeBack } from "./session.ts";
+import { appendLines, lockFile, readLines } from "./log.ts";
+import { type Answer, dueLines, giveAnswer, takeBack } from "./session.ts";
 import { loadSplit, type Places, type Split } from "./splits.ts";
 import type { Line } from "./types.ts";
 import { preview, viewOf } from "./view.ts";
@@ -64,15 +64,21 @@ export interface Running {
 export async function startServer(split: Split, places: Places = {}): Promise<Running> {
   const set = { ...loadSplit(split, places), split };
   const { source, file } = set;
-  // Damage in the file must show now, not after an answer.
-  readLines(file);
+  const release = lockFile(file);
+  try {
+    // Damage in the file must show now, not after an answer. A crash may have left a line out.
+    appendLines(file, dueLines(source, readLines(file), new Date().toISOString()));
+  } catch (error) {
+    release();
+    throw error;
+  }
   const files: Record<string, { type: string; text: string }> = {
     "/": { type: "text/html", text: page("index.html") },
     "/page.css": { type: "text/css", text: page("page.css") },
     "/page.js": { type: "text/javascript", text: stripTypeScriptTypes(page("page.ts")) },
   };
 
-  /** The file is read each time, so two open pages can't get out of step. */
+  /** The file is read each time, so what the page shows is what is on the disk. */
   async function reply(request: IncomingMessage): Promise<{ status: number; body: unknown }> {
     const lines = readLines(file);
     const now = new Date().toISOString();
@@ -86,10 +92,14 @@ export async function startServer(split: Split, places: Places = {}): Promise<Ru
     };
     // Read again: another answer may have come in while this request's body did.
     const latest = readLines(file);
+    if (["POST /answer", "POST /undo"].includes(ask) && body.version !== latest.length) {
+      return { status: 409, body: { outdated: true, view: viewOf(set, latest) } };
+    }
     if (ask === "POST /answer") {
       const added = giveAnswer(source, latest, body as unknown as Answer, now);
-      if (typeof added !== "string") return save(added);
-      return { status: 409, body: { problem: added, view: viewOf(set, latest) } };
+      if (Array.isArray(added)) return save(added);
+      const why = typeof added === "string" ? { problem: added } : added;
+      return { status: 409, body: { ...why, view: viewOf(set, latest) } };
     }
     if (ask === "POST /undo") {
       const undo = takeBack(source, latest, now);
@@ -134,7 +144,10 @@ export async function startServer(split: Split, places: Places = {}): Promise<Ru
     url,
     close: () =>
       new Promise((resolve) => {
-        server.close(() => resolve());
+        server.close(() => {
+          release();
+          resolve();
+        });
         server.closeAllConnections();
       }),
   };

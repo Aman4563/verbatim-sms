@@ -1,6 +1,6 @@
 /** The local page's server: what it saves, and whom it answers. */
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { networkInterfaces } from "node:os";
 import { join } from "node:path";
@@ -37,7 +37,12 @@ const post = (url: string, path: string, body: object, headers: Record<string, s
     headers: { "Content-Type": "application/json", Origin: url, ...headers },
     body: JSON.stringify(body),
   });
-const right = (view: View) => ({ key: view.item?.key, verdict: "right", seconds: 3 });
+const right = (view: View) => ({
+  version: view.version,
+  key: view.item?.key,
+  verdict: "right",
+  seconds: 3,
+});
 
 /** `fetch` doesn't let a caller choose the Host header. */
 const statusWith = (
@@ -123,18 +128,86 @@ describe("answers", () => {
   test("the same answer sent twice counts once, and says which message is next", async () => {
     const { url, file } = await started();
     const view = await get(url);
-    await post(url, "/answer", right(view));
-    const again = await post(url, "/answer", right(view));
+    const saved = (await (await post(url, "/answer", right(view))).json()) as View;
+    const again = await post(url, "/answer", { ...right(view), version: saved.version });
     expect(again.status).toBe(409);
     expect(await again.json()).toMatchObject({ view: { item: { place: 2 } } });
     expect(readLines(file)).toHaveLength(1);
   });
 
+  test("a page that is out of date saves nothing, and is told so", async () => {
+    const { url, file } = await started();
+    const old = await get(url);
+    await post(url, "/answer", right(old));
+    for (const [path, body] of [
+      ["/answer", right(old)],
+      ["/undo", { version: old.version }],
+      ["/undo", {}],
+    ] as const) {
+      const response = await post(url, path, body);
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ outdated: true, view: { item: { place: 2 } } });
+    }
+    expect(readLines(file)).toHaveLength(1);
+  });
+
+  test("a second program refuses to start while the first runs, and says why", async () => {
+    const path = folder();
+    const first = await started(path);
+    await expect(startServer("dev", { folder: path })).rejects.toThrow(/already open/);
+    expect((await get(first.url)).done).toBe(0);
+    await first.close();
+    cleanups.splice(cleanups.indexOf(first.close), 1);
+    await started(path);
+  });
+
+  test("a start adds the line that a crash left out", async () => {
+    const first = await started();
+    let view = await get(first.url);
+    for (let i = 0; i < 25; i += 1) {
+      view = (await (await post(first.url, "/answer", right(view))).json()) as View;
+    }
+    await first.close();
+    cleanups.splice(cleanups.indexOf(first.close), 1);
+    const whole = readFileSync(first.file, "utf8");
+    const lines = whole.trimEnd().split("\n");
+    expect(lines).toHaveLength(26);
+    writeFileSync(first.file, `${lines.slice(0, 25).join("\n")}\n`);
+    const second = await started(join(first.file, ".."));
+    expect(readLines(second.file)).toHaveLength(26);
+    expect((await get(second.url)).summary).toEqual(view.summary);
+  });
+
+  test("a fix with an odd amount is saved only when it is sent as meant", async () => {
+    const { url, file } = await started();
+    const all = screens({ families: DEV_FAMILIES, seed: DEV_SEED });
+    let view = await get(url);
+    const at = all.findIndex(
+      ({ text, gold }) => gold.amountPaise !== null && /\b(?:Bal|bal) (?:Rs|INR)/.test(text),
+    );
+    while (view.item !== null && view.item.text !== all[at]?.text) {
+      view = (await (await post(url, "/answer", right(view))).json()) as View;
+    }
+    const { text = "", draft, choices } = view.item ?? {};
+    const amount = choices?.amount.find(({ start }) =>
+      /bal (?:Rs|INR)\.? ?$/i.test(text.slice(0, start)),
+    );
+    expect(amount).toBeDefined();
+    const before = readLines(file).length;
+    const fix = { ...right(view), verdict: "fixed", draft: { ...draft, amount } };
+    const refused = await post(url, "/answer", fix);
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ warning: expect.stringMatching(/balance/) });
+    expect(readLines(file)).toHaveLength(before);
+    expect((await post(url, "/answer", { ...fix, sure: true })).status).toBe(200);
+  });
+
   test("undo offers the message again", async () => {
     const { url } = await started();
     const view = await get(url);
-    await post(url, "/answer", right(view));
-    const back = (await (await post(url, "/undo", {})).json()) as View;
+    const saved = (await (await post(url, "/answer", right(view))).json()) as View;
+    const undo = await post(url, "/undo", { version: saved.version });
+    const back = (await undo.json()) as View;
     expect(back.item?.key).toBe(view.item?.key);
     expect(back).toMatchObject({ done: 0, canUndo: false });
   });
@@ -160,7 +233,7 @@ describe("answers", () => {
     }
     const all = screens({ families: DEV_FAMILIES, seed: DEV_SEED });
     const planted = all.slice(0, 25).filter((message) => message.planted);
-    expect(view.summary).toMatchObject({ block: 1, planted: planted.length, caught: 0 });
+    expect(view.summary).toMatchObject({ title: "Block 1", planted: planted.length, caught: 0 });
     expect(view.summary?.missed.map(({ text }) => text)).toEqual(planted.map(({ text }) => text));
     expect(view.minutesLeft).toBe(Math.ceil(((view.total - 25) * 3) / 60));
     expect((await get(url)).summary).toEqual(view.summary);
@@ -264,4 +337,5 @@ test("the command explains itself, and refuses an unknown set", () => {
   expect(run("other").stderr).toContain("dev|sealed");
   const status = run("dev", "--status", "--folder", folder());
   expect(status.stdout).toContain("generated");
+  expect(status.stdout).not.toMatch(/caught|planted/);
 });

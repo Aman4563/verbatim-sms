@@ -74,15 +74,15 @@ export function inWords(gold: Gold, kind: string): Words {
     { text: " " },
     { text: out ? "left" : "arrived in", field: "direction" },
     ...(account === undefined
-      ? [{ text: " the account (no number shown)" }]
-      : [{ text: " account ending " }, { text: account, field: "accountTail" as const }]),
+      ? [{ text: " the account or card (no number shown)" }]
+      : [{ text: " account or card ending " }, { text: account, field: "accountTail" as const }]),
     ...(name === undefined
       ? [{ text: ", no name given" }]
       : [{ text: out ? ", paid to " : ", from " }, { text: name, field: "counterparty" as const }]),
   ];
   return {
     parts,
-    also: [...names, ...accounts.map((digits) => `account ending ${digits}`)],
+    also: [...names, ...accounts.map((digits) => `account or card ending ${digits}`)],
     note: name === undefined ? (NO_NAME_GIVEN[kind] ?? null) : null,
   };
 }

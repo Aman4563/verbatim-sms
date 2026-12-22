@@ -33,12 +33,12 @@ const place = (text: string, part: string): Span => {
 
 describe("a label in plain words", () => {
   test.each([
-    ["en-upi-terse-1", "Rs 493 left account ending 5261, paid to ANNAPURNA TIFFIN CENTRE"],
-    ["en-upi-qr-1", "Rs 2,903.50 left account ending 13, paid to zepto@exampleupi"],
-    ["en-salary-1", "Rs 1,14,710 arrived in account ending 6951, from Bluepeak Logistics"],
-    ["en-autopay-done-1", "Rs 599 left the account (no number shown), paid to Spotify"],
-    ["en-upi-trf-vpa-1", "Rs 429.50 left account ending 5112, paid to SHREE GANESH KIRANA"],
-    ["en-atm-1", "Rs 5,000 left account ending 2423, no name given"],
+    ["en-upi-terse-1", "Rs 493 left account or card ending 5261, paid to ANNAPURNA TIFFIN CENTRE"],
+    ["en-upi-qr-1", "Rs 2,903.50 left account or card ending 13, paid to zepto@exampleupi"],
+    ["en-salary-1", "Rs 1,14,710 arrived in account or card ending 6951, from Bluepeak Logistics"],
+    ["en-autopay-done-1", "Rs 599 left the account or card (no number shown), paid to Spotify"],
+    ["en-upi-trf-vpa-1", "Rs 429.50 left account or card ending 5112, paid to SHREE GANESH KIRANA"],
+    ["en-atm-1", "Rs 5,000 left account or card ending 2423, no name given"],
     ["en-otp-card-1", "Not a payment"],
   ])("%s", (id, sentence) => {
     expect(said(get(id))).toBe(sentence);
@@ -46,7 +46,9 @@ describe("a label in plain words", () => {
 
   test("other accepted answers are listed", () => {
     expect(inWords(get("en-upi-lines-1").gold, "upi").also).toEqual(["lobo00@examplebank"]);
-    expect(inWords(get("en-debit-card-pos-1").gold, "card").also).toEqual(["account ending 4434"]);
+    expect(inWords(get("en-debit-card-pos-1").gold, "card").also).toEqual([
+      "account or card ending 4434",
+    ]);
     expect(inWords(get("hi-upi-sent-1").gold, "upi").also).toEqual([]);
   });
 
@@ -108,7 +110,7 @@ describe("fixing a label", () => {
       const { text, gold } = message;
       const has = (choices: Span[], { start, end }: Span) =>
         choices.some((c) => c.start === start && c.end === end);
-      const draft = draftOf(gold);
+      const draft = draftOf(gold, text);
       if (draft.amount) expect(has(amountsIn(text), draft.amount)).toBe(true);
       for (const account of draft.accounts) expect(has(accountsIn(text), account)).toBe(true);
       for (const name of draft.names) {
@@ -129,15 +131,14 @@ describe("fixing a label", () => {
 
   const refusal = (id: string, change: (text: string) => object) => {
     const message = get(id);
-    const draft = { ...draftOf(message.gold), ...change(message.text) };
+    const draft = { ...draftOf(message.gold, message.text), ...change(message.text) };
     return fixFrom(message, message.gold, draft).problem;
   };
 
   test.each<[string, string, (text: string) => object, RegExp]>([
     ["nothing changed", "en-upi-terse-1", () => ({}), /as it was/],
     ["no amount", "en-upi-terse-1", () => ({ amount: null }), /needs its amount/],
-    ["half a number", "en-upi-terse-1", (t) => ({ amount: place(t, "493") }), /whole number/],
-    ["a balance", "en-debit-card-pos-1", (t) => ({ amount: place(t, "45,695.85") }), /balance/],
+    ["half a number", "en-upi-terse-1", (t) => ({ amount: place(t, "49") }), /whole number/],
     ["too few digits", "en-upi-terse-1", (t) => ({ accounts: [place(t, "261")] }), /last digits/],
     ["half a word", "en-upi-terse-1", (t) => ({ names: [place(t, "ANNA")] }), /whole words/],
     [
@@ -169,6 +170,45 @@ describe("fixing a label", () => {
     expect(refusal(id, change)).toMatch(reason);
   });
 
+  test("the label as it was is recognised before any rule is", () => {
+    const message = get("en-atm-1");
+    // A label that breaks a rule itself, as a slip in the builder could make one.
+    const odd = {
+      ...message.gold,
+      counterparty: ["Jayanagar"],
+      spans: { ...message.gold.spans, counterparty: [place(message.text, "Jayanagar")] },
+    };
+    expect(fixFrom(message, odd, draftOf(odd, message.text)).problem).toMatch(/as it was/);
+  });
+
+  test.each<[string, string, string, RegExp]>([
+    ["a balance", "en-debit-card-pos-1", "45,695.85", /balance or a limit/],
+    ["a limit", "en-credit-card-1", "18,410.46", /balance or a limit/],
+    ["a number without a currency sign", "en-atm-terse-1", "968459", /currency sign/],
+  ])("warns about %s as the amount", (_, id, amount, warning) => {
+    const message = get(id);
+    const fix = fixFrom(message, message.gold, {
+      ...draftOf(message.gold, message.text),
+      amount: place(message.text, amount),
+    });
+    expect(fix.problem).toBeNull();
+    expect(fix.warning).toMatch(warning);
+  });
+
+  test("the right amount brings a warning only where the message has no currency sign", () => {
+    const warned = messages.filter((message) => {
+      const draft = draftOf(message.gold, message.text);
+      return (
+        message.gold.direction !== "none" &&
+        fixFrom(message, { ...message.gold, amountPaise: 1 }, draft).warning !== null
+      );
+    });
+    expect([...new Set(warned.map(({ family }) => family))].sort()).toEqual([
+      "en-nach-emi",
+      "en-upi-qr",
+    ]);
+  });
+
   test("a brand's Latin name stays while its Hindi name does", () => {
     const message = messages.find(
       ({ gold }) =>
@@ -176,7 +216,7 @@ describe("fixing a label", () => {
         gold.counterparty.length > (gold.spans.counterparty?.length ?? 0),
     );
     if (message === undefined) throw new Error("no such brand");
-    const draft = draftOf(message.gold);
+    const draft = draftOf(message.gold, message.text);
     const flipped = fixFrom(message, { ...message.gold, amountPaise: 1 }, draft);
     expect(flipped.gold.counterparty).toEqual(message.gold.counterparty);
     expect(fixFrom(message, message.gold, { ...draft, names: [] }).gold.counterparty).toEqual([]);
@@ -184,7 +224,10 @@ describe("fixing a label", () => {
 
   test("if there is no payment, every other field is emptied", () => {
     const message = get("en-upi-terse-1");
-    const fix = fixFrom(message, message.gold, { ...draftOf(message.gold), direction: "none" });
+    const fix = fixFrom(message, message.gold, {
+      ...draftOf(message.gold, message.text),
+      direction: "none",
+    });
     expect(fix).toMatchObject({
       problem: null,
       gold: { amountPaise: null, accountTail: [], counterparty: [], spans: {} },

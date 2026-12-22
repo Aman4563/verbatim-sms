@@ -3,52 +3,95 @@ import { FIELDS, type Field, type Lang, type Message } from "../core/types.ts";
 import { build } from "../messages/build.ts";
 import { sameLabel } from "./fix.ts";
 import { readLines } from "./log.ts";
-import { currentChecks, type Source } from "./queue.ts";
-import { enoughCaught, isCaught, replay } from "./session.ts";
+import { askOf, currentChecks, isHindi, type Source } from "./queue.ts";
+import { countCaught, enoughCaught, replay, type Session } from "./session.ts";
 import { loadSplit, type Places, type Split } from "./splits.ts";
-import type { Check, Line } from "./types.ts";
+import type { Check, Line, ToCheck } from "./types.ts";
 
 export { enoughCaught };
 
 /** "generated" means that nobody has looked at a label yet. */
 export type LabelState = "generated" | "partly" | "checked";
 
+/** At most one message in this many may be dropped. More means that the wording needs work. */
+const ONE_IN = 20;
+
 export interface Status {
   state: LabelState;
+  /** Nothing is left to ask. The state can still be "partly", and `short` then says why. */
+  finished: boolean;
   /** Messages with an answer. */
   checked: number;
   total: number;
   corrected: number;
   /** Messages that the person was unsure about. They are left out of every score. */
   dropped: number;
-  /** Planted mistakes: how many were caught, and how many there are. For a block that was asked again, the last time counts. */
+  /** Planted mistakes of the first round: how many were caught, and how many there are. */
   seededCaught: number;
   seededTotal: number;
-  /** Blocks that were asked again because too many planted mistakes were missed. */
-  blocksRepeated: number;
+  /** The share caught in the first round, which is the one to publish. Null until all have an answer. */
+  firstRoundRate: number | null;
+  /** How many of the first round were caught by an answer of "unsure". */
+  caughtByUnsure: number;
+  /** Whether blocks were asked again because too many planted mistakes were missed. */
+  repeated: boolean;
+  repeatCaught: number;
+  repeatTotal: number;
+  /** What kept a finished check from the bar: too few caught, or too many dropped. */
+  short: ("caught" | "dropped")[];
+}
+
+/** The answer that counts for each real message: from the repeat if there is one, else from the first round. */
+function realAnswers(source: Source, session: Session): Map<string, Check> {
+  const current = currentChecks(session.messages, session.checks);
+  return new Map(
+    build(source.families, source.seed).flatMap(({ id }) => {
+      const check = current.get(askOf({ id, repeat: true })) ?? current.get(id);
+      return check === undefined ? [] : [[id, check]];
+    }),
+  );
 }
 
 export function statusFrom(source: Source, lines: Line[], langs?: Lang[]): Status {
-  const { messages, checks, repeated } = replay(source, lines);
-  const asked = messages.filter(({ lang }) => langs === undefined || langs.includes(lang));
-  const current = currentChecks(asked, checks);
-  const real = asked.filter(({ planted }) => planted === undefined);
-  const planted = asked.filter(({ planted }) => planted !== undefined);
-  const answers = real.flatMap(({ id }) => current.get(id) ?? []);
+  const session = replay(source, lines);
+  const asked = session.messages.filter(({ lang }) => langs === undefined || langs.includes(lang));
+  const current = currentChecks(asked, session.checks);
+  const isFirst = ({ repeat }: ToCheck) => repeat !== true;
+  const total = asked.filter((message) => isFirst(message) && message.planted === undefined);
+  const all = realAnswers(source, session);
+  const answers = total.flatMap(({ id }) => all.get(id) ?? []);
   const count = (verdict: Check["verdict"]) =>
     answers.filter((check) => check.verdict === verdict).length;
-  const caught = planted.filter((message) => isCaught(message, current.get(message.id))).length;
-  const complete = asked.length > 0 && current.size === asked.length;
-  const done = complete && enoughCaught(caught, planted.length);
+  const first = countCaught(asked.filter(isFirst), current);
+  const repeat = countCaught(
+    asked.filter((message) => !isFirst(message)),
+    current,
+  );
+  const answered = asked
+    .filter(isFirst)
+    .every(({ planted, id }) => planted === undefined || current.has(id));
+  const parts = session.outcomes.filter(({ hindi }) => asked.some((m) => isHindi(m) === hindi));
+  const finished = asked.length > 0 && parts.every((part) => part.finished);
+  const dropped = count("unsure");
+  const short: Status["short"] = [];
+  if (finished && !parts.every(({ passed }) => passed)) short.push("caught");
+  if (finished && dropped * ONE_IN > total.length) short.push("dropped");
+  const isChecked = finished && short.length === 0;
   return {
-    state: done ? "checked" : answers.length > 0 ? "partly" : "generated",
+    state: isChecked ? "checked" : answers.length > 0 ? "partly" : "generated",
+    finished,
     checked: answers.length,
-    total: real.length,
+    total: total.length,
     corrected: count("fixed"),
-    dropped: count("unsure"),
-    seededCaught: caught,
-    seededTotal: planted.length,
-    blocksRepeated: repeated,
+    dropped,
+    seededCaught: first.caught,
+    seededTotal: first.total,
+    firstRoundRate: answered && first.total > 0 ? first.caught / first.total : null,
+    caughtByUnsure: first.byUnsure,
+    repeated: parts.some((part) => part.repeat !== null),
+    repeatCaught: repeat.caught,
+    repeatTotal: repeat.total,
+    short,
   };
 }
 
@@ -60,12 +103,11 @@ export function labelStatus(split: Split, options: Places & { langs?: Lang[] } =
 
 /** The real messages, with fixed labels in place and without the ones that were dropped. */
 export function checkedMessages(
-  { families, seed }: Source,
+  source: Source,
   lines: Line[],
 ): { messages: Message[]; dropped: string[] } {
-  const all = build(families, seed);
-  const { checks } = replay({ families, seed }, lines);
-  const current = currentChecks(all, checks);
+  const all = build(source.families, source.seed);
+  const current = realAnswers(source, replay(source, lines));
   const verdictOf = ({ id }: Message) => current.get(id)?.verdict;
   return {
     messages: all
@@ -80,12 +122,11 @@ export function checkedMessages(
 
 /** Families where the same field was fixed in more than one message. The code that builds them is at fault. */
 export function sharedFixes(
-  { families, seed }: Source,
+  source: Source,
   lines: Line[],
 ): { family: string; field: Field; rows: number }[] {
-  const fixed = new Map(
-    checkedMessages({ families, seed }, lines).messages.map(({ id, gold }) => [id, gold]),
-  );
+  const { families, seed } = source;
+  const fixed = new Map(checkedMessages(source, lines).messages.map(({ id, gold }) => [id, gold]));
   const rows = Map.groupBy(build(families, seed), ({ family }) => family);
   return [...rows].flatMap(([family, messages]) =>
     FIELDS.flatMap((field) => {
@@ -96,4 +137,19 @@ export function sharedFixes(
       return changed > 1 ? [{ family, field, rows: changed }] : [];
     }),
   );
+}
+
+/**
+ * Families with more than one "unsure" answer. The page refuses some fixes because of what sort of message
+ * it is, so if that is wrong, this is where it shows.
+ */
+export function severalUnsure(source: Source, lines: Line[]): { family: string; rows: number }[] {
+  const dropped = new Set(checkedMessages(source, lines).dropped);
+  const rows = Map.groupBy(
+    build(source.families, source.seed).filter(({ id }) => dropped.has(id)),
+    ({ family }) => family,
+  );
+  return [...rows]
+    .filter(([, messages]) => messages.length > 1)
+    .map(([family, messages]) => ({ family, rows: messages.length }));
 }

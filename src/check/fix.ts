@@ -6,7 +6,13 @@ import { accountsIn, amountsIn, wordsIn } from "./places.ts";
 import type { Draft } from "./types.ts";
 import { DIRECTION_OF, NO_NAME, NOT_A_PAYMENT } from "./words.ts";
 
-export type Fix = { gold: Gold; problem: string | null };
+export interface Fix {
+  gold: Gold;
+  /** Why the label can't be saved. */
+  problem: string | null;
+  /** What looks odd about it. It can still be saved. */
+  warning: string | null;
+}
 
 const unique = (items: string[]) => [...new Set(items)];
 const sorted = (spans: Span[]) => [...spans].sort((a, b) => a.start - b.start);
@@ -19,13 +25,19 @@ export const EMPTY: Gold = {
   spans: {},
 };
 
-/** The label as places in the text, which is how it is edited. */
-export function draftOf({ direction, spans }: Gold): Draft {
+/**
+ * The label as places in the text, which is how it is edited. A value that isn't what the text says at its
+ * place has to be picked anew.
+ */
+export function draftOf(gold: Gold, text: string): Draft {
+  const { direction, spans, amountPaise, accountTail, counterparty } = gold;
+  const read = ({ start, end }: Span) => text.slice(start, end);
+  const names = counterparty.map(nameKey);
   return {
     direction,
-    amount: spans.amountPaise?.[0] ?? null,
-    accounts: spans.accountTail ?? [],
-    names: spans.counterparty ?? [],
+    amount: spans.amountPaise?.find((place) => toPaise(read(place)) === amountPaise) ?? null,
+    accounts: (spans.accountTail ?? []).filter((p) => accountTail.includes(accountDigits(read(p)))),
+    names: (spans.counterparty ?? []).filter((p) => names.includes(nameKey(read(p)))),
   };
 }
 
@@ -44,7 +56,22 @@ function namesOf(text: string, places: Span[]): string[] {
 
 /** A balance or a limit, from the words right before a number. */
 const NOT_THE_AMOUNT =
-  /(?:\b(?:bal|balance|limit|lmt|due|shesh)|शेष)(?:\s+(?:is|now|at|hai))*[\s.:]*(?:rs\.?|inr|₹|रु\.?)?[\s:]*$/iu;
+  /(?:\b(?:bal|balance|limit|lmt|due|shesh)|शेष|सीमा)(?:\s+(?:is|now|at|hai))*[\s.:]*(?:rs\.?|inr|₹|रु\.?)?[\s:]*$/iu;
+const SIGN_BEFORE = /(?:\b(?:rs|inr|re)\.?|₹|रु\.?|रुपये)\s*$/iu;
+const SIGN_AFTER = /^\s*(?:\/-|rs\b|inr\b|rupees\b|₹|रु|रुपये)/iu;
+
+function warningFor(text: string, { direction, amount }: Draft): string | null {
+  if (direction === "none" || amount === null) return null;
+  const [before, after] = [text.slice(0, amount.start), text.slice(amount.end)];
+  const anyway = "If it is what was paid, press Enter again.";
+  if (NOT_THE_AMOUNT.test(before)) {
+    return `That number follows a word for a balance or a limit. ${anyway}`;
+  }
+  if (!SIGN_BEFORE.test(before) && !SIGN_AFTER.test(after)) {
+    return `That number has no currency sign beside it. ${anyway}`;
+  }
+  return null;
+}
 
 function problemWith(message: Message, shown: Gold, draft: Draft, gold: Gold): string | null {
   const { text, kind } = message;
@@ -53,15 +80,15 @@ function problemWith(message: Message, shown: Gold, draft: Draft, gold: Gold): s
     choices.some((choice) => choice.start === start && choice.end === end);
   const disagree = "If you see it differently, press Esc and then U.";
 
+  if (sameLabel(gold, shown)) {
+    return "This is the label as it was. Press Esc, then Enter if it is right.";
+  }
   if (direction !== "none") {
     const reason = NOT_A_PAYMENT[kind];
     if (reason !== undefined) return `The guide says this is not a payment: ${reason}. ${disagree}`;
     if (amount === null) return "A payment needs its amount.";
     if (!among(amountsIn(text), amount) || gold.amountPaise === null) {
       return "The amount must be one whole number from the message.";
-    }
-    if (NOT_THE_AMOUNT.test(text.slice(0, amount.start))) {
-      return "That is a balance, a limit or an amount due, not what was paid.";
     }
     if (accounts.some((place) => !among(accountsIn(text), place))) {
       return "The account must be the last digits that the message shows.";
@@ -81,8 +108,6 @@ function problemWith(message: Message, shown: Gold, draft: Draft, gold: Gold): s
   }
   const rule = DIRECTION_OF[kind];
   if (rule !== undefined && direction !== rule.direction) return `${rule.rule}. ${disagree}`;
-  if (sameLabel(gold, shown))
-    return "This is the label as it was. Press Esc, then Enter if it is right.";
   return null;
 }
 
@@ -119,5 +144,9 @@ export function fixFrom(message: Message, shown: Gold, draft: Draft): Fix {
             counterparty: names,
           },
         };
-  return { gold, problem: problemWith(message, shown, draft, gold) };
+  return {
+    gold,
+    problem: problemWith(message, shown, draft, gold),
+    warning: warningFor(text, draft),
+  };
 }
