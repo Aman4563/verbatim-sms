@@ -41,13 +41,14 @@ offers, fraud warnings, fake credits and the like.
 - **Every value comes from a list or a random rule** in [`src/messages`](src/messages). None comes from a
   real message. `npm run dev-set -- --check` rebuilds the file and compares it.
 - **The labels were generated together with the messages** and have not yet been checked by a person.
-- **The wording was drafted before any tool's files were downloaded.** It was then compared with those
-  files, read again and corrected. No tool had been run on it.
+- **The first 60 wordings were fixed before any tool's files were downloaded.** Twelve were added later by
+  a writer who had not seen those files. All were then compared with the files, read again and corrected.
+  No tool had been run on them.
   [How the messages were made](docs/provenance.md) lists every change and its reason.
 
 <!-- counts:independent -->
 
-The 72 wordings count as 48 independent ones. English and Hinglish together have 46. So even a tool that reads every one of those right gets an interval of 89.5% to 100%.
+The 72 wordings count as 46 independent ones. English and Hinglish together have 44. So even a tool that reads every one of those right gets an interval of 88.4% to 100%.
 
 <!-- /counts -->
 
@@ -59,14 +60,20 @@ All messages in the benchmark are invented. The scores will not say how a tool d
 Payment IDs, phone numbers and links have made-up endings, which is less realistic.
 
 **The everyday wordings may resemble real alerts.** After the first 300 messages, and before any tool ran,
-12 families were added with phrases that banks use all the time, such as "Avl Bal" and "Not you?". Their
-writer hadn't seen the tools. They follow the common style, so a real alert may read much the same.
+12 families were added with phrases that banks use all the time, such as "Avl Bal" and "Not you?". They follow the common style, so a real alert may read much the same.
 
 **Senders are plausible, not verified.** We haven't checked the sender name of each bank.
 
+<!-- counts:sender -->
+
+**Sender endings follow one strict rule, so they hint at the direction:** guessing from the sender alone gets it right for 64% of messages. Results without a sender show how much a tool relies on it.
+
+<!-- /counts -->
+
 **Messages about fraud are easy for some tools.** They name no real bank, so their sender is a phone
 number or an invented name. A tool that trusts only senders it knows gets these right without reading them.
-Results without any sender will be published as well.
+
+**Every report will give the results with and without the sender.**
 
 Nobody's real messages are collected, asked for or stored.
 

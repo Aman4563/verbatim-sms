@@ -217,7 +217,8 @@ describe("roots", () => {
       ["en-upi-qr", "hg-upi-sent", "hi-upi-sent"],
       ["en-autopay-done", "hg-autopay-done", "hg-bill-paid", "hi-bill-autopay"],
       ["en-credit-card", "hg-credit-card", "hi-debit-card", "en-card-spent-limit"],
-      ["en-upi-qr", "en-upi-party-credited"],
+      ["en-upi-qr", "en-upi-party-credited", "hg-upi-payment-debit"],
+      ["en-upi-received", "hg-upi-received", "hg-upi-credit-mile"],
       ["en-upi-received-terse", "en-upi-credit-vpa"],
     ]) {
       expect(new Set(alike.map(rootOf)).size, alike.join()).toBe(1);

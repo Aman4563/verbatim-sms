@@ -170,7 +170,7 @@ export const SHOPS = {
       ["Jio Fiber", "जियो फाइबर"],
     ),
   },
-  // Suppliers that identify a customer by a consumer number.
+  // Electricity and gas suppliers, which use a consumer number.
   utility: {
     money: rupees(239, 3400),
     shops: named(

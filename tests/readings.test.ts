@@ -1,5 +1,5 @@
 /**
- * One message of every family with its right answer, written by hand from the text and not taken from
+ * One message of every family with its right answer, written separately from the text and not taken from
  * the built labels. If a wording or a value changes, read the new text and write its answer again.
  */
 import { expect, test } from "vitest";
@@ -105,7 +105,7 @@ const ANSWERS: Record<string, Answer> = {
     counterparty: ["Roopkala Sarees"],
   },
   "en-atm": {
-    text: "Rs 5,000 cash withdrawn, Jayanagar ATM, 21 Feb 18:16. A/c **2423 now at Rs 85,300.40. Cash not dispensed? Call 1800 000 0000 within 5 days. Bandhan Bank",
+    text: "Rs 5,000 cash withdrawn, Jayanagar ATM, 21 Feb 18:16. A/c **2423 now at Rs 85,300.40. Cash not dispensed? Call 1800 000 0000. Bandhan Bank",
     direction: "debit",
     says: ["withdrawn"],
     amount: ["5,000", 500000],
@@ -514,7 +514,7 @@ const ANSWERS: Record<string, Answer> = {
   },
 };
 
-test("every family has an answer written by hand", () => {
+test("every family has an answer written separately", () => {
   expect(DEV_FAMILIES.map(({ id }) => id).sort()).toEqual(Object.keys(ANSWERS).sort());
 });
 

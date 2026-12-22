@@ -141,7 +141,7 @@ test("a bill asks for a consumer number only from a supplier that uses one", () 
 });
 
 describe("senders", () => {
-  /** By hand, from the regulator's rule. "T": the customer has just started it. "P": an offer. */
+  /** Set apart from the code, from the regulator's rule. "T": the customer has just started it. "P": an offer. */
   const ENDINGS = {
     T: `en-upi-terse en-upi-lines en-upi-string en-upi-qr en-credit-card en-debit-card-pos en-card-lines
       en-card-online en-atm en-atm-terse en-neft-out en-imps-out en-cash-deposit
@@ -267,6 +267,15 @@ describe("banks", () => {
     expect(used.size).toBe(bankNames("dev").length + 1);
     expect(used).toContain(UNNAMED_BANK);
   });
+});
+
+test("only banks known to charge for a low balance announce it", () => {
+  // Read in each bank's own list of charges on 2026-12-23. See docs/provenance.md.
+  const charging = ["Axis Bank", "Bandhan Bank", "Federal Bank", "ICICI Bank", "IndusInd Bank"];
+  const banks = rows
+    .filter(({ message }) => message.kind === "low-balance")
+    .map(({ message }) => message.bank);
+  expect(banks.sort()).toEqual(charging);
 });
 
 describe("fraud names nobody", () => {

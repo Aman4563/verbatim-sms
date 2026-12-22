@@ -18,7 +18,21 @@ export interface ToolInput {
 /** An adapter around somebody's tool. */
 export type Tool = (input: ToolInput) => Reading | Promise<Reading>;
 
+/** What a tool made of a message. Every report shows both, because a sender can hint at the answer. */
+export interface BothReadings {
+  withSender: Reading;
+  withoutSender: Reading;
+}
+
 export function toolInput(message: Message, { withSender = true } = {}): ToolInput {
   const { sender, text } = message;
   return Object.freeze({ sender: withSender ? sender : null, text }) as ToolInput;
+}
+
+/** The only way that a runner should call a tool, so that neither reading is left out. */
+export async function readBothWays(tool: Tool, message: Message): Promise<BothReadings> {
+  return {
+    withSender: await tool(toolInput(message)),
+    withoutSender: await tool(toolInput(message, { withSender: false })),
+  };
 }

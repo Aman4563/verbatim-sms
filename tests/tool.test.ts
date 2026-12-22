@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { type Tool, toolInput } from "../src/core/tool.ts";
+import { readBothWays, type Tool, toolInput } from "../src/core/tool.ts";
 import { build, DEV_SEED } from "../src/messages/build.ts";
 import { DEV_FAMILIES } from "../src/messages/families/dev/index.ts";
 import { CHECK_COLUMNS, labelSheet, toCsv } from "../src/messages/label-sheet.ts";
@@ -19,6 +19,21 @@ test("the sender can be left out", () => {
   const [message] = messages;
   if (message === undefined) throw new Error("no messages");
   expect(toolInput(message, { withSender: false })).toEqual({ sender: null, text: message.text });
+});
+
+test("every message is read with and without its sender", async () => {
+  const [message] = messages;
+  if (message === undefined) throw new Error("no messages");
+  const seen: (string | null)[] = [];
+  const tool: Tool = ({ sender }) => {
+    seen.push(sender);
+    const direction = sender === null ? "none" : "debit";
+    return { direction, amountPaise: null, accountTail: null, counterparty: null, offered: [] };
+  };
+  const readings = await readBothWays(tool, message);
+  expect(seen).toEqual([message.sender, null]);
+  expect(readings.withSender.direction).toBe("debit");
+  expect(readings.withoutSender.direction).toBe("none");
 });
 
 test("the types refuse a whole message, or an input built by hand", () => {

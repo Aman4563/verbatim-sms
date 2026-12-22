@@ -1,5 +1,5 @@
 /**
- * A second list of every name and how it is written in Hindi, kept by hand. The test fails for a name
+ * A second list of every name and how it is written in Hindi, kept apart from the code. The test fails for a name
  * that isn't here. So nobody can swap two Hindi names, or add a well-known person, without a second
  * look. Before adding a person or an invented firm here, make sure that nobody well known has the name.
  */
@@ -145,7 +145,7 @@ const written = (items: readonly Named[]) =>
     items.map(({ name, hi }) => (hi === undefined ? name : `${name} = ${hi}`).normalize("NFC")),
   );
 
-describe("every name is in the list kept by hand", () => {
+describe("every name is in the list kept apart", () => {
   test.each<[string, readonly Named[], string]>([
     ["people", PEOPLE, PEOPLE_HERE],
     ["employers", EMPLOYERS, EMPLOYERS_HERE],

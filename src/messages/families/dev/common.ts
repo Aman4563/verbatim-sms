@@ -101,7 +101,7 @@ export const COMMON: Family[] = [
   {
     ...common,
     id: "hg-upi-payment-debit",
-    root: "hg-upi-payment-debit",
+    root: "upi-sent",
     lang: "hinglish",
     kind: "upi",
     money: "food",
@@ -112,7 +112,7 @@ export const COMMON: Family[] = [
   {
     ...common,
     id: "hg-upi-credit-mile",
-    root: "hg-upi-credit-mile",
+    root: "upi-received",
     lang: "hinglish",
     kind: "upi",
     money: "person",
@@ -133,6 +133,8 @@ export const COMMON: Family[] = [
   },
   {
     ...common,
+    // Banks that charge for a low balance. Many others have stopped. See docs/provenance.md.
+    banks: ["Axis Bank", "Bandhan Bank", "ICICI Bank", "IndusInd Bank", "Federal Bank"],
     id: "en-min-balance-notice",
     root: "en-min-balance-notice",
     lang: "en",

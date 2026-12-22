@@ -11,8 +11,9 @@ Each wording is called a family, and gives five messages that differ only in the
   person has checked the wording or the labels yet.
 - **Starting point:** what the Reserve Bank asks an alert to state (account, amount, date, time, channel
   and who was paid), and the kinds of message in the [label guide](LABEL_GUIDE.md).
-- **Written without looking at any tool.** No tool's files were opened, and pages on GitHub, Hugging Face
-  and Kaggle were left out of the searches.
+- **The first 60 wordings were written without looking at any tool.** No tool's files were opened, and
+  pages on GitHub, Hugging Face and Kaggle were left out of the searches. The other 12 came
+  [later](#everyday-wordings-added-later), from another writer.
 - **The wording was not copied from any bank.** Bank alerts are widely quoted online, so an AI model has seen some. We
   can't rule out a likeness. The check below covers the tools' files, not every bank's alerts.
 
@@ -47,9 +48,17 @@ name, and the kind of message.
   asks for `-P` for promotional, `-S` for service, `-T` for transactional and `-G` for government messages.
   It is also in the regulator's [consolidated text of May 2026](https://www.trai.gov.in/sites/default/files/2026-05/CA_21052026.pdf).
 - **`-T` is for what the customer just started.** The rule gives it 30 minutes. It covers one-time
-  passwords, payments that the customer makes, cash taken out or paid in, and payments that failed.
-- **`-S` is for the rest:** money received, salaries, interest, charges, autopay, cheques, refunds,
-  reminders, requests and warnings. A refund counts here because it usually comes later than 30 minutes.
+  passwords, payments that the customer makes, cash taken out or paid in, payments that failed, and
+  notices that such a payment will be reversed.
+- **`-S` is for the rest:** money received, salaries, interest, charges, autopay, standing instructions,
+  cheques, refunds, completed reversals, card bill payments received, balances, limits, low-balance
+  notices, upcoming payments, requests to pay, bills and fraud warnings.
+- **Three of these are judgement calls:**
+  - _Refunds._ The rule lists refund information under `-T`, but only within 30 minutes of what the
+    customer started. A shop's refund usually comes later.
+  - _A failed payment put back (`en-reversal-done`)._ It comes on the same day, so it may fall within the 30
+    minutes. The message doesn't say, and the bank started the return, so we use `-S`.
+  - _A card bill payment._ The customer started it, but it is often posted to the card later.
 - **Offers end in `-P`.**
 - **Every family follows this, and nothing is random.** Real banks may file some alerts differently.
 - **Not verified per bank:** the bank's part, such as `HDFCBK`, is written from general knowledge, and we
@@ -157,7 +166,7 @@ None of these came from what a tool did, because no tool had been run. Once one 
 | `hg-bill-paid`                       | "Bill bhar diya gaya", and the date before the account, as people say it                       |
 | `hg-autopay-done`                    | "a/c 4444 se": the money leaves the account                                                    |
 | `hg-upcoming-emi`                    | Date first, then "Rs … ki EMI"                                                                 |
-| `hg-bill-paid`, `hg-utility-bill`    | Only suppliers that use a consumer number, so no phone or internet firms                       |
+| `hg-bill-paid`, `hg-utility-bill`    | Only electricity and gas suppliers, so that "consumer no" fits                                 |
 | `en-interest`                        | "less TDS if any" removed: banks deduct no tax from savings interest                           |
 | `en-upi-terse`                       | "Call" for "Ring", which Indian alerts don't use                                               |
 | `en-upi-received`                    | "credited to your … account" for "It is in your … account now"                                 |
@@ -171,10 +180,25 @@ None of these came from what a tool did, because no tool had been run. Once one 
 
 **After that review:**
 
-| Where                 | Change and reason                                                                                                                                                                    |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Senders               | The endings of payment alerts were drawn at random between `-T` and `-S`. Now all follow the rule, because one rule is easier to check. This changed 99 senders and no text or label |
-| `en-card-spent-limit` | It shares the root `credit-card`: the same facts in another order. This makes intervals a little wider                                                                               |
+| Where                   | Change and reason                                                                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Senders                 | The endings of payment alerts were drawn at random between `-T` and `-S`. Now all follow the rule, because one rule is easier to check. This changed 99 senders and no text or label |
+| `en-atm`                | "within 5 days" removed: we can't confirm such a deadline                                                                                                                            |
+| `en-min-balance-notice` | Two messages named Indian Bank and Canara Bank, which stopped this charge in 2025. All five now name banks that still charge, see [below](#banks-that-charge-for-a-low-balance)      |
+| Roots                   | Nine families joined another root, see [below](#independent-wordings)                                                                                                                |
+
+## Banks that charge for a low balance
+
+Checked on 2026-12-23, because many banks have stopped. The amounts in our messages are invented and are not
+these banks' charges.
+
+| Bank          | Its own list of charges                                                                                                                                                                                                                               |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Axis Bank     | [Notice of 1 December 2026](https://www.axis.bank.in/docs/default-source/default-document-library/revision-in-fees-and-charges-for-savings-and-salary-accounts.pdf): 6% of the shortfall, at most ₹600                                                |
+| ICICI Bank    | [Savings accounts, charge from 1 February 2026](https://www.icici.bank.in/content/dam/icicibank/india/managed-assets/docs/pdf/savings-account.pdf): 6%, at most ₹500                                                                                  |
+| Bandhan Bank  | [Notice for 1 December 2025](https://bandhan.bank.in/sites/default/files/2025-10/Service-charge-revision-Website-Notice.pdf): 6%, at most ₹150 on a standard account                                                                                  |
+| Federal Bank  | [Charges from 1 April 2026](https://www.federal.bank.in/documents/d/guest/charges-for-savings-current-accounts-and-other-liablity-products-1): ₹75 to ₹500 on most accounts                                                                           |
+| IndusInd Bank | [One digital account, from 1 November 2026](https://www.indusind.bank.in/content/dam/indusind-corporate/schedule-of-charges/savings-account/SOB-Indie-SA.pdf): 10%, ₹100 to ₹900 a quarter. A search summary gives a charge on its other accounts too |
 
 ## Independent wordings
 
@@ -184,35 +208,46 @@ close call, they share one, because that gives the wider interval.
 
 <!-- counts:roots -->
 
-| Root               | English                                      | Hinglish                          | Hindi                 |
-| ------------------ | -------------------------------------------- | --------------------------------- | --------------------- |
-| `upi-lines`        | `en-upi-lines`                               | `hg-upi-lines`                    |                       |
-| `upi-sent`         | `en-upi-qr`, `en-upi-party-credited`         | `hg-upi-sent`                     | `hi-upi-sent`         |
-| `upi-received`     | `en-upi-received`                            | `hg-upi-received`                 | `hi-upi-received`     |
-| `upi-credit`       | `en-upi-received-terse`, `en-upi-credit-vpa` | `hg-credit-plain`                 |                       |
-| `credit-card`      | `en-credit-card`, `en-card-spent-limit`      | `hg-credit-card`                  | `hi-debit-card`       |
-| `atm`              | `en-atm`                                     | `hg-atm`                          | `hi-atm`              |
-| `neft-out`         | `en-neft-out`                                | `hg-neft-out`                     |                       |
-| `salary`           | `en-salary`                                  | `hg-salary`                       |                       |
-| `autopay-done`     | `en-autopay-done`                            | `hg-autopay-done`, `hg-bill-paid` | `hi-bill-autopay`     |
-| `refund`           | `en-refund-card`                             | `hg-refund`                       |                       |
-| `cash-deposit`     | `en-cash-deposit`                            |                                   | `hi-cash-deposit`     |
-| `otp-shop`         | `en-otp-card`                                | `hg-otp`                          |                       |
-| `declined`         | `en-declined-card`                           | `hg-declined-upi`                 |                       |
-| `reversal-pending` | `en-reversal-pending`                        |                                   | `hi-reversal-pending` |
-| `collect`          | `en-collect`                                 | `hg-collect`                      |                       |
+| Root               | English                                      | Hinglish                                | Hindi                 |
+| ------------------ | -------------------------------------------- | --------------------------------------- | --------------------- |
+| `upi-lines`        | `en-upi-lines`                               | `hg-upi-lines`                          |                       |
+| `upi-sent`         | `en-upi-qr`, `en-upi-party-credited`         | `hg-upi-sent`, `hg-upi-payment-debit`   | `hi-upi-sent`         |
+| `upi-received`     | `en-upi-received`                            | `hg-upi-received`, `hg-upi-credit-mile` | `hi-upi-received`     |
+| `upi-credit`       | `en-upi-received-terse`, `en-upi-credit-vpa` | `hg-credit-plain`                       |                       |
+| `credit-card`      | `en-credit-card`, `en-card-spent-limit`      | `hg-credit-card`                        | `hi-debit-card`       |
+| `atm`              | `en-atm`                                     | `hg-atm`                                | `hi-atm`              |
+| `neft-out`         | `en-neft-out`                                | `hg-neft-out`                           |                       |
+| `salary`           | `en-salary`                                  | `hg-salary`                             |                       |
+| `autopay-done`     | `en-autopay-done`                            | `hg-autopay-done`, `hg-bill-paid`       | `hi-bill-autopay`     |
+| `refund`           | `en-refund-card`                             | `hg-refund`                             |                       |
+| `cash-deposit`     | `en-cash-deposit`                            |                                         | `hi-cash-deposit`     |
+| `otp-shop`         | `en-otp-card`                                | `hg-otp`                                |                       |
+| `declined`         | `en-declined-card`                           | `hg-declined-upi`                       |                       |
+| `reversal-pending` | `en-reversal-pending`                        |                                         | `hi-reversal-pending` |
+| `collect`          | `en-collect`                                 | `hg-collect`                            |                       |
 
-The other 33 families each have a root of their own.
+The other 31 families each have a root of their own.
 
 | Messages             | Families | Roots |
 | -------------------- | -------- | ----- |
 | English              | 44       | 41    |
-| Hinglish             | 19       | 18    |
+| Hinglish             | 19       | 16    |
 | Hindi                | 9        | 9     |
-| English and Hinglish | 63       | 46    |
-| All                  | 72       | 48    |
+| English and Hinglish | 63       | 44    |
+| All                  | 72       | 46    |
 
 <!-- /counts -->
+
+**Families that joined a root later**, because they give the same facts, some in
+another order. Each makes intervals a little wider:
+
+| Family                                                       | Root           |
+| ------------------------------------------------------------ | -------------- |
+| `en-upi-qr`, `en-upi-party-credited`, `hg-upi-payment-debit` | `upi-sent`     |
+| `hg-bill-paid`, `hi-bill-autopay` (before: `bill-paid`)      | `autopay-done` |
+| `hi-debit-card`, `en-card-spent-limit`                       | `credit-card`  |
+| `en-upi-credit-vpa`                                          | `upi-credit`   |
+| `hg-upi-credit-mile`                                         | `upi-received` |
 
 Intervals count roots, and the code refuses to count families. A root may be in one of our sets only.
 

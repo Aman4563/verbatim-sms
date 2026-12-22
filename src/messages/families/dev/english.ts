@@ -113,7 +113,7 @@ export const ENGLISH: Family[] = [
     kind: "atm",
     money: "cash",
     template:
-      "Rs {amount|short} cash {=withdrawn}, {place} ATM, {date|dd Mmm} {time|HH:mm}. A/c **{acct.4} now at Rs {balance}. Cash not dispensed? Call {help} within 5 days. {bank.short}",
+      "Rs {amount|short} cash {=withdrawn}, {place} ATM, {date|dd Mmm} {time|HH:mm}. A/c **{acct.4} now at Rs {balance}. Cash not dispensed? Call {help}. {bank.short}",
     gold: debit,
   },
   {

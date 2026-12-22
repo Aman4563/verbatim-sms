@@ -5,6 +5,7 @@
 import { clusterInterval, intervalRows } from "../src/core/bootstrap.ts";
 import { build, DEV_SEED, type Family, PER_FAMILY } from "../src/messages/build.ts";
 import { nothing } from "../src/messages/slots.ts";
+import { UNNAMED_SENDER } from "../src/messages/values.ts";
 
 const LANGS = [
   ["en", "English"],
@@ -28,6 +29,24 @@ function perfect(families: Family[]): string {
   const right = build(families, DEV_SEED).map((message) => ({ message, value: 1 }));
   const { low } = clusterInterval(intervalRows(right, "root"));
   return `${(100 * low).toFixed(1)}%`;
+}
+
+/**
+ * How often the best guess from the sender alone gives the direction. A guesser can tell a phone and the
+ * invented bank from the rest, and goes by the last letter otherwise.
+ */
+function guessedFromSender(families: Family[]): string {
+  const counts = new Map<string, Map<string, number>>();
+  const messages = build(families, DEV_SEED);
+  for (const { sender, gold } of messages) {
+    const invented = sender.startsWith("+") || sender.includes(UNNAMED_SENDER);
+    const key = invented ? "invented" : sender.slice(-1);
+    const group = counts.get(key) ?? new Map<string, number>();
+    group.set(gold.direction, (group.get(gold.direction) ?? 0) + 1);
+    counts.set(key, group);
+  }
+  const right = [...counts.values()].reduce((sum, group) => sum + Math.max(...group.values()), 0);
+  return `${Math.round((100 * right) / messages.length)}%`;
 }
 
 const rootsOf = (families: Family[]) => new Set(families.map(({ root }) => root)).size;
@@ -61,6 +80,7 @@ export function countBlocks(families: Family[]): Record<string, string> {
       ],
     )}`,
     independent: `The ${families.length} wordings count as ${rootsOf(families)} independent ones. English and Hinglish together have ${rootsOf(both)}. So even a tool that reads every one of those right gets an interval of ${perfect(both)} to 100%.`,
+    sender: `**Sender endings follow one strict rule, so they hint at the direction:** guessing from the sender alone gets it right for ${guessedFromSender(families)} of messages. Results without a sender show how much a tool relies on it.`,
     roots: `${table([
       ["Root", ...LANGS.map(([, name]) => name)],
       ...shared.map(([root, group]) => [`\`${root}\``, ...LANGS.map(([lang]) => ids(group, lang))]),
