@@ -1,0 +1,26 @@
+{
+  "name": "verbatim-sms",
+  "version": "0.0.0",
+  "private": true,
+  "description": "How well do existing tools read Indian bank and UPI SMS? A benchmark, and a page that runs them privately.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "authors": "node scripts/authors.ts",
+    "format": "biome check --write .",
+    "lint": "biome check --error-on-warnings .",
+    "scan": "node scripts/public-text.ts && node scripts/privacy-scan.ts",
+    "test": "vitest run",
+    "types": "tsc"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "26.6.12",
+    "fast-check": "5.0.1",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

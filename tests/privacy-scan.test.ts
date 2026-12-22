@@ -1,0 +1,93 @@
+import { describe, expect, test } from "vitest";
+import { type Finding, scanPrivacy } from "../scripts/privacy-scan.ts";
+
+// Values that must be flagged are joined from parts, so that this file passes the scan itself.
+const join = (...parts: string[]) => parts.join("");
+const patterns = (text: string) => scanPrivacy(text).map((finding: Finding) => finding.pattern);
+
+const MOBILE = join("98765", "43210");
+const CARD = join("4111 1111 ", "1111 1111");
+
+describe("privacy scan", () => {
+  test.each([
+    ["ten digits", MOBILE],
+    ["starting with 6", join("61234", "56789")],
+    ["country code", `+91 ${MOBILE}`],
+    ["country code without a plus", `91${MOBILE}`],
+    ["leading zero", `0${MOBILE}`],
+    ["a space in the middle", join("98765", " 43210")],
+    ["hyphens", join("987-", "654-3210")],
+    ["letters beside it", `Tel${MOBILE}or`],
+    ["Devanagari digits", join("९८७६५", "४३२१०")],
+    ["a sentence end", `Call ${MOBILE}.`],
+  ])("a mobile number is flagged: %s", (_, text) => {
+    expect(patterns(text)).toEqual(["mobile"]);
+  });
+
+  test.each([
+    ["plain", join("ravi", "@mail.in")],
+    ["tag and subdomain", join("ravi.k+sms", "@post.mail.co.in")],
+    ["capitals", join("RAVI", "@MAIL.COM")],
+    ["a domain that only contains example", join("ravi", "@notexample.com")],
+  ])("an email is flagged: %s", (_, text) => {
+    expect(patterns(text)).toEqual(["email"]);
+  });
+
+  test.each([
+    ["spaces", CARD],
+    ["no spaces", CARD.replaceAll(" ", "")],
+    ["hyphens", CARD.replaceAll(" ", "-")],
+    ["starting like a mobile number", join("6521 1111 ", "1111 1111")],
+  ])("a card number is flagged once: %s", (_, text) => {
+    expect(patterns(text)).toEqual(["card"]);
+  });
+
+  test.each([
+    ["okbank", join("name", "@okbank")],
+    ["capitals", join("RAVI.K", "@OKBANK")],
+    ["end of a sentence", `Paid to ${join("ravi-1", "@ybl")}.`],
+    ["a longer invented suffix", join("ravi", "@examplebank2")],
+  ])("a payment ID is flagged: %s", (_, text) => {
+    expect(patterns(text)).toEqual(["payment-id"]);
+  });
+
+  test("a mobile number used as a payment ID is flagged as both", () => {
+    expect(patterns(`${MOBILE}${join("@", "ybl")}`).sort()).toEqual(["mobile", "payment-id"]);
+  });
+
+  test.each([
+    "5xxxxxxxxx",
+    "5123456789",
+    "+91 51234 56789",
+    "swiggy@examplebank",
+    "SWIGGY@ExampleBank",
+    "1800 000 0000",
+    "help@bank.example",
+    "help@example.com",
+    "Avl Bal Rs.1,23,456.50 on 22-12-2026",
+    "UPI Ref 412345678901",
+    "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+    "actions/setup-node@fccf151e3ba8038c300f83b40c8fd1e94f9c5ce8",
+    "@types/node, vitest@5.1.2",
+    "https://www.npmjs.com/package/@biomejs/biome",
+    "0.9123456789",
+  ])("harmless text passes: %s", (text) => {
+    expect(patterns(text)).toEqual([]);
+  });
+
+  test("digits inside a file hash are not a number", () => {
+    expect(patterns(`${"ab".repeat(15)}${MOBILE}${"c".repeat(24)}`)).toEqual([]);
+    expect(patterns(`${"ab".repeat(7)}c${MOBILE}${"d".repeat(15)}`)).toEqual([]);
+  });
+
+  test("findings give the line and never the value", () => {
+    const text = `one\r\ntwo ${MOBILE}\n\n${join("name", "@okbank")} ${CARD}`;
+    const found = scanPrivacy(text);
+    expect(found).toEqual([
+      { pattern: "mobile", line: 2 },
+      { pattern: "payment-id", line: 4 },
+      { pattern: "card", line: 4 },
+    ]);
+    expect(JSON.stringify(found)).not.toMatch(/\d{3}|okbank/);
+  });
+});
