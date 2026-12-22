@@ -30,14 +30,20 @@ const run = (script: string, cwd: string) =>
   spawnSync("node", [join(ROOT, "scripts", script)], { cwd, encoding: "utf8" });
 
 const GOOD = { "README.md": "# Example\n\nReads SMS.\n" };
+const claim = ["The best", "parser"].join(" ");
 const mobile = ["98765", "43210"].join("");
 
 describe("each check fails the build on a bad repository and passes a good one", () => {
   test.each([
     ["authors.ts", GOOD, "other@example.com", "other@example.com"],
     ["privacy-scan.ts", { "a.txt": `one\n${mobile}\n` }, undefined, "a.txt:2: mobile"],
-    ["public-text.ts", { "README.md": "# The best parser\n" }, undefined, "README.md:1:"],
-    ["public-text.ts", { "package.json": '{"description":"The best parser"}' }, undefined, "best"],
+    ["public-text.ts", { "README.md": `# ${claim}\n` }, undefined, "README.md:1:"],
+    [
+      "public-text.ts",
+      { "package.json": JSON.stringify({ description: claim }) },
+      undefined,
+      "best",
+    ],
   ])("%s", (script, files, email, message) => {
     const bad = run(script, repo(files as Record<string, string>, email));
     expect(bad.status).toBe(1);

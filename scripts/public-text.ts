@@ -4,7 +4,7 @@
  *
  * Usage: node scripts/public-text.ts
  */
-import { extname } from "node:path";
+import { basename, extname } from "node:path";
 import { lineOf, publicFiles, report } from "./files.ts";
 
 /** How far a person has checked the labels. "generated" means nobody has. */
@@ -27,17 +27,28 @@ const EXEMPT = new Set(["scripts/public-text.ts", "tests/public-text.test.ts"]);
 
 // Digits may follow a name, as in "Qwen3.5" or "gemma4:e4b". Letters may not.
 const BRAND =
-  /(?<![a-z])(GPT|ChatGPT|OpenAI|Claude|Anthropic|Gemini|Gemma|Grok|xAI|Llama|Mistral|Qwen|DeepSeek|altslate|IndicFin|PaisaParse|FinnAI)(?![a-z])/gi;
+  /(?<![a-z])(GPT|ChatGPT|OpenAI|Claude|Anthropic|Gemini|Gemma|Grok|xAI|Llama|Mistral|Qwen|DeepSeek|altslate|IndicFin|PaisaParse|FinnAI|Phi|Sarvam|(?:mm|distil|ro|mobile|tiny|indic)?BERT(?:a)?)(?![a-z])/gi;
 
 // Up to five words may stand between "first" and "parser", unless one of them starts a new phrase,
 // as in "first run the benchmark".
 const BETWEEN =
   "(?:(?!(?:the|a|an|this|that|these|those|each|every|our|your|is|are|was|were|when|if|how)\\b)[\\w'’/-]+\\s+){0,5}";
+const THING = "(?:[\\w-]+-)?(?:parsers?|benchmarks?|readers?)\\b";
+// "The best parser in this table" reports a result. "The best parser" and "in India" claim more.
+const REPORTS =
+  "(?!\\s+(?:here|we\\s+(?:tested|ran|measured)|in\\s+(?:this|the|each|our)\\s+(?:table|test|comparison|chart|list)|on\\s+(?:this|these|each|our)\\b))";
 const PHRASES: { reason: string; pattern: RegExp }[] = [
   {
     reason: "claims too much",
     pattern: new RegExp(
-      `\\b(?:first|best|only)(?:-\\w+)*\\s+${BETWEEN}(?:[\\w-]+-)?(?:parsers?|benchmarks?|readers?)\\b|\\bstate[-\\s]+of[-\\s]+the[-\\s]+art\\b`,
+      [
+        `\\bfirst(?:-\\w+)*(?:,?\\s+and\\s+only,?)?\\s+${BETWEEN}${THING}`,
+        // "We only benchmark open tools" uses the word as a verb.
+        `(?<!\\b(?:we|they|i|you|it|to|will|can|should|must|does|do)\\s+)\\bonly\\s+${BETWEEN}${THING}`,
+        `\\b(?:best|fastest|leading|smartest|(?<=\\bthe\\s+|['\u2019]s\\s+)most\\s+\\w+|most\\s+(?:accurate|advanced|complete|precise|reliable|trusted))(?:-\\w+)*\\s+${BETWEEN}${THING}${REPORTS}`,
+        `(?:#\\s*|\\b(?:no\\.?|number)[\\s-]*)(?:1|one)\\s+${BETWEEN}${THING}`,
+        "\\bstate[-\\s]+of[-\\s]+the[-\\s]+art\\b",
+      ].join("|"),
       "gi",
     ),
   },
@@ -47,10 +58,14 @@ const PHRASES: { reason: string; pattern: RegExp }[] = [
     pattern: /\b(?:milestones?|rulings?)\b|\btasks?[-_\s]*#?\s*\d+|\bdocs\/(?:sdd|plans)\b/gi,
   },
 ];
+const CHECKED = "(?:checked|verified|reviewed|confirmed|corrected|annotated|labell?ed)";
 const UNEARNED = {
   reason: "needs labels that a person has checked",
-  pattern:
-    /\b(?:hand|human|manually)[-\s]+(?:checked|verified|labell?ed)\b|\bverified\s+labels?\b|\bchecked\s+by\s+hand\b/gi,
+  // "Not hand-checked" and "not yet checked by a person" are honest. "Not only hand-checked" isn't.
+  pattern: new RegExp(
+    `(?<!(?:\\b(?:not|never)|n['\u2019]t)\\s+(?:(?:yet|been|be|fully|all)\\s+){0,3})(?:\\b(?:hand|human|manually)[-\\s]+${CHECKED}\\b|\\bverified\\s+labels?\\b|\\b${CHECKED}\\s+by\\s+(?:hand|humans?|people|experts?|an?\\s+(?:person|human|expert))\\b)`,
+    "gi",
+  ),
 };
 
 /** False for a quote, and for a paragraph with nothing in it but badges or other images. */
@@ -90,6 +105,11 @@ function headline(page: string): string[] {
 
 /** One line per problem, with the file and line where a phrase starts. */
 export function checkPublicText(path: string, text: string, status: LabelStatus): string[] {
+  if (basename(path) === "package.json") {
+    // Package sites show the description as the page's opening.
+    const { description = "" } = JSON.parse(text) as { description?: string };
+    return checkPublicText(`${path}#description.md`, description, status);
+  }
   const isPage = [".md", ".html"].includes(extname(path));
   // Drop comment and list markers, so that a phrase wrapped over two lines is still found.
   let plain = text.replace(/^[ \t]*(?:\/\/+|\/\*+|\*+|#+|>+)/gm, "");
@@ -109,8 +129,11 @@ export function checkPublicText(path: string, text: string, status: LabelStatus)
   ];
 }
 
+const isChecked = (path: string) =>
+  (PROSE.has(extname(path)) || basename(path) === "package.json") && !EXEMPT.has(path);
+
 if (import.meta.main) {
-  const files = publicFiles().filter(({ path }) => PROSE.has(extname(path)) && !EXEMPT.has(path));
+  const files = publicFiles().filter(({ path }) => isChecked(path));
   const problems = files.flatMap(({ path, text }) => checkPublicText(path, text, LABEL_STATUS));
   report("public-text", files.length, problems);
 }

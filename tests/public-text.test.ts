@@ -48,6 +48,8 @@ describe("public text", () => {
     "state-of-the-art",
     "the most accurate parser",
     "India's #1 parser",
+    "India's most popular SMS parser",
+    "Most accurate parser",
     "the No. 1 benchmark",
     "The first, and only, benchmark",
     "the fastest SMS parser",
@@ -74,6 +76,8 @@ describe("public text", () => {
     "We only benchmark open tools.",
     "It can only benchmark open tools.",
     "Most parsers miss the name.",
+    "Most Indian bank SMS parsers miss the name.",
+    "First, parsers read the amount.",
   ])("ordinary wording passes: %s", (text) => {
     expect(check(`# One\n\n${text}`)).toEqual([]);
   });

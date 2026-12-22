@@ -40,7 +40,7 @@ describe("authors", () => {
   });
 
   test("the owner's own sign-off passes, and so does ordinary text", () => {
-    const body = `Reviewed by hand\n\nSigned-off-by: Aman4563 <${OWNER}>\n`;
+    const body = `Reviewed by eye\n\nSigned-off-by: Aman4563 <${OWNER}>\n`;
     expect(authorProblems(record({ body }))).toEqual([]);
   });
 
