@@ -119,6 +119,7 @@ describe("counterparty forms", () => {
     ["Swiggy@ExampleBank.", "right"],
     ["Swiggy Instamart", "wrong"],
     ["Swigg", "wrong"],
+    ["none", "wrong"],
     ["swiggy@exampleshop", "wrong"],
   ])("%s is %s", (counterparty, result) => {
     expect(scoreMessage(gold(), reading({ counterparty })).fields.counterparty).toBe(result);

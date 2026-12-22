@@ -19,7 +19,7 @@ export interface Gold {
   direction: Direction;
   /** Null if the message gives no amount. */
   amountPaise: number | null;
-  /** The last 4 digits, or 3 if the message shows only 3. Null if it shows none. */
+  /** The digits that the message shows: the last 4, or 2 or 3 if it shows no more. */
   accountTail: string | null;
   /** Every accepted form of the name or payment ID. Empty if the message gives none. */
   counterparty: string[];
@@ -47,7 +47,10 @@ export interface Message {
   origin: string;
 }
 
-/** What a tool made of a message. A field it doesn't offer is null and not in `offered`. */
+/**
+ * What a tool made of a message. A field it doesn't offer is null and not in `offered`. Values come
+ * from other people's code, so scoring checks them and never trusts these types.
+ */
 export interface Reading {
   direction: Direction;
   amountPaise: number | null;

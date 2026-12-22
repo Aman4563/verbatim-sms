@@ -1,43 +1,73 @@
 import { accountDigits, nameKey, nameWords } from "./normalise.ts";
-import { type Direction, FIELDS, type Field, type Gold, type Reading } from "./types.ts";
+import { FIELDS, type Field, type Gold, type Message, type Reading } from "./types.ts";
 
 export type FieldResult = "right" | "wrong" | "missing" | "invented" | "not-offered";
 
 export interface Score {
   /** The whole message was read right. If the true direction is none, only direction counts. */
   coreExact: boolean;
+  /**
+   * The fields that kept it from being core exact. If all of them are "not-offered", the tool was
+   * right on everything it offers.
+   */
+  blockedBy: Field[];
   fields: Record<Field, FieldResult>;
+  /** What was unusable about the tool's values. The values themselves are left out. */
+  notes: string[];
 }
 
-/** `same` is only asked when both sides have a value. */
-function compare(expected: boolean, given: boolean, same: () => boolean): FieldResult {
-  if (!expected) return given ? "invented" : "right";
-  if (!given) return "missing";
-  return same() ? "right" : "wrong";
+/** The `kind` of a message that copies a real alert exactly. No answer to it would be fair. */
+export const EXACT_COPY = "exact-copy";
+
+/** Set apart the messages that can't be scored, so that a report can say how many there were. */
+export function separateUnscored(messages: Message[]): {
+  scored: Message[];
+  unscored: Message[];
+} {
+  return {
+    scored: messages.filter(({ kind }) => kind !== EXACT_COPY),
+    unscored: messages.filter(({ kind }) => kind === EXACT_COPY),
+  };
 }
 
-/** The last 4 digits must match, or the last 3 if either side has only 3. */
+/**
+ * All the digits that the message shows must match, and a tool may return more. The one exception is
+ * a tool that returns 3 digits where the message shows 4: then 3 are compared.
+ */
 function sameAccount(gold: string, given: string): boolean {
   const digits = accountDigits(given);
-  const length = Math.min(4, gold.length, digits.length);
-  return length >= 3 && gold.slice(-length) === digits.slice(-length);
+  const length = gold.length === 4 && digits.length === 3 ? 3 : gold.length;
+  return digits.length >= length && gold.slice(-length) === digits.slice(-length);
 }
 
-const isPaise = (amount: number | null) =>
-  amount === null || (Number.isSafeInteger(amount) && amount >= 0);
+const isDirection = (value: unknown) => value === "debit" || value === "credit" || value === "none";
+const isPaise = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
+const isText = (value: unknown) => typeof value === "string";
 
-/** A slip in our own labels or adapters must stop the run, not count against a tool. */
-function assertValid(gold: Gold, reading: Reading): void {
-  if (!isPaise(reading.amountPaise)) throw new Error("a reading's amount must be whole paise");
-  for (const field of FIELDS) {
-    if (field !== "direction" && reading[field] !== null && !reading.offered.includes(field)) {
-      throw new Error(`a reading gives ${field} but doesn't offer it`);
-    }
-  }
+/** What a tool's value must be, if it gives one. */
+const USABLE: Record<Field, { test: (value: unknown) => boolean; rule: string }> = {
+  direction: { test: isDirection, rule: "must be debit, credit or none" },
+  amountPaise: { test: isPaise, rule: "must be whole paise, 0 or more" },
+  accountTail: { test: isText, rule: "must be text" },
+  counterparty: { test: isText, rule: "must be text" },
+};
+
+/** Whether a tool gave anything for a field. Blank text is nothing, and so is the direction "none". */
+function isGiven(field: Field, value: unknown): boolean {
+  if (field === "direction" && value === "none") return false;
+  if (typeof value !== "string") return value !== null && value !== undefined;
+  return (field === "counterparty" ? nameKey(value) : value.trim()) !== "";
+}
+
+/** A slip in our own labels must stop the run, not count for or against a tool. */
+function assertLabel(gold: Gold): void {
+  if (!isDirection(gold.direction)) throw new Error("a label has an unknown direction");
   if (gold.direction === "none") return;
-  if (!isPaise(gold.amountPaise)) throw new Error("a label's amount must be whole paise");
-  if (gold.accountTail !== null && !/^\d{3,4}$/.test(gold.accountTail)) {
-    throw new Error("a label's account must be 3 or 4 digits");
+  if (gold.amountPaise !== null && !isPaise(gold.amountPaise)) {
+    throw new Error("a label's amount must be whole paise");
+  }
+  if (gold.accountTail !== null && !/^\d{2,4}$/.test(gold.accountTail)) {
+    throw new Error("a label's account must be 2 to 4 digits");
   }
   if (gold.counterparty.some((form) => nameKey(form) === "")) {
     throw new Error("a label's counterparty must not be blank");
@@ -45,40 +75,66 @@ function assertValid(gold: Gold, reading: Reading): void {
 }
 
 export function scoreMessage(gold: Gold, reading: Reading): Score {
-  assertValid(gold, reading);
-  const isPayment = (direction: Direction) => direction !== "none";
-  const payment = isPayment(gold.direction);
-  // Values that come with "none" record nothing, so they do no harm on a message that is none.
-  const ignored = !payment && !isPayment(reading.direction);
-
-  const { amountPaise, accountTail, counterparty } = reading;
-  const fields: Record<Field, FieldResult> = {
-    direction: compare(
-      payment,
-      isPayment(reading.direction),
-      () => gold.direction === reading.direction,
-    ),
-    amountPaise: compare(
-      payment && gold.amountPaise !== null,
-      !ignored && amountPaise !== null,
-      () => gold.amountPaise === amountPaise,
-    ),
-    accountTail: compare(
-      payment && gold.accountTail !== null,
-      !ignored && (accountTail ?? "").trim() !== "",
-      () => sameAccount(gold.accountTail ?? "", accountTail ?? ""),
-    ),
-    counterparty: compare(
-      payment && gold.counterparty.length > 0,
-      !ignored && nameKey(counterparty ?? "") !== "",
-      () => gold.counterparty.some((form) => nameKey(form) === nameKey(counterparty ?? "")),
-    ),
+  assertLabel(gold);
+  const payment = gold.direction !== "none";
+  // Whether the message has a value for the field, and whether a usable value matches it.
+  const expected: Record<Field, boolean> = {
+    direction: payment,
+    amountPaise: payment && gold.amountPaise !== null,
+    accountTail: payment && gold.accountTail !== null,
+    counterparty: payment && gold.counterparty.length > 0,
   };
-  for (const field of FIELDS) {
-    if (!reading.offered.includes(field)) fields[field] = "not-offered";
-  }
+  const matches: Record<Field, () => boolean> = {
+    direction: () => gold.direction === reading.direction,
+    amountPaise: () => gold.amountPaise === reading.amountPaise,
+    accountTail: () => sameAccount(gold.accountTail ?? "", reading.accountTail ?? ""),
+    counterparty: () =>
+      gold.counterparty.some((form) => nameKey(form) === nameKey(reading.counterparty ?? "")),
+  };
+  // Values that come with "none" record nothing, so they do no harm on a message that is none.
+  const ignored = !payment && reading.direction === "none";
+
+  const notes: string[] = [];
+  const result = (field: Field): FieldResult => {
+    const value = reading[field];
+    const given = isGiven(field, value);
+    const usable = !given || USABLE[field].test(value);
+    if (!usable) notes.push(`${field} ${USABLE[field].rule}`);
+    if (!reading.offered.includes(field)) {
+      if (given && field !== "direction") notes.push(`${field} has a value but isn't offered`);
+      return "not-offered";
+    }
+    if (ignored) return "right";
+    if (!usable) return "wrong";
+    if (!expected[field]) return given ? "invented" : "right";
+    if (!given) return "missing";
+    return matches[field]() ? "right" : "wrong";
+  };
+  const fields: Record<Field, FieldResult> = {
+    direction: result("direction"),
+    amountPaise: result("amountPaise"),
+    accountTail: result("accountTail"),
+    counterparty: result("counterparty"),
+  };
   const counted: readonly Field[] = payment ? FIELDS : ["direction"];
-  return { coreExact: counted.every((field) => fields[field] === "right"), fields };
+  const blockedBy = counted.filter((field) => fields[field] !== "right");
+  return { coreExact: blockedBy.length === 0, blockedBy, fields, notes };
+}
+
+/**
+ * The counterparty result if a longer or shorter name also counted: one name contains the other, once
+ * case, spacing and outer punctuation are ignored, and the shorter has at least 3 characters. It is
+ * reported beside the score and never changes it.
+ */
+export function lenientCounterparty(gold: Gold, reading: Reading): FieldResult {
+  const strict = scoreMessage(gold, reading).fields.counterparty;
+  if (strict !== "wrong" || typeof reading.counterparty !== "string") return strict;
+  const given = nameKey(reading.counterparty);
+  const contained = gold.counterparty.map(nameKey).some((form) => {
+    const [short, long] = [...form].length < [...given].length ? [form, given] : [given, form];
+    return [...short].length >= 3 && long.includes(short);
+  });
+  return contained ? "right" : "wrong";
 }
 
 /**
@@ -86,7 +142,7 @@ export function scoreMessage(gold: Gold, reading: Reading): Score {
  * words over the words on both sides. It is reported beside the score and never changes it.
  */
 export function counterpartyOverlap(accepted: string[], given: string | null): number {
-  const words = nameWords(given ?? "");
+  const words = typeof given === "string" ? nameWords(given) : [];
   return Math.max(
     0,
     ...accepted.map((form) => {

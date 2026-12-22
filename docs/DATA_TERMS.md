@@ -44,4 +44,8 @@ unfamiliar wording.
 - **The code licence covers the code only.** The [Apache License 2.0](../LICENSE) of this repository
   does not cover the messages or anything from the sources above.
 - **Text from other people's datasets is never committed**, only row IDs, hashes and outcomes.
+- **An automatic scan is only part of the protection.** It looks for phone numbers, email addresses,
+  card numbers and payment IDs in every file. It can't recognise names or account numbers. For those we
+  rely on how the messages are made: every value may come only from a list or a random rule in this
+  repository, never from a real message.
 - **Nobody's real messages are collected**, asked for or stored.
