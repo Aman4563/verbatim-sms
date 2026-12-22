@@ -1,0 +1,146 @@
+# Label guide
+
+How each message is labelled, and what counts as reading it right. The same rules apply to every tool.
+
+## The four fields
+
+| Field        | Label                                                                                                                                                    |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Direction    | `debit` if money has left the account, `credit` if money has arrived in it, otherwise `none`                                                             |
+| Amount       | The amount of that payment, in paise. Not the balance, a limit or an amount due                                                                          |
+| Account      | The digits of the account or card that the message shows: the last 4, or 2 or 3 if it shows no more. If it shows a card and its account, either is right |
+| Counterparty | Who was paid or who paid, by name or by payment ID. If the message gives both, either is right                                                           |
+
+A field that the message doesn't give is left empty. The right answer is then to give nothing.
+
+If the direction is `none`, there is no payment to describe, so the other fields are left empty.
+
+## Hard cases
+
+| Message                                                                   | Direction                                       |
+| ------------------------------------------------------------------------- | ----------------------------------------------- |
+| One-time password that quotes an amount                                   | `none`                                          |
+| Declined or failed payment                                                | `none`                                          |
+| Payment that is still to come ("will be debited")                         | `none`                                          |
+| Request to pay                                                            | `none`                                          |
+| Balance, limit, bill due or offer                                         | `none`                                          |
+| Warning about fraud                                                       | `none`                                          |
+| Refund or reversal that has reached the account                           | `credit`                                        |
+| Refund or reversal that is promised or on its way                         | `none`                                          |
+| Fake credit with a visible sign, such as a request to send the money back | `none`                                          |
+| Fake credit that copies a real alert exactly                              | No label, so it is left out of every scored set |
+| Two payments in one message                                               | No label, so it is left out too                 |
+
+An exact copy has no fair answer. The text is the same as a real alert, so nothing in it can show that
+it is fake. A message with two payments has two right answers, and a label holds one.
+
+| Message                                                        | Counterparty                                         |
+| -------------------------------------------------------------- | ---------------------------------------------------- |
+| Cash withdrawal at an ATM                                      | None. The machine or its place is not who was paid   |
+| Interest paid by the bank                                      | None                                                 |
+| A bank's own string, such as `UPI/DR/412345678901/SWIGGY/food` | The name inside, "SWIGGY". The whole string is wrong |
+
+## When a value is right
+
+**Amount.** Equal to the paisa, however it is written: `Rs.1,200`, `₹1200.00` and `रु.१,२००` are the
+same.
+
+**Account.** The digits must be the ones that the message shows. If it shows 2, "21" is right, and
+"4521" is wrong because two digits are invented. If it shows more than 4, only the last 4 are compared.
+Masks such as "XX" don't matter.
+
+Fewer digits than the message shows are wrong, with one exception. If the message shows 4 or more and
+the tool returns 3, those 3 are compared with the last 3. A match is right, with a note that it is
+shorter.
+
+Text after the digits, such as "(Savings)" or "-SB", is ignored. If a mask follows them, as in
+"4521XX", the last digits are hidden and the account is wrong.
+
+A label of 4 digits doesn't record whether the message showed more. So if a message shows 4 and a tool
+returns a longer number with the same ending, the extra digits go unnoticed.
+
+**Counterparty.** It equals one of the accepted forms once case, spacing and outer punctuation are
+ignored. Straight and curly apostrophes are the same, and so are all kinds of dash. "SWIGGY" is right for "Swiggy". A shortened or expanded name is wrong: "Swiggy Instamart" is
+not "Swiggy".
+
+Two looser figures are reported beside the score and never change it:
+
+- **Lenient counterparty:** also right if one name contains the other as whole words, with at most three
+  words more. The shorter name needs at least 3 characters and a word that isn't generic, so "Pvt Ltd"
+  or "Bank" alone matches nothing. The part of a payment ID after "@" is ignored. "Swiggy Instamart"
+  passes for "Swiggy", and so does "Swiggy" for `swiggy@examplebank`. "Ola" doesn't pass for
+  "Coca-Cola". **Known weakness:** it doesn't understand the words. "not Swiggy but Zomato" passes for
+  "Swiggy".
+- **Word overlap:** how many words the two names share, from 0 to 1.
+
+## Results
+
+Each field gets one result:
+
+| Result      | Meaning                                                    |
+| ----------- | ---------------------------------------------------------- |
+| Right       | The value matches, or there is none and the tool gave none |
+| Wrong       | The tool gave another value, or one that can't be used     |
+| Missing     | The message has a value and the tool gave none             |
+| Invented    | The tool gave a value that the message doesn't have        |
+| Not offered | The tool never reports this field                          |
+
+**A message is right only if all four fields are right.** Two rules follow from the cases above:
+
+- If the label is `none`, only the direction counts. A tool that answers `none` and also returns the
+  amount from a one-time password is right. A tool that reports a payment there is wrong, and each
+  value it gives is counted as invented.
+- **A field that a tool doesn't offer is never right**, even if the message has no such value. So a
+  tool that lacks a field can't get any payment fully right. Each score lists the fields that kept the
+  message from being right, so a report can also show how often a tool was right on everything it
+  offers.
+
+**A blank direction.** If a tool leaves the direction blank and gives nothing else, that counts as
+`none`. If it gives any other value, the direction is wrong, with a note.
+
+**Values that can't be used.** A tool may return a negative amount, part of a paisa or something that
+isn't a number. The field is then wrong, a note says why, and the run goes on. If the label is `none`
+and the tool also says `none`, the note is kept but the field isn't counted as wrong. A mistake in a
+label is different: it stops the run until the label is fixed.
+
+**Messages that are left out.** Exact copies of real alerts and messages with two payments are marked as
+such. Reports say how many there were.
+
+## How sure a score is
+
+Messages of one family share their wording, so a tool tends to get all of them right or all wrong. What
+counts is therefore the number of families, not of messages. A second interval counts banks instead.
+
+**One tool.** The 95% interval is the widest of three:
+
+- a bootstrap, which redraws whole families, separately for payments and other messages. A bank sends
+  both kinds, so by bank they are drawn together;
+- the exact interval for a share (Clopper and Pearson), as if each family were one try;
+- an exact bound that allows for large families: how far could the score fall if some families behave
+  unlike what they showed?
+
+The bootstrap alone claims too much for a very good or very bad tool. With every family right it gives
+100% to 100%.
+
+| Families, all right | Interval      | In one sentence |
+| ------------------- | ------------- | --------------- |
+| 10                  | 69.2% to 100% | At least 74.1%  |
+| 40                  | 91.2% to 100% | At least 92.8%  |
+| 60                  | 94.0% to 100% | At least 95.1%  |
+
+The sentence is a one-sided 95% bound, so it is a little higher than the interval's lower end. It holds
+for families of equal size. If one family has 100 messages and nine have 1, all right gives only "at
+least 12.8%".
+
+This interval is cautious. In simulations with families that partly agree, each end missed the true
+score less than 1% of the time, where 2.5% is the aim.
+
+**Two tools.** The interval for a difference uses Student's t on the differences per family, and is never
+narrower than the exact bound. We simulated our two test layouts with tools that differ in a similar way
+on most families. There the lower end was above the true difference at most 2.6% of the time. The upper
+end was too low more often, up to 6.3%, when one tool was never worse than the other.
+
+**A lopsided case is worse.** Suppose one tool rarely wins, but then wins whole families, while the other
+often wins single messages. With no true difference, the second tool looked better up to 6.1% of the
+time. So if the wins of two tools are spread this differently, a narrow lead is weaker evidence than the
+interval suggests.

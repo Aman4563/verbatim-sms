@@ -21,5 +21,16 @@ npm run scan
 ```
 
 `npm run scan` looks for phone numbers, email addresses, card numbers and payment IDs in every file,
-and for claims in public text that the results don't support. It can't recognise
-names, account numbers or landline numbers, and it doesn't read commit messages. Check those yourself.
+and for claims in public text that the results don't support. It can't recognise names, account numbers
+or landline numbers, and it doesn't read commit messages. Check those yourself.
+
+## Connecting a tool
+
+Pass on what the tool returns, even if it looks wrong. Scoring marks a value that can't be used as
+wrong and adds a note, so it never stops a run.
+
+Turn amounts in rupees into paise with `rupeesToPaise` from `src/core/normalise.ts`, never by
+multiplying: in JavaScript `1.1 * 100` is not 110.
+
+Convert a value only where the tool's own documentation gives its meaning, for example a minus sign for
+money going out. Each conversion needs a test that names that source.
