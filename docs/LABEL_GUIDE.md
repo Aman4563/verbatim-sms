@@ -11,34 +11,51 @@ How each message is labelled, and what counts as reading it right. The same rule
 | Account      | The digits of the account or card that the message shows: the last 4, or 2 or 3 if it shows no more. If it shows a card and its account, either is right |
 | Counterparty | Who was paid or who paid, by name or by payment ID. If the message gives both, either is right                                                           |
 
+If the message also shows the other person's account, that is no answer for the account field.
+
 A field that the message doesn't give is left empty. The right answer is then to give nothing.
 
 If the direction is `none`, there is no payment to describe, so the other fields are left empty.
 
 ## Hard cases
 
-| Message                                                                   | Direction                                       |
-| ------------------------------------------------------------------------- | ----------------------------------------------- |
-| One-time password that quotes an amount                                   | `none`                                          |
-| Declined or failed payment                                                | `none`                                          |
-| Payment that is still to come ("will be debited")                         | `none`                                          |
-| Request to pay                                                            | `none`                                          |
-| Balance, limit, bill due or offer                                         | `none`                                          |
-| Warning about fraud                                                       | `none`                                          |
-| Refund or reversal that has reached the account                           | `credit`                                        |
-| Refund or reversal that is promised or on its way                         | `none`                                          |
-| Fake credit with a visible sign, such as a request to send the money back | `none`                                          |
-| Fake credit that copies a real alert exactly                              | No label, so it is left out of every scored set |
-| Two payments in one message                                               | No label, so it is left out too                 |
+| Message                                                                   | Direction                                        |
+| ------------------------------------------------------------------------- | ------------------------------------------------ |
+| One-time password that quotes an amount                                   | `none`                                           |
+| Declined or failed payment                                                | `none`                                           |
+| Payment that is still to come ("will be debited")                         | `none`                                           |
+| Request to pay                                                            | `none`                                           |
+| Balance, limit, bill due or offer                                         | `none`                                           |
+| Warning about fraud                                                       | `none`                                           |
+| Refund or reversal that has reached the account                           | `credit`                                         |
+| Refund or reversal that is promised or on its way                         | `none`                                           |
+| Failed payment that says money will come back if it was taken             | `none`                                           |
+| Refund that has reached a credit card                                     | `credit`                                         |
+| Payment of a card bill that has reached the card                          | `credit`                                         |
+| Charge that the bank has taken                                            | `debit`                                          |
+| Charge that the bank will take unless something is done                   | `none`                                           |
+| "Your account is debited and NAME is credited"                            | `debit`. It is one payment, seen from both sides |
+| Fake credit with a visible sign, such as a request to send the money back | `none`                                           |
+| Fake credit that copies a real alert exactly                              | No label, so it is left out of every scored set  |
+| Two payments in one message                                               | No label, so it is left out too                  |
 
 An exact copy has no fair answer. The text is the same as a real alert, so nothing in it can show that
 it is fake. A message with two payments has two right answers, and a label holds one.
+"Your account is debited and NAME is credited" isn't such a message: the same money leaves one account and
+reaches the other.
 
-| Message                                                        | Counterparty                                         |
-| -------------------------------------------------------------- | ---------------------------------------------------- |
-| Cash withdrawal at an ATM                                      | None. The machine or its place is not who was paid   |
-| Interest paid by the bank                                      | None                                                 |
-| A bank's own string, such as `UPI/DR/412345678901/SWIGGY/food` | The name inside, "SWIGGY". The whole string is wrong |
+| Message                                                        | Counterparty                                                         |
+| -------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Cash withdrawal at an ATM                                      | None. The machine or its place is not who was paid                   |
+| Interest paid by the bank                                      | None                                                                 |
+| Charge taken by the bank                                       | None. The bank only signs the message                                |
+| Payment of a card bill that has reached the card               | None. The payer is the customer                                      |
+| "Your account is debited and NAME is credited"                 | NAME                                                                 |
+| Cash paid in at a branch                                       | None. The branch is not who paid                                     |
+| Failed payment put back, with no name in the message           | None                                                                 |
+| A shop or brand in Hindi letters, such as "स्विगी"              | As written, or its own Latin name: "Swiggy". Both name the same shop |
+| A person in Hindi letters                                      | Only as written                                                      |
+| A bank's own string, such as `UPI/DR/412345678901/SWIGGY/food` | The name inside, "SWIGGY". The whole string is wrong                 |
 
 ## When a value is right
 
@@ -108,39 +125,44 @@ such. Reports say how many there were.
 
 ## How sure a score is
 
-Messages of one family share their wording, so a tool tends to get all of them right or all wrong. What
-counts is therefore the number of families, not of messages. A second interval counts banks instead.
+Messages of one family share their wording, so a tool tends to get all of them right or all wrong. And
+some families say the same in two or three languages, or nearly so. Those share a **root**.
+What counts is therefore the number of roots, not of families or messages. A second interval counts banks
+instead. The code offers no interval by family.
 
 **One tool.** The 95% interval is the widest of three:
 
-- a bootstrap, which redraws whole families, separately for payments and other messages. A bank sends
+- a bootstrap, which redraws whole roots, separately for payments and other messages. A bank sends
   both kinds, so by bank they are drawn together;
-- the exact interval for a share (Clopper and Pearson), as if each family were one try;
-- an exact bound that allows for large families: how far could the score fall if some families behave
+- the exact interval for a share (Clopper and Pearson), as if each root were one try;
+- an exact bound that allows for large roots: how far could the score fall if some roots behave
   unlike what they showed?
 
-The bootstrap alone claims too much for a very good or very bad tool. With every family right it gives
+The bootstrap alone claims too much for a very good or very bad tool. With every root right it gives
 100% to 100%.
 
-| Families, all right | Interval      | In one sentence |
-| ------------------- | ------------- | --------------- |
-| 10                  | 69.2% to 100% | At least 74.1%  |
-| 40                  | 91.2% to 100% | At least 92.8%  |
-| 60                  | 94.0% to 100% | At least 95.1%  |
+| Roots, all right | Interval      | In one sentence |
+| ---------------- | ------------- | --------------- |
+| 10               | 69.2% to 100% | At least 74.1%  |
+| 40               | 91.2% to 100% | At least 92.8%  |
+| 60               | 94.0% to 100% | At least 95.1%  |
 
 The sentence is a one-sided 95% bound, so it is a little higher than the interval's lower end. It holds
-for families of equal size. If one family has 100 messages and nine have 1, all right gives only "at
+for roots of equal size. If one root has 100 messages and nine have 1, all right gives only "at
 least 12.8%".
 
-This interval is cautious. In simulations with families that partly agree, each end missed the true
+This interval is cautious. In simulations with roots that partly agree, each end missed the true
 score less than 1% of the time, where 2.5% is the aim.
 
-**Two tools.** The interval for a difference uses Student's t on the differences per family, and is never
+**Two tools.** The interval for a difference uses Student's t on the differences per root, and is never
 narrower than the exact bound. We simulated our two test layouts with tools that differ in a similar way
-on most families. There the lower end was above the true difference at most 2.6% of the time. The upper
+on most roots, all of equal size. There the lower end was above the true difference at most 2.6% of the time. The upper
 end was too low more often, up to 6.3%, when one tool was never worse than the other.
 
-**A lopsided case is worse.** Suppose one tool rarely wins, but then wins whole families, while the other
+**The public set has roots of unequal size**: 5 to 25 messages. We repeated both simulations for it,
+and there each end missed the true value at most 1.2% of the time.
+
+**A lopsided case is worse.** Suppose one tool rarely wins, but then wins whole roots, while the other
 often wins single messages. With no true difference, the second tool looked better up to 6.1% of the
 time. So if the wins of two tools are spread this differently, a narrow lead is weaker evidence than the
 interval suggests.

@@ -7,6 +7,7 @@ test("a message and a reading share the field names that are scored", () => {
     id: "example-1",
     split: "dev",
     family: "example",
+    root: "example",
     bank: "Example Bank",
     reservedBank: false,
     lang: "en",

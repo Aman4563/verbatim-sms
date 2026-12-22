@@ -3,7 +3,8 @@
 How well do existing tools read Indian bank and UPI SMS? A benchmark, and a page that runs them
 privately.
 
-> **Status:** early stage. Nothing has been measured yet, so there are no results here.
+> **Status:** early stage. The public messages are here. Nothing has been measured yet, so there are no
+> results.
 
 ## The idea
 
@@ -19,12 +20,66 @@ they can't be compared. This project aims to:
 
 If existing tools turn out to be good enough, this page will say so.
 
+## The public messages
+
+<!-- counts:messages -->
+
+[`data/dev.jsonl`](data/dev.jsonl) holds 360 invented messages in 72 wordings, five of each:
+
+|          | Payments | Other messages |
+| -------- | -------- | -------------- |
+| English  | 155      | 65             |
+| Hinglish | 65       | 30             |
+| Hindi    | 30       | 15             |
+
+<!-- /counts -->
+
+"Other" means that no payment was made: one-time passwords, declined payments, requests to pay, bills,
+offers, fraud warnings, fake credits and the like.
+
+- **The wording was drafted with AI assistance**. It was not copied from any bank.
+- **Every value comes from a list or a random rule** in [`src/messages`](src/messages). None comes from a
+  real message. `npm run dev-set -- --check` rebuilds the file and compares it.
+- **The labels were generated together with the messages** and have not yet been checked by a person.
+- **The first 60 wordings were fixed before any tool's files were downloaded.** Twelve were added later by
+  a writer who had not seen those files. All were then compared with the files, read again and corrected.
+  No tool had been run on them.
+  [How the messages were made](docs/provenance.md) lists every change and its reason.
+
+<!-- counts:independent -->
+
+The 72 wordings count as 46 independent ones. English and Hinglish together have 44. So even a tool that reads every one of those right gets an interval of 88.4% to 100%.
+
+<!-- /counts -->
+
+Some wordings say the same in two or three languages, or nearly so, and intervals count those once.
+
 ## What it can't show
 
 All messages in the benchmark are invented. The scores will not say how a tool does on a real inbox.
+Payment IDs, phone numbers and links have made-up endings, which is less realistic.
+
+**The everyday wordings may resemble real alerts.** After the first 300 messages, and before any tool ran,
+12 families were added with phrases that banks use all the time, such as "Avl Bal" and "Not you?". They follow the common style, so a real alert may read much the same.
+
+**Senders are plausible, not verified.** We haven't checked the sender name of each bank.
+
+<!-- counts:sender -->
+
+**Sender endings follow one strict rule, so they hint at the direction:** guessing from the sender alone gets it right for 64% of messages. Results without a sender show how much a tool relies on it.
+
+<!-- /counts -->
+
+**Messages about fraud are easy for some tools.** They name no real bank, so their sender is a phone
+number or an invented name. A tool that trusts only senders it knows gets these right without reading them.
+
+**Every report will give the results with and without the sender.**
+
 Nobody's real messages are collected, asked for or stored.
 
 ## Licence
 
-The code is under the [Apache License 2.0](LICENSE). Datasets and tools keep their own licences,
+The code is under the [Apache License 2.0](LICENSE). Our messages, in `data/dev.jsonl` and
+`src/messages/families`, are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Other
+datasets and tools keep their own licences,
 listed in [data and tool terms](docs/DATA_TERMS.md).

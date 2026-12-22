@@ -14,7 +14,10 @@
     "lint": "biome check --error-on-warnings .",
     "scan": "node scripts/public-text.ts && node scripts/privacy-scan.ts",
     "test": "vitest run",
-    "types": "tsc"
+    "types": "tsc",
+    "dev-set": "node scripts/dev-set.ts",
+    "label-sheet": "node scripts/label-sheet.ts",
+    "copy-check": "node scripts/copy-check.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

@@ -35,6 +35,11 @@ export interface Message {
   split: string;
   /** Messages of one family share their wording and field order. */
   family: string;
+  /**
+   * Families that say the same in nearly the same order, such as translations of each other, have one
+   * root. Intervals count roots, not families. A root is never in two splits.
+   */
+  root: string;
   bank: string;
   /** Whether the bank appears in only one of our sets. */
   reservedBank: boolean;

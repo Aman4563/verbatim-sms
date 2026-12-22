@@ -2,13 +2,14 @@
  * Intervals for messages that come in groups.
  *
  * Messages of one family share their wording, so a tool tends to get all of them right or all of
- * them wrong. What counts is therefore the number of families, not of messages.
+ * them wrong. Families of one root are close translations of each other, so they count once too. What
+ * counts is therefore the number of roots, not of families or messages.
  *
  * For one tool, an interval is the widest of three:
  * - a percentile bootstrap that redraws whole clusters within each stratum;
  * - the exact interval for a share, with one try per cluster;
  * - the exact bound in `worstLoss`, which matters if clusters differ much in size.
- * The bootstrap alone claims too much when nearly every cluster has the same outcome: 40 families
+ * The bootstrap alone claims too much when nearly every cluster has the same outcome: 40 clusters
  * that are all right would give 100% to 100%.
  *
  * For the difference between two tools it is a Student's t interval on the differences per cluster,
@@ -49,12 +50,37 @@ export interface Interval {
   bound: { low: number; high: number } | null;
 }
 
+/** One call of `intervalRows`: how it made its rows, and from which sets of messages. */
+interface Call {
+  by: "root" | "bank";
+  splits: Set<string>;
+}
+
 /** Every row that `intervalRows` made. Copies and rows built by hand are not in it. */
-const madeRows = new WeakSet<IntervalRow>();
+const madeRows = new WeakMap<IntervalRow, Call>();
+
+function callsOf(rows: IntervalRow[]): Set<Call> {
+  return new Set(
+    rows.map((row) => {
+      const call = madeRows.get(row);
+      if (!call) throw new Error("rows must come from intervalRows, which chooses the strata");
+      return call;
+    }),
+  );
+}
+
+function assertOneWay(calls: Set<Call>): void {
+  if (new Set([...calls].map(({ by }) => by)).size > 1) {
+    throw new Error("rows by root and by bank can't be in one interval");
+  }
+}
 
 function assertMade(rows: IntervalRow[]): void {
-  if (!rows.every((row) => madeRows.has(row))) {
-    throw new Error("rows must come from intervalRows, which chooses the strata");
+  const calls = callsOf(rows);
+  assertOneWay(calls);
+  // Only within one call are the roots of two sets compared.
+  if (calls.size > 1 && new Set([...calls].flatMap(({ splits }) => [...splits])).size > 1) {
+    throw new Error("rows from two sets of messages must come from one call of intervalRows");
   }
   if (new Set(rows.map(({ id }) => id)).size < rows.length) {
     throw new Error("a message is in the rows twice");
@@ -235,6 +261,7 @@ export function pairedInterval(
   const { level = 0.95 } = opts;
   assertMade(a);
   assertMade(b);
+  assertOneWay(callsOf([...a, ...b]));
   const others = new Map(b.map((row) => [row.id, row]));
   if (a.length !== b.length || !a.every(({ id }) => others.has(id))) {
     throw new Error("paired rows must cover the same messages");
@@ -245,7 +272,7 @@ export function pairedInterval(
     .map((row) => {
       const other = others.get(row.id) as IntervalRow;
       if (other.cluster !== row.cluster || other.stratum !== row.stratum) {
-        throw new Error(`message ${row.id} is not in the same family or bank in both`);
+        throw new Error(`message ${row.id} is not in the same root or bank in both`);
       }
       return { ...row, value: row.value - other.value };
     });
@@ -259,24 +286,47 @@ export function pairedInterval(
   );
 }
 
+/** One way to write a root: lowercase letters and digits, in parts joined by single hyphens. */
+const ROOT_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
+/** Fail for "ATM" or "atm_out", because the same root written in two ways would count twice. */
+export function assertRootName(root: string): void {
+  if (!ROOT_NAME.test(root)) {
+    throw new Error(`root "${root}" must be lowercase words joined by hyphens`);
+  }
+}
+
 /**
- * Rows for an interval by family or by bank. The caller doesn't choose strata, because the right ones
- * depend on the clusters. A family is either a payment or not, so the two kinds are drawn apart. A
- * bank has both, so all banks are drawn together. Rows from anywhere else are refused, and so are
- * messages that have no fair answer.
+ * Rows for an interval by root or by bank. There is no way to ask for families, because they would make
+ * an interval too narrow. The caller doesn't choose strata, because the right ones depend on the
+ * clusters. A root is either a payment or not, so the two kinds are drawn apart. A bank has both, so
+ * all banks are drawn together. Rows from anywhere else are refused, and so are messages that have no
+ * fair answer.
  */
 export function intervalRows(
   items: { message: Message; value: number }[],
-  by: "family" | "bank",
+  by: "root" | "bank",
 ): IntervalRow[] {
+  if (by !== "root" && by !== "bank") throw new Error('rows are made by "root" or "bank" only');
+  const splitOf = new Map<string, string>();
+  const call: Call = { by, splits: new Set(items.map(({ message }) => message.split)) };
   return items.map(({ message, value }) => {
     if (!isScored(message)) throw new Error(`message ${message.id} can't be scored`);
+    if (by === "root") {
+      if (typeof message.root !== "string" || message.root.trim() === "") {
+        throw new Error(`message ${message.id} has no root`);
+      }
+      assertRootName(message.root);
+      const split = splitOf.get(message.root) ?? message.split;
+      if (split !== message.split) throw new Error(`root ${message.root} is in two sets`);
+      splitOf.set(message.root, split);
+    }
     const kind = message.gold.direction === "none" ? "other" : "payment";
     const row: IntervalRow =
       by === "bank"
         ? { id: message.id, cluster: message.bank, stratum: "all", value }
-        : { id: message.id, cluster: message.family, stratum: kind, value };
-    madeRows.add(Object.freeze(row));
+        : { id: message.id, cluster: message.root, stratum: kind, value };
+    madeRows.set(Object.freeze(row), call);
     return row;
   });
 }

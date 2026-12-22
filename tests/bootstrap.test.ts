@@ -7,14 +7,14 @@ import type { Direction, Message } from "../src/core/types.ts";
 
 type Plain = { cluster: string; stratum: string; value: number };
 
-/** Rows by family. The strata "others" and "t" hold messages that are not payments. */
+/** Rows by root. The strata "others" and "t" hold messages that are not payments. */
 const made = (plain: Plain[]) =>
   intervalRows(
-    plain.map(({ cluster: family, stratum, value }, i) => {
+    plain.map(({ cluster: root, stratum, value }, i) => {
       const direction = ["others", "t"].includes(stratum) ? "none" : "debit";
-      return { message: { id: `m${i}`, family, gold: { direction } } as Message, value };
+      return { message: { id: `m${i}`, root, gold: { direction } } as Message, value };
     }),
-    "family",
+    "root",
   );
 const clusterInterval = (rows: Plain[], opts?: IntervalOptions) =>
   bootstrap.clusterInterval(made(rows), opts);
@@ -315,10 +315,10 @@ describe("pairedInterval", () => {
     expect(() => bootstrap.clusterInterval(twice)).toThrow("twice");
   });
 
-  test("refuses the same message with another family", () => {
+  test("refuses the same message with another root", () => {
     const rows = families(36);
     const other = rows.map((row, i) => (i === 0 ? { ...row, cluster: "new" } : row));
-    expect(() => pairedInterval(rows, other)).toThrow("family");
+    expect(() => pairedInterval(rows, other)).toThrow("root");
   });
 });
 
@@ -433,8 +433,8 @@ describe("no variation between families", () => {
 });
 
 describe("intervalRows", () => {
-  const item = (bank: string, family: string, direction: Direction, value: number) => ({
-    message: { id: family, bank, family, gold: { direction } } as Message,
+  const item = (bank: string, root: string, direction: Direction, value: number) => ({
+    message: { id: root, bank, root, gold: { direction } } as Message,
     value,
   });
   const items = [
@@ -444,8 +444,8 @@ describe("intervalRows", () => {
     item("B", "f4", "none", 1),
   ];
 
-  test("families are drawn apart for payments and others", () => {
-    expect(intervalRows(items, "family")).toEqual([
+  test("roots are drawn apart for payments and others", () => {
+    expect(intervalRows(items, "root")).toEqual([
       { id: "f1", cluster: "f1", stratum: "payment", value: 1 },
       { id: "f2", cluster: "f2", stratum: "other", value: 0 },
       { id: "f3", cluster: "f3", stratum: "payment", value: 1 },
@@ -476,12 +476,83 @@ describe("intervalRows", () => {
   });
 
   test("rows can be filtered and put in another order", () => {
-    const rows = intervalRows(items, "family");
+    const rows = intervalRows(items, "root");
     expect(bootstrap.clusterInterval(rows.slice(1).toReversed()).mean).toBeCloseTo(2 / 3, 12);
+  });
+
+  test("families that share a root count once", () => {
+    const languages = ["en", "hinglish", "hi"].map((lang) => ({
+      message: { ...item("A", "atm", "debit", 1).message, id: lang, family: `${lang}-atm` },
+      value: 1,
+    }));
+    const rows = intervalRows(languages, "root");
+    expect(new Set(rows.map((row) => row.cluster))).toEqual(new Set(["atm"]));
+    // One root that is right says as little as one family did.
+    expect(bootstrap.clusterInterval(rows).bound?.low).toBeCloseTo(0.05, 12);
+  });
+
+  test("clustering by family is refused, even if the types are bypassed", () => {
+    const by = "family" as unknown as "root";
+    expect(() => intervalRows(items, by)).toThrow('by "root" or "bank"');
+  });
+
+  test.each([undefined, "", " "])("a message with the root %j is refused", (root) => {
+    const message = { ...items[0]?.message, root } as unknown as Message;
+    expect(() => intervalRows([{ message, value: 1 }], "root")).toThrow("has no root");
+  });
+
+  test("a root in two sets of messages is refused", () => {
+    const [first, second] = ["dev", "sealed"].map((split, i) => ({
+      message: { ...item("A", "atm", "debit", 1).message, id: `m${i}`, split },
+      value: 1,
+    }));
+    if (!first || !second) throw new Error("no items");
+    expect(() => intervalRows([first, second], "root")).toThrow("in two sets");
+    expect(() => intervalRows([first, second], "bank")).not.toThrow();
+  });
+
+  test.each(["ATM", "atm out", "atm_out", "-atm", "atm-", "a--b", "एटीएम", " atm", "1atm"])(
+    "the root name %j is refused, so that one root can't be written two ways",
+    (root) => {
+      const message = { ...items[0]?.message, root } as Message;
+      expect(() => intervalRows([{ message, value: 1 }], "root")).toThrow("lowercase");
+    },
+  );
+
+  test("rows by root and rows by bank can't be in one interval", () => {
+    const [byRoot, byBank] = [
+      intervalRows(items.slice(0, 1), "root"),
+      intervalRows(items.slice(1), "bank"),
+    ];
+    expect(() => bootstrap.clusterInterval([...byRoot, ...byBank])).toThrow("root and by bank");
+    // The bank is called like the root, so nothing else could tell them apart.
+    const message = { ...items[0]?.message, bank: "same", root: "same" } as Message;
+    const pair = [{ message, value: 1 }];
+    expect(() =>
+      bootstrap.pairedInterval(intervalRows(pair, "root"), intervalRows(pair, "bank")),
+    ).toThrow("root and by bank");
+  });
+
+  test.each(["root", "bank"] as const)("two sets by %s must come from one call", (by) => {
+    const row = (id: string, root: string, split: string) => ({
+      message: { ...items[0]?.message, id, root, split } as Message,
+      value: 1,
+    });
+    const [dev, more, sealed] = [
+      row("a", "one", "dev"),
+      row("b", "two", "dev"),
+      row("c", "three", "sealed"),
+    ];
+    const apart = [...intervalRows([dev], by), ...intervalRows([sealed], by)];
+    expect(() => bootstrap.clusterInterval(apart)).toThrow("two sets");
+    // One call checks the roots of both sets, and says openly that both are meant.
+    expect(() => bootstrap.clusterInterval(intervalRows([dev, sealed], by))).not.toThrow();
+    const sameSet = [...intervalRows([dev], by), ...intervalRows([more], by)];
+    expect(() => bootstrap.clusterInterval(sameSet)).not.toThrow();
   });
 
   test.each([EXACT_COPY, TWO_PAYMENTS])("a message of kind %s is refused", (kind) => {
     const message = { ...items[0]?.message, kind } as Message;
-    expect(() => intervalRows([{ message, value: 1 }], "family")).toThrow("scored");
+    expect(() => intervalRows([{ message, value: 1 }], "root")).toThrow("scored");
   });
 });
