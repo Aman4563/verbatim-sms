@@ -7,6 +7,8 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  rmSync,
+  writeFileSync,
   writeSync,
 } from "node:fs";
 import { dirname } from "node:path";
@@ -21,8 +23,12 @@ function parse(text: string): Line | null {
       ["right", "fixed", "unsure"].includes(line.verdict as string) &&
       (line.verdict !== "fixed" || typeof line.fix === "object") &&
       typeof line.seconds === "number";
+    const isList = (value: unknown) =>
+      Array.isArray(value) && value.every((item) => typeof item === "string");
     const isEvent =
-      typeof line.undo === "string" || Array.isArray(line.shown) || Array.isArray(line.again);
+      typeof line.undo === "string" ||
+      (isList(line.shown) && isList(line.rows)) ||
+      isList(line.again);
     return isAnswer || isEvent ? (line as unknown as Line) : null;
   } catch {
     return null;
@@ -49,21 +55,32 @@ export function readLines(file: string): Line[] {
   return last === null ? lines : [...lines, last];
 }
 
-export function appendLines(file: string, lines: Line[]): void {
+/** Writes bytes at the end of a file and says how many it wrote. */
+type Write = (handle: number, data: Buffer) => number;
+
+/** Either all lines are on the disk afterwards, or the file is as it was and this throws. */
+export function appendLines(file: string, lines: Line[], write: Write = writeSync): void {
+  if (lines.length === 0) return;
   const isNew = !existsSync(file);
   mkdirSync(dirname(file), { recursive: true });
   const handle = openSync(file, "a+");
   try {
-    const { rest } = split(readFileSync(file, "utf8"));
-    let start = "";
-    if (rest !== "" && parse(rest) !== null) start = "\n";
-    else if (rest !== "")
-      ftruncateSync(
-        handle,
-        Buffer.byteLength(readFileSync(file, "utf8")) - Buffer.byteLength(rest),
-      );
-    writeSync(handle, start + lines.map((line) => `${JSON.stringify(line)}\n`).join(""));
-    fsyncSync(handle);
+    const old = readFileSync(file);
+    const { rest } = split(old.toString("utf8"));
+    // Half a line is what a crash left. It was never confirmed, so it goes.
+    const isWhole = rest === "" || parse(rest) !== null;
+    const size = isWhole ? old.length : old.lastIndexOf("\n") + 1;
+    if (!isWhole) ftruncateSync(handle, size);
+    const start = isWhole && rest !== "" ? "\n" : "";
+    const data = Buffer.from(start + lines.map((line) => `${JSON.stringify(line)}\n`).join(""));
+    try {
+      const written = write(handle, data);
+      if (written !== data.length) throw new Error(`only ${written} of ${data.length} bytes fit`);
+      fsyncSync(handle);
+    } catch (error) {
+      ftruncateSync(handle, size);
+      throw new Error(`the answer could not be written: ${(error as Error).message}`);
+    }
   } finally {
     closeSync(handle);
   }
@@ -73,4 +90,39 @@ export function appendLines(file: string, lines: Line[]): void {
     fsyncSync(folder);
     closeSync(folder);
   }
+}
+
+function isRunning(id: number): boolean {
+  try {
+    process.kill(id, 0);
+    return true;
+  } catch (error) {
+    // Somebody else's process can't be signalled, but it runs.
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/**
+ * Keep a second program away from the file. Returns what gives it free again. A lock that a crash left
+ * behind is replaced.
+ */
+export function lockFile(file: string): () => void {
+  const lock = `${file}.lock`;
+  mkdirSync(dirname(lock), { recursive: true });
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      writeFileSync(lock, String(process.pid), { flag: "wx" });
+      return () => rmSync(lock, { force: true });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      const id = Number(readFileSync(lock, "utf8"));
+      if (Number.isInteger(id) && id > 0 && isRunning(id)) {
+        throw new Error(
+          `the page is already open in another program (process ${id}). Use that one, or stop it first. If no such program runs, delete ${lock}`,
+        );
+      }
+      rmSync(lock, { force: true });
+    }
+  }
+  throw new Error(`${lock} can't be made`);
 }
