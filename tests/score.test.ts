@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { clusterInterval } from "../src/core/bootstrap.ts";
+import { clusterInterval, intervalRows } from "../src/core/bootstrap.ts";
 import {
   counterpartyOverlap,
   EXACT_COPY,
@@ -91,24 +91,36 @@ describe("account", () => {
   test.each([
     ["4521", "4521", "right"],
     ["4521", "XX4521", "right"],
+    // The label holds the last 4 digits of whatever the message shows, so more may be shown.
     ["4521", "501234564521", "right"],
-    ["4521", "521", "right"],
-    ["521", "4521", "right"],
-    ["521", "521", "right"],
-    ["4521", "9521", "wrong"],
-    ["4521", "452", "wrong"],
-    ["521", "4522", "wrong"],
-    ["4521", "21", "wrong"],
-    ["521", "21", "wrong"],
+    ["521", "XX521", "right"],
     ["21", "XX21", "right"],
-    ["21", "4521", "right"],
-    ["21", "521", "right"],
-    ["21", "4522", "wrong"],
+    ["4521", "9521", "wrong"],
+    ["4521", "521", "wrong"],
+    ["4521", "452", "wrong"],
+    ["4521", "21", "wrong"],
+    ["521", "522", "wrong"],
+    ["521", "21", "wrong"],
+    ["21", "22", "wrong"],
     ["21", "1", "wrong"],
     ["4521", "XXXX", "wrong"],
   ])("%s read as %s is %s", (accountTail, given, result) => {
     const score = scoreMessage(gold({ accountTail }), reading({ accountTail: given }));
     expect(score.fields.accountTail).toBe(result);
+    expect(score.notes).toEqual([]);
+  });
+
+  test.each([
+    ["21", "4521"],
+    ["21", "521"],
+    ["521", "4521"],
+    ["521", "501234564521"],
+  ])("%s read as %s is wrong, and a note says that digits are invented", (accountTail, given) => {
+    const score = scoreMessage(gold({ accountTail }), reading({ accountTail: given }));
+    expect(score).toEqual({
+      ...scored({ accountTail: "wrong" }),
+      notes: ["accountTail has digits that the message doesn't show"],
+    });
   });
 });
 
@@ -269,6 +281,18 @@ describe("lenient counterparty", () => {
     ["two letters", ["LG Store"], "LG", "wrong"],
     ["two letters that are the whole name", ["LG"], "lg", "right"],
     ["shared words only", ["Ravi Kumar"], "Kumar Stores", "wrong"],
+    ["part of a word", ["Coca-Cola"], "Ola", "wrong"],
+    ["part of a word the other way", ["Ola"], "Coca-Cola", "wrong"],
+    ["a cut-off word", ["Swiggy"], "Swigg", "wrong"],
+    ["words with a gap", ["Ravi Kumar"], "Ravi S Kumar", "wrong"],
+    ["words in another order", ["Ravi Kumar"], "Kumar Ravi Stores", "wrong"],
+    ["three more words", ["Swiggy"], "Swiggy Instamart Pvt Ltd", "right"],
+    ["four more words", ["Swiggy"], "to Swiggy Instamart Pvt Ltd", "wrong"],
+    ["three fewer words", ["Swiggy Instamart Pvt Ltd"], "Swiggy", "right"],
+    ["four fewer words", ["The Swiggy Instamart Pvt Ltd"], "Swiggy", "wrong"],
+    ["a whole message", ["Swiggy"], "Rs.250.00 debited from A/c XX4521 to Swiggy", "wrong"],
+    ["a Hindi name", ["राधा स्टोर"], "राधा", "right"],
+    ["a Hindi name without its last vowel sign", ["राधा स्टोर"], "राध", "wrong"],
     ["no name", ["Swiggy"], null, "missing"],
     ["a name that isn't there", [], "Swiggy", "invented"],
     ["no name where there is none", [], null, "right"],
@@ -312,21 +336,24 @@ test("exact copies of real alerts are set apart and can be counted", () => {
 
 test("the score doesn't depend on the order of the messages", async () => {
   const direction = fc.constantFrom<Direction>("debit", "credit", "none");
-  const item = fc.record({
-    cluster: fc.constantFrom("a", "b", "c", "d"),
-    gold: direction.map((d) => (d === "none" ? none : gold({ direction: d }))),
-    reading: fc
-      .record({ direction, counterparty: fc.constantFrom("Swiggy", "Zomato", null) })
-      .map(reading),
-  });
+  const item = fc
+    .record({
+      cluster: fc.constantFrom("a", "b", "c", "d"),
+      reading: fc
+        .record({ direction, counterparty: fc.constantFrom("Swiggy", "Zomato", null) })
+        .map(reading),
+    })
+    .map((i) => ({ ...i, gold: i.cluster < "c" ? gold() : none }));
   type Item = typeof item extends fc.Arbitrary<infer T> ? T : never;
   const summary = (items: Item[]) =>
     clusterInterval(
-      items.map((i) => ({
-        cluster: i.cluster,
-        stratum: i.cluster < "c" ? "payments" : "others",
-        value: Number(scoreMessage(i.gold, i.reading).coreExact),
-      })),
+      intervalRows(
+        items.map((i) => ({
+          message: { family: i.cluster, gold: i.gold } as Message,
+          value: Number(scoreMessage(i.gold, i.reading).coreExact),
+        })),
+        "family",
+      ),
       { resamples: 200 },
     );
   const shuffled = fc

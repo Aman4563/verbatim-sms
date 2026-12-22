@@ -1,13 +1,23 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import {
-  clusterInterval,
-  type IntervalRow,
-  intervalRows,
-  pairedInterval,
-  resampledMeans,
-} from "../src/core/bootstrap.ts";
+import * as bootstrap from "../src/core/bootstrap.ts";
+import { type IntervalOptions, type IntervalRow, intervalRows } from "../src/core/bootstrap.ts";
 import type { Direction, Message } from "../src/core/types.ts";
+
+/** Rows by family. The strata "others" and "t" hold messages that are not payments. */
+const made = (plain: IntervalRow[]) =>
+  intervalRows(
+    plain.map(({ cluster: family, stratum, value }) => {
+      const direction = ["others", "t"].includes(stratum) ? "none" : "debit";
+      return { message: { family, gold: { direction } } as Message, value };
+    }),
+    "family",
+  );
+const clusterInterval = (rows: IntervalRow[], opts?: IntervalOptions) =>
+  bootstrap.clusterInterval(made(rows), opts);
+const pairedInterval = (a: IntervalRow[], b: IntervalRow[], opts?: IntervalOptions) =>
+  bootstrap.pairedInterval(made(a), made(b), opts);
+const resampledMeans = (rows: IntervalRow[]) => bootstrap.resampledMeans(made(rows));
 
 /** 40 families of 5 messages with the same outcome, of which `right` families are right. */
 const families = (right: number): IntervalRow[] =>
@@ -301,14 +311,26 @@ describe("intervalRows", () => {
     const rows = intervalRows(items, "bank");
     expect(rows.map((row) => row.cluster)).toEqual(["A", "A", "B", "B"]);
     expect(new Set(rows.map((row) => row.stratum)).size).toBe(1);
-    expect(clusterInterval(rows).mean).toBe(0.75);
+    expect(bootstrap.clusterInterval(rows).mean).toBe(0.75);
   });
 
-  test("banks split into payments and others are refused", () => {
-    const rows = intervalRows(items, "family").map((row, i) => ({
-      ...row,
-      cluster: items[i]?.message.bank ?? "",
-    }));
-    expect(() => clusterInterval(rows)).toThrow("two strata");
+  test("rows built or changed by hand are refused, even if no bank is split", () => {
+    const rows = intervalRows(items, "bank");
+    const byHand = [
+      { cluster: "A", stratum: "payment", value: 1 },
+      { cluster: "B", stratum: "other", value: 0 },
+    ];
+    const changed = rows.map((row) => ({ ...row, stratum: `${row.cluster} only` }));
+    for (const bad of [byHand, changed, [...rows, ...byHand]]) {
+      expect(() => bootstrap.clusterInterval(bad)).toThrow("intervalRows");
+      expect(() => bootstrap.resampledMeans(bad)).toThrow("intervalRows");
+      expect(() => bootstrap.pairedInterval(bad, bad)).toThrow("intervalRows");
+    }
+    expect(() => Object.assign(rows[0] ?? {}, { stratum: "payment" })).toThrow();
+  });
+
+  test("rows can be filtered and put in another order", () => {
+    const rows = intervalRows(items, "family");
+    expect(bootstrap.clusterInterval(rows.slice(1).toReversed()).mean).toBeCloseTo(2 / 3, 12);
   });
 });
