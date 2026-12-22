@@ -29,7 +29,7 @@ If the direction is `none`, there is no payment to describe, so the other fields
 | Warning about fraud                                                       | `none`                                          |
 | Refund or reversal that has reached the account                           | `credit`                                        |
 | Refund or reversal that is promised or on its way                         | `none`                                          |
-| Failed payment that says money will come back if it was taken              | `none`                                          |
+| Failed payment that says money will come back if it was taken             | `none`                                          |
 | Refund that has reached a credit card                                     | `credit`                                        |
 | Fake credit with a visible sign, such as a request to send the money back | `none`                                          |
 | Fake credit that copies a real alert exactly                              | No label, so it is left out of every scored set |
@@ -44,7 +44,7 @@ it is fake. A message with two payments has two right answers, and a label holds
 | Interest paid by the bank                                      | None                                                 |
 | Cash paid in at a branch                                       | None. The branch is not who paid                     |
 | Failed payment put back, with no name in the message           | None                                                 |
-| A name in Hindi letters, such as "स्विगी"                      | As the message writes it. "Swiggy" is wrong there    |
+| A name in Hindi letters, such as "स्विगी"                       | As the message writes it. "Swiggy" is wrong there    |
 | A bank's own string, such as `UPI/DR/412345678901/SWIGGY/food` | The name inside, "SWIGGY". The whole string is wrong |
 
 ## When a value is right

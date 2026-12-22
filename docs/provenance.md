@@ -18,11 +18,11 @@ are in [`src/messages/families/dev`](../src/messages/families/dev).
 
 These searches were made for background. No message text was taken from them:
 
-| Topic                                    | Page                                                                                                                      |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| What an alert must state                 | [Reserve Bank directions](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=13543)                              |
-| UPI terms and mandates                   | [NPCI circular](https://www.npci.org.in/uploads/UPI_Consolidated_Circular_f9c023a0ef.pdf)                                 |
-| How sender names are built               | [SMS Alert on the 2025 suffixes](https://kb.smsalert.co.in/knowledgebase/trai-mandates-header-suffixes-for-sms-new-rules-effective-from-may-6-2025/) |
+| Topic                      | Page                                                                                                                                                 |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What an alert must state   | [Reserve Bank directions](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=13543)                                                         |
+| UPI terms and mandates     | [NPCI circular](https://www.npci.org.in/uploads/UPI_Consolidated_Circular_f9c023a0ef.pdf)                                                            |
+| How sender names are built | [SMS Alert on the 2025 suffixes](https://kb.smsalert.co.in/knowledgebase/trai-mandates-header-suffixes-for-sms-new-rules-effective-from-may-6-2025/) |
 
 ## Values
 
@@ -56,15 +56,15 @@ text. So "debited from # a/c # on #" is already 8.
 
 Changes since then, each made only to end a shared run:
 
-| Family                | Reason                                                                            |
-| --------------------- | --------------------------------------------------------------------------------- |
-| `en-card-lines`       | Same order of amount, card, shop and date                                         |
-| `en-imps-out`         | Same order of account, receiver, time and date. Changed twice                     |
-| `en-refund-card`      | Same order of amount, card and date                                               |
-| `en-upi-qr`           | Same order of account, amount and date, and a similar closing line                |
-| `en-upi-string`       | Same opening: amount, account, then the UPI string                                |
-| `en-upcoming-autopay` | Same phrase around the account and date. Changed twice                            |
-| `en-fake-credit`      | Same order of amount, sender and date                                             |
+| Family                | Reason                                                             |
+| --------------------- | ------------------------------------------------------------------ |
+| `en-card-lines`       | Same order of amount, card, shop and date                          |
+| `en-imps-out`         | Same order of account, receiver, time and date. Changed twice      |
+| `en-refund-card`      | Same order of amount, card and date                                |
+| `en-upi-qr`           | Same order of account, amount and date, and a similar closing line |
+| `en-upi-string`       | Same opening: amount, account, then the UPI string                 |
+| `en-upcoming-autopay` | Same phrase around the account and date. Changed twice             |
+| `en-fake-credit`      | Same order of amount, sender and date                              |
 
 **Result: no shared run of 8 words or more**, in any of these files:
 
