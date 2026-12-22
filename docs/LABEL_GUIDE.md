@@ -4,12 +4,12 @@ How each message is labelled, and what counts as reading it right. The same rule
 
 ## The four fields
 
-| Field        | Label                                                                                               |
-| ------------ | --------------------------------------------------------------------------------------------------- |
-| Direction    | `debit` if money has left the account, `credit` if money has arrived in it, otherwise `none`        |
-| Amount       | The amount of that payment, in paise. Not the balance, a limit or an amount due                     |
-| Account      | The digits of the account or card that the message shows: the last 4, or 2 or 3 if it shows no more |
-| Counterparty | Who was paid or who paid, by name or by payment ID. If the message gives both, either is right      |
+| Field        | Label                                                                                                                                                    |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Direction    | `debit` if money has left the account, `credit` if money has arrived in it, otherwise `none`                                                             |
+| Amount       | The amount of that payment, in paise. Not the balance, a limit or an amount due                                                                          |
+| Account      | The digits of the account or card that the message shows: the last 4, or 2 or 3 if it shows no more. If it shows a card and its account, either is right |
+| Counterparty | Who was paid or who paid, by name or by payment ID. If the message gives both, either is right                                                           |
 
 A field that the message doesn't give is left empty. The right answer is then to give nothing.
 
@@ -29,9 +29,16 @@ If the direction is `none`, there is no payment to describe, so the other fields
 | Refund or reversal that is promised or on its way                         | `none`                                          |
 | Fake credit with a visible sign, such as a request to send the money back | `none`                                          |
 | Fake credit that copies a real alert exactly                              | No label, so it is left out of every scored set |
+| Two payments in one message                                               | No label, so it is left out too                 |
 
-The last case has no fair answer. The text is the same as a real alert, so nothing in it can show that
-it is fake.
+An exact copy has no fair answer. The text is the same as a real alert, so nothing in it can show that
+it is fake. A message with two payments has two right answers, and a label holds one.
+
+| Message                                                        | Counterparty                                         |
+| -------------------------------------------------------------- | ---------------------------------------------------- |
+| Cash withdrawal at an ATM                                      | None. The machine or its place is not who was paid   |
+| Interest paid by the bank                                      | None                                                 |
+| A bank's own string, such as `UPI/DR/412345678901/SWIGGY/food` | The name inside, "SWIGGY". The whole string is wrong |
 
 ## When a value is right
 
@@ -46,19 +53,24 @@ Fewer digits than the message shows are wrong, with one exception. If the messag
 the tool returns 3, those 3 are compared with the last 3. A match is right, with a note that it is
 shorter.
 
+Text after the digits, such as "(Savings)" or "-SB", is ignored. If a mask follows them, as in
+"4521XX", the last digits are hidden and the account is wrong.
+
 A label of 4 digits doesn't record whether the message showed more. So if a message shows 4 and a tool
 returns a longer number with the same ending, the extra digits go unnoticed.
 
 **Counterparty.** It equals one of the accepted forms once case, spacing and outer punctuation are
-ignored. "SWIGGY" is right for "Swiggy". A shortened or expanded name is wrong: "Swiggy Instamart" is
+ignored. Straight and curly apostrophes are the same, and so are all kinds of dash. "SWIGGY" is right for "Swiggy". A shortened or expanded name is wrong: "Swiggy Instamart" is
 not "Swiggy".
 
 Two looser figures are reported beside the score and never change it:
 
 - **Lenient counterparty:** also right if one name contains the other as whole words, with at most three
-  words more. The shorter name needs at least 3 characters. "Swiggy Instamart" passes for "Swiggy", and
-  so does "Swiggy" for `swiggy@examplebank`. "Ola" doesn't pass for "Coca-Cola", and a whole message
-  doesn't pass for a name.
+  words more. The shorter name needs at least 3 characters and a word that isn't generic, so "Pvt Ltd"
+  or "Bank" alone matches nothing. The part of a payment ID after "@" is ignored. "Swiggy Instamart"
+  passes for "Swiggy", and so does "Swiggy" for `swiggy@examplebank`. "Ola" doesn't pass for
+  "Coca-Cola". **Known weakness:** it doesn't understand the words. "not Swiggy but Zomato" passes for
+  "Swiggy".
 - **Word overlap:** how many words the two names share, from 0 to 1.
 
 ## Results
@@ -83,34 +95,47 @@ Each field gets one result:
   message from being right, so a report can also show how often a tool was right on everything it
   offers.
 
+**A blank direction.** If a tool leaves the direction blank and gives nothing else, that counts as
+`none`. If it gives any other value, the direction is wrong, with a note.
+
 **Values that can't be used.** A tool may return a negative amount, part of a paisa or something that
 isn't a number. The field is then wrong, a note says why, and the run goes on. If the label is `none`
 and the tool also says `none`, the note is kept but the field isn't counted as wrong. A mistake in a
 label is different: it stops the run until the label is fixed.
 
-**Messages that are left out.** Exact copies of real alerts are marked as such. Reports say how many
-there were.
+**Messages that are left out.** Exact copies of real alerts and messages with two payments are marked as
+such. Reports say how many there were.
 
 ## How sure a score is
 
-Messages of one family share their wording, so a tool tends to get all of them right or all wrong.
-Scores therefore come with a 95% interval that treats each family as one unit, with payments and other
-messages drawn separately. A second interval does the same by bank. A bank sends both kinds, so there
-they are drawn together.
+Messages of one family share their wording, so a tool tends to get all of them right or all wrong. What
+counts is therefore the number of families, not of messages. A second interval counts banks instead.
 
-**When nothing varies.** If a tool gets every family right, that method gives an interval from 100% to
-100%, which claims too much. The score is then marked, and an exact bound is reported instead. It asks:
-how low could the true share of families be if a run without a single miss still had a 5% chance?
+**One tool.** The 95% interval is the widest of three:
 
-| Families, all right | The true share is at least |
-| ------------------- | -------------------------- |
-| 10                  | 74.1%                      |
-| 40                  | 92.8%                      |
-| 60                  | 95.1%                      |
+- a bootstrap, which redraws whole families, separately for payments and other messages. A bank sends
+  both kinds, so by bank they are drawn together;
+- the exact interval for a share (Clopper and Pearson), as if each family were one try;
+- an exact bound that allows for large families: how far could the score fall if some families behave
+  unlike what they showed?
 
-- If every family is wrong, the same method gives an upper bound.
-- If the outcome is steady but neither all right nor all wrong, or two tools never differ, the bound has
-  two ends.
-- Payments and other messages could hide misses in different shares. The bound takes the worst split
-  that the 5% allows, so it is never less cautious than counting all families together.
-- The bound counts families of one kind as equal in size.
+The bootstrap alone claims too much for a very good or very bad tool. With every family right it gives
+100% to 100%.
+
+| Families, all right | Interval      | In one sentence |
+| ------------------- | ------------- | --------------- |
+| 10                  | 69.2% to 100% | At least 74.1%  |
+| 40                  | 91.2% to 100% | At least 92.8%  |
+| 60                  | 94.0% to 100% | At least 95.1%  |
+
+The sentence is a one-sided 95% bound, so it is a little higher than the interval's lower end. It holds
+for families of equal size. If one family has 100 messages and nine have 1, all right gives only "at
+least 12.8%".
+
+This interval is cautious. In simulations with families that partly agree, each end missed the true
+score less than 1% of the time, where 2.5% is the aim.
+
+**Two tools.** The interval for a difference uses Student's t on the differences per family, and is never
+narrower than the exact bound. In simulations of our test layouts, its lower end was above the true
+difference at most 2.6% of the time. Its upper end was too low more often, up to 6.3%, when one tool was
+never worse than the other.
