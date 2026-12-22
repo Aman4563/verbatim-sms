@@ -28,6 +28,8 @@ export interface Family {
   /** Which amounts fit, and which shops go with them. */
   money: ShopGroup | MoneyKind;
   days?: Days;
+  /** The last letter of the sender. Without it, the kind of message decides. */
+  ending?: "T" | "S" | "P";
   /** A fake comes from somebody's phone, not from a bank's sender name. */
   fromPhone?: boolean;
   template: string;
@@ -58,7 +60,7 @@ export function fill(
   const phone = `+91${scene.values.phone}`;
   const network = random.pick(NETWORKS);
   const gold = family.gold(slots);
-  const ending = random.pick(endingsFor(family.kind, gold.direction !== "none"));
+  const ending = family.ending ?? random.pick(endingsFor(family.kind, gold.direction !== "none"));
   const sender = `${network}-${bank?.sender ?? UNNAMED_SENDER}-${ending}`;
   return {
     message: {

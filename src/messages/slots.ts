@@ -6,6 +6,7 @@ import {
   HELPLINE,
   ID_ENDINGS,
   LINKS,
+  LOW_BALANCE_CHARGE,
   MONEY,
   type Money,
   type MoneyKind,
@@ -27,10 +28,10 @@ export interface Slot extends Span {
 }
 
 /**
- * When a message can be sent. Interest comes at the end of a quarter, salaries near a month's end. What
- * a branch does needs a working day.
+ * When a message can be sent. Interest comes at the end of a quarter, a bank's charges in the first days
+ * of one, salaries near a month's end. What a branch does needs a working day.
  */
-export type Days = "any" | "working" | "quarter-end" | "month-end";
+export type Days = "any" | "working" | "quarter-end" | "quarter-start" | "month-end";
 
 /** All values that one message may use. They don't depend on the wording. */
 export interface Scene {
@@ -43,6 +44,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const FIRST_DAY = Date.UTC(2026, 0, 5);
 const LAST_DAY = Date.UTC(2026, 11, 20);
 const QUARTER_ENDS = ["2026-03-31", "2026-06-30", "2026-09-30"];
+const QUARTER_STARTS = ["2026-01-05", "2026-04-02", "2026-07-01", "2026-10-01"];
 const MONTH_ENDS = ["2026-01-30", "2026-03-31", "2026-05-29", "2026-08-31", "2026-10-30"];
 
 const isoDate = (time: number) => new Date(time).toISOString().slice(0, 10);
@@ -51,8 +53,10 @@ const addDays = (iso: string, days: number) => isoDate(Date.parse(iso) + days * 
 const dayOfYear = (iso: string) =>
   (Date.parse(iso) - Date.parse(`${iso.slice(0, 4)}-01-01`)) / DAY + 1;
 
-const amountFrom = (random: Random, { min, max, step }: Money) =>
-  min + step * random.whole(0, Math.round((max - min) / step));
+const amountFrom = (random: Random, money: Money) =>
+  "among" in money
+    ? random.pick(money.among)
+    : money.min + money.step * random.whole(0, Math.round((money.max - money.min) / money.step));
 
 /** 1 April is when banks close their yearly accounts. The others are national holidays. */
 const CLOSED_DATES = ["01-26", "04-01", "08-15", "10-02"];
@@ -67,6 +71,7 @@ function isClosed(iso: string): boolean {
 
 function sendDay(random: Random, days: Days): string {
   if (days === "quarter-end") return random.pick(QUARTER_ENDS);
+  if (days === "quarter-start") return addDays(random.pick(QUARTER_STARTS), random.whole(0, 5));
   if (days === "month-end") return random.pick(MONTH_ENDS);
   let day = isoDate(FIRST_DAY + DAY * random.whole(0, (LAST_DAY - FIRST_DAY) / DAY));
   while (days === "working" && isClosed(day)) day = addDays(day, 1);
@@ -139,6 +144,15 @@ export function makeScene(
       random.pick([`${first}.${last}`, `${last}${random.digits(2)}`, `5${random.digits(9)}`]),
     ),
   };
+  // Worked out from the values above. A new draw here would change every message that exists.
+  // A payment to a card adds to the limit that is left.
+  values.availableAfterCredit = String(Number(values.available) + amount);
+  values.instruction = (values.customer ?? "").slice(-8);
+  if (money === "minBalance") {
+    values.minimum = String(amount);
+    values.low = String(balance % amount);
+    values.charge = String(LOW_BALANCE_CHARGE[amount]);
+  }
   const people: Record<string, Named> = { shop, person, employer, place };
   for (const [name, { name: latin, hi }] of Object.entries(people)) {
     values[name] = latin;
@@ -201,7 +215,7 @@ function writeTime(time: string, style: string): string {
 const toDevanagari = (text: string) =>
   text.replace(/[0-9]/g, (digit) => String.fromCodePoint(0x966 + Number(digit)));
 
-const MONEY_SLOT = /^(?:amount|balance|limit|oldLimit|available|part)$/;
+const MONEY_SLOT = /^(?:amount|balance|limit|oldLimit|available|part|minimum|low|charge)$/;
 const DATE_SLOT = /^(?:date|later|due|past)$/;
 const DIGITS_SLOT = /^(acct|card|other)\.([234])$/;
 
@@ -250,7 +264,8 @@ export function fillTemplate(
       const deva = parts.at(-1) === "deva";
       const [name = "", style] = deva ? parts.slice(0, -1) : parts;
       const [, digits, count] = DIGITS_SLOT.exec(name) ?? [];
-      const key = name === "balance" && direction === "credit" ? "balanceAfterCredit" : name;
+      const grows = direction === "credit" && (name === "balance" || name === "available");
+      const key = grows ? `${name}AfterCredit` : name;
       const whole = scene.values[digits ?? key];
       if (whole === undefined) throw new Error(`unknown place {${name}}`);
       const value = (count === undefined ? whole : whole.slice(-Number(count))).normalize("NFC");

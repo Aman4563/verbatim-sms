@@ -81,12 +81,8 @@ export const UNNAMED_SENDER = "EXMPBK";
 export const bankNames = (set: "dev" | "sealed"): string[] =>
   BANKS.filter((item) => item.set === "both" || item.set === set).map(({ name }) => name);
 
-/** Amounts in paise: `min` to `max` in steps of `step`. */
-export interface Money {
-  min: number;
-  max: number;
-  step: number;
-}
+/** Amounts in paise: `min` to `max` in steps of `step`, or one of a few. */
+export type Money = { min: number; max: number; step: number } | { among: readonly number[] };
 const rupees = (min: number, max: number, step = 1): Money => ({
   min: min * 100,
   max: max * 100,
@@ -221,8 +217,20 @@ export const MONEY = {
   atmLimit: rupees(10000, 50000, 5000),
   interest: rupees(38, 2900, 0.01),
   cardBill: rupees(1200, 64000, 0.01),
+  standing: rupees(500, 50000, 500),
+  // 10, 12, 15, 20 and 25 rupees with 18% tax.
+  charge: { among: [1180, 1416, 1770, 2360, 2950] },
+  minBalance: { among: [100_000, 200_000, 500_000, 1_000_000] },
 } as const satisfies Record<string, Money>;
 export type MoneyKind = keyof typeof MONEY;
+
+/** What a bank takes, tax included, if an account stays below its minimum. */
+export const LOW_BALANCE_CHARGE: Record<number, number> = {
+  100000: 11_800,
+  200000: 17_700,
+  500000: 29_500,
+  1000000: 59_000,
+};
 
 /** Invented people: first names and surnames paired by hand. */
 export const PEOPLE: readonly Named[] = named(

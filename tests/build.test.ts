@@ -8,11 +8,12 @@ import {
   build,
   DEV_SEED,
   type Family,
+  fill,
   PER_FAMILY,
   toJsonl,
 } from "../src/messages/build.ts";
 import { DEV_FAMILIES } from "../src/messages/families/dev/index.ts";
-import { debit, nothing } from "../src/messages/slots.ts";
+import { credit, debit, nothing, type Slot } from "../src/messages/slots.ts";
 import { type Named, SHOPS } from "../src/messages/values.ts";
 
 const messages = build(DEV_FAMILIES, DEV_SEED);
@@ -122,6 +123,46 @@ describe("labels sit in the text", () => {
   test("a misspelt slot stops the build", () => {
     expect(() => build([{ ...example, template: "Paid {amuont}" }], 1)).toThrow("amuont");
     expect(() => build([{ ...example, template: "Paid {amount|roman}" }], 1)).toThrow("roman");
+  });
+});
+
+describe("values for bank notices", () => {
+  const make = (over: Partial<Family>) =>
+    Array.from({ length: 40 }, (_, i) => fill({ ...example, ...over }, 1, i));
+  const paise = (slots: Slot[], name: string) =>
+    Number(slots.find((slot) => slot.name === name)?.value);
+
+  test("a card has at least the payment left after its bill was paid", () => {
+    const template = "Got {amount}, limit {available}, card {card.4}";
+    for (const { slots } of make({ template, money: "cardBill", gold: credit })) {
+      expect(paise(slots, "available")).toBeGreaterThanOrEqual(paise(slots, "amount"));
+    }
+  });
+
+  test("a charge is a round fee with 18% tax, taken early in a quarter", () => {
+    const rows = make({ template: "Charge {amount}", money: "charge", days: "quarter-start" });
+    for (const { message, slots } of rows) {
+      const fee = paise(slots, "amount") / 1.18;
+      expect(Math.abs(fee - Math.round(fee))).toBeLessThan(1e-6);
+      expect(Math.round(fee) % 50).toBe(0);
+      expect(message.receivedOn).toMatch(/^2026-(?:01|04|07|10)-(?:0\d|10)$/);
+    }
+    expect(new Set(rows.map(({ slots }) => paise(slots, "amount"))).size).toBe(5);
+  });
+
+  test("a low balance is below the minimum, and only such a message has one", () => {
+    const template = "Need {minimum}, have {low}, or pay {charge}";
+    for (const { slots } of make({ template, money: "minBalance", gold: nothing })) {
+      expect(paise(slots, "low")).toBeLessThan(paise(slots, "minimum"));
+      expect([11_800, 17_700, 29_500, 59_000]).toContain(paise(slots, "charge"));
+    }
+    expect(() => build([{ ...example, template }], 1)).toThrow("minimum");
+  });
+
+  test("a family can fix the ending of its sender", () => {
+    for (const ending of ["T", "S"] as const) {
+      for (const { message } of make({ ending })) expect(message.sender).toMatch(`-${ending}`);
+    }
   });
 });
 
