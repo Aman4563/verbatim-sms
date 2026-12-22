@@ -16,12 +16,14 @@ are in [`src/messages/families/dev`](../src/messages/families/dev).
 - **No bank's text was copied.** Bank alerts are widely quoted online, so an AI model has seen some. We
   can't rule out a likeness. The check below covers the tools' files, not every bank's alerts.
 
-These searches were made for background. No message text was taken from them:
+Four web searches were made for background. Only their summaries were read, not the pages themselves,
+and no message text was taken from them. One page that each search found:
 
 | Topic                      | Page                                                                                                                                                 |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | What an alert must state   | [Reserve Bank directions](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=13543)                                                         |
 | UPI terms and mandates     | [NPCI circular](https://www.npci.org.in/uploads/UPI_Consolidated_Circular_f9c023a0ef.pdf)                                                            |
+| Sender names of banks      | [Real Check on bank SMS](https://realcheck.in/blog/how-to-spot-fake-bank-sms-india)                                                                  |
 | How sender names are built | [SMS Alert on the 2025 suffixes](https://kb.smsalert.co.in/knowledgebase/trai-mandates-header-suffixes-for-sms-new-rules-effective-from-may-6-2025/) |
 
 ## Values
