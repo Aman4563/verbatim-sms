@@ -159,7 +159,7 @@ describe("fixing a label", () => {
       /no name here/,
     ],
     [
-      "a payment in a one-time password",
+      "a payment in a message with a login code",
       "en-otp-card-1",
       (t) => ({ direction: "debit", amount: place(t, "12,253.00") }),
       /not a payment/,
