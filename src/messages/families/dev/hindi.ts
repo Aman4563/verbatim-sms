@@ -47,6 +47,7 @@ export const HINDI: Family[] = [
     id: "hi-cash-deposit",
     kind: "cash-deposit",
     money: "deposit",
+    days: "working",
     template:
       "प्रिय ग्राहक, {place.hi} शाखा में आपके बचत खाते {acct.4||deva} में {date|dd-MM-yyyy|deva} को ₹{amount|short|deva} नकद {=जमा} किए गए। उपलब्ध शेष ₹{balance||deva} है। धन्यवाद, {bank.hi}",
     gold: credit,

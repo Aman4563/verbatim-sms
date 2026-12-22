@@ -66,6 +66,14 @@ Changes since then, each made only to end a shared run:
 | `en-upcoming-autopay` | Same phrase around the account and date. Changed twice             |
 | `en-fake-credit`      | Same order of amount, sender and date                              |
 
+All seven moved away from an order of fields that some tool's files use, so this could count against those
+tools. If only real words counted, and not values, two of the seven would still have needed a change:
+`en-upi-qr` (10 words) and `en-upcoming-autopay` (8). In the wording now, no run has more than 5 real
+words. The original wording is in the commit above.
+
+One change was to values, not wording: cash deposits and cheques now fall only on days when a branch is
+open. It moved the date of six messages.
+
 **Result: no shared run of 8 words or more**, in any of these files:
 
 | Tool                   | Revision   | Files | SHA-256 of all files compared                                      |
@@ -94,3 +102,7 @@ Two sets may share no wording once values are masked. A message also counts as s
 five-word runs, or 85% of its words in order, are in the other set. The second limit is there because one
 changed word in the middle of 20 breaks 5 of 16 runs, so the first limit alone would miss it. The same
 test runs between the 60 families here, and finds nothing.
+
+**It can't see a translation.** Some Hinglish and Hindi families give the same facts in nearly the same
+order as an English one, such as money received by UPI. So the 60 families are less varied than their
+number suggests.

@@ -24,8 +24,11 @@ export interface Slot extends Span {
   text: string;
 }
 
-/** When a message can be sent. Interest comes at the end of a quarter, salaries near a month's end. */
-export type Days = "any" | "quarter-end" | "month-end";
+/**
+ * When a message can be sent. Interest comes at the end of a quarter, salaries near a month's end. What
+ * a branch does needs a working day.
+ */
+export type Days = "any" | "working" | "quarter-end" | "month-end";
 
 /** All values that one message may use. They don't depend on the wording. */
 export interface Scene {
@@ -49,10 +52,22 @@ const dayOfYear = (iso: string) =>
 const amountFrom = (random: Random, { min, max, step }: Money) =>
   min + step * random.whole(0, Math.round((max - min) / step));
 
+/** Banks close on Sundays, on the second and fourth Saturday, and on the three national holidays. */
+function isClosed(iso: string): boolean {
+  const date = new Date(iso);
+  const week = Math.ceil(date.getUTCDate() / 7);
+  const closedSaturday = date.getUTCDay() === 6 && (week === 2 || week === 4);
+  return (
+    date.getUTCDay() === 0 || closedSaturday || ["01-26", "08-15", "10-02"].includes(iso.slice(5))
+  );
+}
+
 function sendDay(random: Random, days: Days): string {
   if (days === "quarter-end") return random.pick(QUARTER_ENDS);
   if (days === "month-end") return random.pick(MONTH_ENDS);
-  return isoDate(FIRST_DAY + DAY * random.whole(0, (LAST_DAY - FIRST_DAY) / DAY));
+  let day = isoDate(FIRST_DAY + DAY * random.whole(0, (LAST_DAY - FIRST_DAY) / DAY));
+  while (days === "working" && isClosed(day)) day = addDays(day, 1);
+  return day;
 }
 
 const isShopGroup = (money: ShopGroup | MoneyKind): money is ShopGroup => money in SHOPS;

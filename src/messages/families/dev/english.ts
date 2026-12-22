@@ -202,6 +202,7 @@ export const ENGLISH: Family[] = [
     id: "en-cheque",
     kind: "cheque",
     money: "cheque",
+    days: "working",
     template:
       "Chq {cheque} drawn on your a/c XXX{acct.4} for Rs.{amount|short}/- in favour of {employer} was {=paid} in clearing on {date|dd-MM-yy}. If you did not issue it, contact the branch today. {bank}",
     gold: debit,
@@ -211,6 +212,7 @@ export const ENGLISH: Family[] = [
     id: "en-cash-deposit",
     kind: "cash-deposit",
     money: "deposit",
+    days: "working",
     template:
       "Cash Rs {amount|short} {=deposited} at our {place} branch, {date|dd/MM/yyyy}. Slip no {cheque}. Account ending {acct.4} stands at Rs {balance|short}. - {bank}",
     gold: credit,

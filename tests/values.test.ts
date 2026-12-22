@@ -116,6 +116,18 @@ describe("dates and amounts make sense", () => {
     }
   });
 
+  test("a branch takes cash and clears cheques only on days when it is open", () => {
+    const branch = rows.filter(({ message }) => ["cash-deposit", "cheque"].includes(message.kind));
+    expect(branch).toHaveLength(15);
+    for (const { message } of branch) {
+      const date = new Date(`${message.receivedOn}T00:00:00Z`);
+      const saturday = date.getUTCDay() === 6 ? Math.ceil(date.getUTCDate() / 7) : 0;
+      expect(date.getUTCDay(), `${message.id} is on a Sunday`).not.toBe(0);
+      expect([2, 4], `${message.id} is on a closed Saturday`).not.toContain(saturday);
+      expect(["01-26", "08-15", "10-02"]).not.toContain(message.receivedOn.slice(5));
+    }
+  });
+
   test("a balance after a credit is at least the credit, and a minimum due is a part", () => {
     for (const { message, slots } of rows) {
       const paise = (name: string) => Number(slots.find((slot) => slot.name === name)?.value);
