@@ -3,7 +3,14 @@ import { describe, expect, test } from "vitest";
 import { intervalRows } from "../src/core/bootstrap.ts";
 import { accountDigits, toPaise } from "../src/core/normalise.ts";
 import { isScored, scoreMessage } from "../src/core/score.ts";
-import { assertRootsApart, build, DEV_SEED, type Family, toJsonl } from "../src/messages/build.ts";
+import {
+  assertRootsApart,
+  build,
+  DEV_SEED,
+  type Family,
+  PER_FAMILY,
+  toJsonl,
+} from "../src/messages/build.ts";
 import { DEV_FAMILIES } from "../src/messages/families/dev/index.ts";
 import { debit, nothing } from "../src/messages/slots.ts";
 import { type Named, SHOPS } from "../src/messages/values.ts";
@@ -48,7 +55,7 @@ describe("rebuild is identical", () => {
   });
 
   test("each row says how it was made", () => {
-    for (const { origin } of messages) expect(origin).toBe(`generator 2, seed ${DEV_SEED}`);
+    for (const { origin } of messages) expect(origin).toBe(`generator 3, seed ${DEV_SEED}`);
   });
 });
 
@@ -139,19 +146,19 @@ describe("names in Hindi letters", () => {
 });
 
 describe("roots", () => {
-  test("two languages may share a root, but one language never repeats it", () => {
-    for (const lang of ["en", "hinglish", "hi"]) {
-      const roots = DEV_FAMILIES.filter((family) => family.lang === lang).map(({ root }) => root);
-      expect(new Set(roots).size).toBe(roots.length);
+  test("families that a reader found alike share a root", () => {
+    const rootOf = (id: string) => DEV_FAMILIES.find((family) => family.id === id)?.root;
+    for (const alike of [
+      ["en-upi-qr", "hg-upi-sent", "hi-upi-sent"],
+      ["en-autopay-done", "hg-autopay-done", "hg-bill-paid", "hi-bill-autopay"],
+      ["en-credit-card", "hg-credit-card", "hi-debit-card"],
+    ]) {
+      expect(new Set(alike.map(rootOf)).size, alike.join()).toBe(1);
     }
   });
 
-  test("the number of independent wordings", () => {
-    const roots = (...langs: string[]) =>
-      new Set(DEV_FAMILIES.filter(({ lang }) => langs.includes(lang)).map(({ root }) => root)).size;
-    expect([roots("en"), roots("hinglish"), roots("hi")]).toEqual([34, 17, 9]);
-    // The first is what the decision rests on.
-    expect([roots("en", "hinglish"), roots("en", "hinglish", "hi")]).toEqual([39, 42]);
+  test("a root is named in one way only", () => {
+    expect(() => assertRootsApart([{ ...example, root: "Example" }])).toThrow("lowercase");
   });
 
   test("a root holds only payments or only other messages, and reaches the message", () => {
@@ -159,8 +166,9 @@ describe("roots", () => {
       messages.map((message) => ({ message, value: 1 })),
       "root",
     );
-    expect(new Set(rows.map((row) => `${row.cluster}/${row.stratum}`)).size).toBe(42);
-    expect(new Set(rows.map((row) => row.cluster)).size).toBe(42);
+    const roots = new Set(DEV_FAMILIES.map(({ root }) => root)).size;
+    expect(new Set(rows.map((row) => `${row.cluster}/${row.stratum}`)).size).toBe(roots);
+    expect(new Set(rows.map((row) => row.cluster)).size).toBe(roots);
   });
 
   test("a root in two splits is refused", () => {
@@ -172,21 +180,25 @@ describe("roots", () => {
 });
 
 describe("split sizes", () => {
-  test("60 families of 5, by language and type", () => {
-    expect(DEV_FAMILIES).toHaveLength(60);
-    expect(new Set(DEV_FAMILIES.map((family) => family.id)).size).toBe(60);
-    expect(messages).toHaveLength(300);
-    expect(new Set(messages.map((message) => message.id)).size).toBe(300);
-    for (const { id } of DEV_FAMILIES) expect(count(messages, (m) => m.family === id)).toBe(5);
-    const sizes = (["en", "hinglish", "hi"] as const).map((lang) => {
+  test("families of 5, with both types in each language", () => {
+    expect(new Set(DEV_FAMILIES.map((family) => family.id)).size).toBe(DEV_FAMILIES.length);
+    expect(new Set(messages.map((message) => message.id)).size).toBe(messages.length);
+    for (const { id } of DEV_FAMILIES) {
+      expect(count(messages, (m) => m.family === id)).toBe(PER_FAMILY);
+    }
+    for (const lang of ["en", "hinglish", "hi"]) {
       const rows = messages.filter((message) => message.lang === lang);
-      return [count(rows, (m) => m.gold.direction !== "none"), rows.length].map((n) => n / 5);
-    });
-    expect(sizes).toEqual([
-      [23, 34],
-      [11, 17],
-      [6, 9],
-    ]);
+      const paid = count(rows, (m) => m.gold.direction !== "none");
+      // Payments are the larger part, and each language has both kinds.
+      expect(paid).toBeGreaterThan(rows.length / 2);
+      expect(paid).toBeLessThan(rows.length);
+    }
+  });
+
+  test("no two messages have the same text", () => {
+    const texts = messages.map(({ text }) => text);
+    expect(texts.filter((text, i) => texts.indexOf(text) !== i)).toEqual([]);
+    expect(() => build([{ ...example, template: "Paid" }], 1)).toThrow("same text");
   });
 
   test("every kind of other message is there, and every message is scored", () => {

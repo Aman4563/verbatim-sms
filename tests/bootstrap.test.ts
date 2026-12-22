@@ -511,6 +511,46 @@ describe("intervalRows", () => {
     expect(() => intervalRows([first, second], "bank")).not.toThrow();
   });
 
+  test.each(["ATM", "atm out", "atm_out", "-atm", "atm-", "a--b", "एटीएम", " atm", "1atm"])(
+    "the root name %j is refused, so that one root can't be written two ways",
+    (root) => {
+      const message = { ...items[0]?.message, root } as Message;
+      expect(() => intervalRows([{ message, value: 1 }], "root")).toThrow("lowercase");
+    },
+  );
+
+  test("rows by root and rows by bank can't be in one interval", () => {
+    const [byRoot, byBank] = [
+      intervalRows(items.slice(0, 1), "root"),
+      intervalRows(items.slice(1), "bank"),
+    ];
+    expect(() => bootstrap.clusterInterval([...byRoot, ...byBank])).toThrow("root and by bank");
+    // The bank is called like the root, so nothing else could tell them apart.
+    const message = { ...items[0]?.message, bank: "same", root: "same" } as Message;
+    const pair = [{ message, value: 1 }];
+    expect(() =>
+      bootstrap.pairedInterval(intervalRows(pair, "root"), intervalRows(pair, "bank")),
+    ).toThrow("root and by bank");
+  });
+
+  test.each(["root", "bank"] as const)("two sets by %s must come from one call", (by) => {
+    const row = (id: string, root: string, split: string) => ({
+      message: { ...items[0]?.message, id, root, split } as Message,
+      value: 1,
+    });
+    const [dev, more, sealed] = [
+      row("a", "one", "dev"),
+      row("b", "two", "dev"),
+      row("c", "three", "sealed"),
+    ];
+    const apart = [...intervalRows([dev], by), ...intervalRows([sealed], by)];
+    expect(() => bootstrap.clusterInterval(apart)).toThrow("two sets");
+    // One call checks the roots of both sets, and says openly that both are meant.
+    expect(() => bootstrap.clusterInterval(intervalRows([dev, sealed], by))).not.toThrow();
+    const sameSet = [...intervalRows([dev], by), ...intervalRows([more], by)];
+    expect(() => bootstrap.clusterInterval(sameSet)).not.toThrow();
+  });
+
   test.each([EXACT_COPY, TWO_PAYMENTS])("a message of kind %s is refused", (kind) => {
     const message = { ...items[0]?.message, kind } as Message;
     expect(() => intervalRows([{ message, value: 1 }], "root")).toThrow("scored");

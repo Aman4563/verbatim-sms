@@ -36,6 +36,17 @@ test("a skeleton keeps the wording and drops the values", () => {
   expect(skeleton("खाते XX४५२१ से ₹५०० कटे", [])).toBe("खाते # से # कटे");
 });
 
+test("a name with an apostrophe is masked however the apostrophe is written", () => {
+  for (const name of ["Domino's Pizza", "Domino’s Pizza", "DOMINOS PIZZA"]) {
+    expect(skeleton(`Paid to ${name} today`, [])).toBe("paid to # today");
+  }
+});
+
+test("a dot under a Hindi letter makes no difference", () => {
+  expect(skeleton("तुरंत फ़ोन करें", [])).toBe(skeleton("तुरंत फोन करें", []));
+  expect(skeleton("5 फ़रवरी को", [])).toBe("# को");
+});
+
 describe("overlap is caught", () => {
   const text =
     "HDFC Bank: Rs.450.00 went out of a/c XX4521 on 03-12-26 to Swiggy by UPI, ref 633712345678";
@@ -77,6 +88,19 @@ describe("overlap is caught", () => {
     expect(found).toHaveLength(1);
   });
 
+  // The changed words stand apart, so few runs of five survive and only the 85% rule can decide.
+  const changed = (length: number) => {
+    const long = Array.from({ length }, (_, i) => `word${"abcdefghijklmnopqrstuvwxyzä"[i]}`);
+    const other = long.map((word, i) => ([3, 9, 15, 21].includes(i) ? `new${word}` : word));
+    return reasons(long.join(" "), other.join(" "));
+  };
+  test("4 changed words in 27 leave 85.2% and are caught", () => {
+    expect(changed(27)).toEqual(["nearly the same"]);
+  });
+  test("4 changed words in 26 leave 84.6% and are not", () => {
+    expect(changed(26)).toEqual([]);
+  });
+
   test("two short messages with the same words", () => {
     expect(reasons("Paid Rs 5", "Paid Rs 900")).toEqual(["same wording"]);
   });
@@ -109,6 +133,43 @@ describe("copied runs", () => {
     expect(
       copiedRuns(ours, ['"went out of a/c XX1 " +\n  "on 1/1/26 to Zed by UPI"']),
     ).toHaveLength(1);
+  });
+
+  const copied = "its went out of a/c XX1 on 1/1/26 to Zed by UPI";
+  test.each([
+    ["\\'", String.raw`'it\'s went out of a/c XX1 on 1/1/26 to Zed by UPI'`],
+    ["&#39;", copied.replace("its", "it&#39;s")],
+    ["&amp;#39;", copied.replace("its", "it&amp;#39;s")],
+    ["&apos;", copied.replace("its", "it&apos;s")],
+    [String.raw`\u2019`, copied.replace("its", String.raw`it\u2019s`)],
+  ])("an apostrophe written as %s doesn't hide a copy", (_, source) => {
+    const [found] = copiedRuns(
+      [message("It's went out of a/c XX4521 on 03-12-26 to Swiggy")],
+      [source],
+    );
+    expect(found?.length).toBe(8);
+  });
+
+  test.each([
+    [
+      "a line comment",
+      '"went out of " + // the account, in full\n  "a/c XX1 on 1/1/26 to Zed by UPI"',
+    ],
+    [
+      "a block comment",
+      '"went out of " /* the account\n in full */ +\n "a/c XX1 on 1/1/26 to Zed by UPI"',
+    ],
+    [
+      "a Python comment",
+      '"went out of "  # the account, in full\n  "a/c XX1 on 1/1/26 to Zed by UPI"',
+    ],
+  ])("a sentence joined across %s is found", (_, source) => {
+    expect(copiedRuns(ours, [source])).toHaveLength(1);
+  });
+
+  test("a link in quotes isn't taken for a comment", () => {
+    const source = 'x = "//"; y = "went out of a/c XX1 on 1/1/26 to Zed by UPI"';
+    expect(copiedRuns(ours, [source])).toHaveLength(1);
   });
 
   test("7 words are not, however many values stand between them", () => {

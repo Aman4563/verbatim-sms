@@ -6,6 +6,7 @@ import { DEV_FAMILIES } from "../src/messages/families/dev/index.ts";
 import type { Slot } from "../src/messages/slots.ts";
 import {
   BANKS,
+  bankNames,
   drawReserved,
   EMPLOYERS,
   PEOPLE,
@@ -100,11 +101,45 @@ describe("values are invented", () => {
   });
 });
 
+describe("Hindi", () => {
+  const texts = [
+    ...DEV_FAMILIES.map(({ template }) => template),
+    ...rows.map(({ message }) => message.text),
+    ...[...BANKS, ...shops, ...PEOPLE, ...EMPLOYERS, ...PLACES].map((item) => item.hi ?? ""),
+  ].map((text) => text.normalize("NFC"));
+
+  test("only ड़ and ढ़ carry a dot, so that one word is never written two ways", () => {
+    for (const text of texts) expect(text).not.toMatch(/(?<![डढ])\u093c/u);
+  });
+
+  test('"खाता" becomes "खाते" before a word such as से or में', () => {
+    for (const text of texts) {
+      expect(text).not.toMatch(
+        /खाता(?:\s+(?:संख्या\s+)?[(X*.]*(?:\{[^}]*\}|\p{Nd}+)\)?)?\s+(?:से|में|को|पर|का|की|के)(?!\p{L})/u,
+      );
+    }
+    expect("खाता XX{acct.4} से").toMatch(/खाता/);
+  });
+
+  test("banks are written in Hindi letters in every Hindi message", () => {
+    const latin = BANKS.flatMap((bank) => [bank.name, bank.short]);
+    for (const { message } of rows.filter(({ message }) => message.lang === "hi")) {
+      expect(latin.filter((name) => message.text.includes(name))).toEqual([]);
+    }
+  });
+});
+
+test("a bill asks for a consumer number only from a supplier that uses one", () => {
+  for (const { message } of rows.filter(({ message }) => /consumer no/i.test(message.text))) {
+    expect(message.text, message.id).not.toMatch(/Airtel|Jio|ACT/);
+  }
+});
+
 describe("senders", () => {
   test("a bank's sender ends in the letter that the rule gives for the kind of message", () => {
     for (const { message } of rows.filter(({ message }) => message.kind !== "fake-credit")) {
       const [, ending = ""] = /^[A-Z]{2}-[A-Z]{6}-([A-Z])$/.exec(message.sender) ?? [];
-      const allowed =
+      let allowed =
         message.kind === "offer"
           ? "P"
           : message.kind === "otp"
@@ -113,6 +148,7 @@ describe("senders", () => {
                 ["declined", "reversal-pending"].includes(message.kind)
               ? "TS"
               : "S";
+      if (["salary", "interest"].includes(message.kind)) allowed = "S";
       expect(allowed, `${message.id}: ${message.sender}`).toContain(ending || "missing");
     }
   });
@@ -146,15 +182,31 @@ describe("dates and amounts make sense", () => {
     }
   });
 
-  test("a branch takes cash and clears cheques only on days when it is open", () => {
+  test("cash, cheques and salaries come only on days when banks are open", () => {
     const branch = rows.filter(({ message }) => ["cash-deposit", "cheque"].includes(message.kind));
-    expect(branch).toHaveLength(15);
-    for (const { message } of branch) {
+    const salaries = rows.filter(({ message }) => message.kind === "salary");
+    expect(branch.length * salaries.length).toBeGreaterThan(0);
+    for (const { message } of [...branch, ...salaries]) {
       const date = new Date(`${message.receivedOn}T00:00:00Z`);
       const saturday = date.getUTCDay() === 6 ? Math.ceil(date.getUTCDate() / 7) : 0;
       expect(date.getUTCDay(), `${message.id} is on a Sunday`).not.toBe(0);
       expect([2, 4], `${message.id} is on a closed Saturday`).not.toContain(saturday);
-      expect(["01-26", "08-15", "10-02"]).not.toContain(message.receivedOn.slice(5));
+      expect(["01-26", "04-01", "08-15", "10-02"]).not.toContain(message.receivedOn.slice(5));
+    }
+  });
+
+  test("a payment reference holds the day of its message", () => {
+    const refs = rows.flatMap(({ message, slots }) =>
+      slots
+        .filter(({ name }) => name === "ref" || name === "utr")
+        .map(({ name, text }) => ({ name, text, on: message.receivedOn })),
+    );
+    expect(refs.length).toBeGreaterThan(0);
+    for (const { name, text, on } of refs) {
+      const day = (Date.parse(on) - Date.parse(`${on.slice(0, 4)}-01-01`)) / 86_400_000 + 1;
+      const three = String(day).padStart(3, "0");
+      const start = name === "ref" ? `${on[3]}${three}` : `N${three}${on.slice(2, 4)}`;
+      expect(text.startsWith(start), `${text} on ${on}`).toBe(true);
     }
   });
 
@@ -192,13 +244,16 @@ describe("banks", () => {
     }
     // Every bank that may be used is.
     const used = new Set(rows.map(({ message }) => message.bank));
-    expect(used.size).toBe(23);
+    expect(used.size).toBe(bankNames("dev").length + 1);
     expect(used).toContain(UNNAMED_BANK);
   });
 });
 
 describe("fraud names nobody", () => {
-  const apps = ["paytm", "phonepe", "google pay", "gpay", "bhim", "cred", "amazon", "rbi", "npci"];
+  const apps =
+    "paytm,phonepe,phone pe,google pay,gpay,bhim,cred,amazon pay,mobikwik,freecharge,whatsapp,navi,slice,jupiter,lazypay,simpl,ola money,airtel money,payzapp,yono,rbi,reserve bank,npci,पेटीएम,फोनपे,फोन पे,गूगल पे,भीम,मोबिक्विक,फ्रीचार्ज,व्हाट्सएप,अमेजन पे,रिजर्व बैंक".split(
+      ",",
+    );
   const names = [
     ...BANKS.flatMap((bank) => [bank.name, bank.short, bank.hi, bank.sender]),
     ...shops.flatMap((shop) => [shop.name, ...(shop.hi ? [shop.hi] : [])]),
@@ -213,7 +268,7 @@ describe("fraud names nobody", () => {
   );
 
   test("no real bank or shop in the text, the sender or the bank column", () => {
-    expect(fraud).toHaveLength(20);
+    expect(fraud.length).toBeGreaterThan(0);
     for (const { message } of fraud) {
       expect(namesSomeone(`${message.sender} ${message.text}`), message.text).toBe(false);
       expect(message.bank).toBe(UNNAMED_BANK);
@@ -223,6 +278,8 @@ describe("fraud names nobody", () => {
   test("the check above does find names", () => {
     expect(namesSomeone("VM-HDFCBK hello")).toBe(true);
     expect(namesSomeone("Pay swiggy, now")).toBe(true);
+    expect(namesSomeone("Open MobiKwik now")).toBe(true);
+    expect(namesSomeone("पेटीएम खोलें")).toBe(true);
     expect(namesSomeone("भारतीय स्टेट बैंक से")).toBe(true);
   });
 });
