@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { accountDigits, nameKey, toPaise } from "../src/core/normalise.ts";
+import { accountDigits, nameKey, rupeesToPaise, toPaise } from "../src/core/normalise.ts";
 
 describe("toPaise", () => {
   test.each([
@@ -21,6 +21,14 @@ describe("toPaise", () => {
     ["0.29", 29],
     ["0", 0],
     [" 899 ", 89900],
+    ["Rs.500.", 50000],
+    ["Rs.500.50.", 50050],
+    ["Rs 500/- only", 50000],
+    ["Rs. 500 Only.", 50000],
+    ["Rs:500", 50000],
+    ["Rs. : 500", 50000],
+    ["Rs.\u200b5\u200e00\ufeff", 50000],
+    ["INR ১,২০০", 120000],
   ])("%s", (text, paise) => {
     expect(toPaise(text)).toBe(paise);
   });
@@ -67,6 +75,48 @@ describe("toPaise", () => {
   });
 });
 
+describe("rupeesToPaise", () => {
+  test.each([
+    [1.1, 110],
+    [4.35, 435],
+    [0.29, 29],
+    [0.1 + 0.2, 30],
+    [24501, 2450100],
+    [1234567.89, 123456789],
+    [0, 0],
+    [-250, -25000],
+    ["Rs.1,200", 120000],
+    ["899.00", 89900],
+  ])("%s", (rupees, paise) => {
+    expect(rupeesToPaise(rupees)).toBe(paise);
+  });
+
+  test.each([[null], [undefined], [""], ["  "]])("%j is no amount", (value) => {
+    expect(rupeesToPaise(value)).toBeNull();
+  });
+
+  test.each([
+    [180.505],
+    [Number.NaN],
+    [Number.POSITIVE_INFINITY],
+    [1e15],
+    ["1.5 lakh"],
+    [true],
+    [{}],
+  ])("%j can't be used, which is not the same as no amount", (value) => {
+    expect(rupeesToPaise(value)).toBeNaN();
+  });
+
+  test("is exact for every amount that a tool can hold as a number", async () => {
+    await fc.assert(
+      fc.property(fc.integer({ min: 0, max: 10 ** 12 }), (paise) => {
+        expect(rupeesToPaise(paise / 100)).toBe(paise);
+        expect(rupeesToPaise(Number((paise / 100).toFixed(2)))).toBe(paise);
+      }),
+    );
+  });
+});
+
 describe("accountDigits", () => {
   test.each([
     ["4521", "4521"],
@@ -78,6 +128,14 @@ describe("accountDigits", () => {
     ["XX४५२१", "4521"],
     ["XXXX", ""],
     ["4521XX", ""],
+    ["4521 xxxx", ""],
+    ["4521****", ""],
+    ["4521*", "4521"],
+    ["4521-SB", "4521"],
+    ["XX4521 (Savings)", "4521"],
+    ["XX4521 savings", "4521"],
+    ["XX\u200b45\u200d21", "4521"],
+    ["XX৪৫২১", "4521"],
   ])("%s", (text, digits) => {
     expect(accountDigits(text)).toBe(digits);
   });
@@ -90,6 +148,12 @@ describe("nameKey", () => {
     ["a line break", "Big\nBazaar", "Big Bazaar"],
     ["outer punctuation", "'Swiggy.'", "Swiggy"],
     ["outer symbols", "|Swiggy|", "Swiggy"],
+    ["curly apostrophes", "Domino\u2019s", "Domino's"],
+    ["other apostrophes", "Domino\u02bcs", "Domino\u2018s"],
+    ["kinds of dash", "Coca\u2013Cola", "Coca-Cola"],
+    ["a minus sign as a dash", "Coca\u2212Cola", "Coca\u2011Cola"],
+    ["invisible characters", "\ufeffSwi\u200bggy\u00ad", "Swiggy"],
+    ["non-breaking spaces", "Big\u00a0Bazaar", "Big Bazaar"],
     ["accents written two ways", "Cafe\u0301", "Caf\u00e9"],
   ])("ignores %s", (_, a, b) => {
     expect(nameKey(a)).toBe(nameKey(b));
@@ -97,6 +161,7 @@ describe("nameKey", () => {
 
   test.each([
     ["punctuation inside", "A.B Stores", "AB Stores"],
+    ["a missing apostrophe", "Domino's", "Dominos"],
     ["a longer name", "Swiggy Instamart", "Swiggy"],
     ["a name and its payment ID", "swiggy@examplebank", "Swiggy"],
     ["a final Hindi vowel sign", "गीता", "गीत"],

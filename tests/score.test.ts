@@ -8,6 +8,7 @@ import {
   type Score,
   scoreMessage,
   separateUnscored,
+  TWO_PAYMENTS,
 } from "../src/core/score.ts";
 import {
   type Direction,
@@ -21,7 +22,7 @@ import {
 const gold = (changes: Partial<Gold> = {}): Gold => ({
   direction: "debit",
   amountPaise: 25000,
-  accountTail: "4521",
+  accountTail: ["4521"],
   counterparty: ["Swiggy", "swiggy@examplebank"],
   spans: {},
   ...changes,
@@ -34,7 +35,7 @@ const reading = (changes: Partial<Reading> = {}): Reading => ({
   offered: [...FIELDS],
   ...changes,
 });
-const none = gold({ direction: "none", amountPaise: null, accountTail: null, counterparty: [] });
+const none = gold({ direction: "none", amountPaise: null, accountTail: [], counterparty: [] });
 const nothing = { amountPaise: null, accountTail: null, counterparty: null };
 
 const ALL_RIGHT = {
@@ -73,7 +74,7 @@ describe("scoreMessage", () => {
   });
 
   test("a value that the message doesn't give is invented", () => {
-    const bare = gold({ amountPaise: null, accountTail: null, counterparty: [] });
+    const bare = gold({ amountPaise: null, accountTail: [], counterparty: [] });
     expect(scoreMessage(bare, reading())).toEqual(
       scored({ amountPaise: "invented", accountTail: "invented", counterparty: "invented" }),
     );
@@ -105,7 +106,10 @@ describe("account", () => {
     ["21", "1", "wrong"],
     ["4521", "XXXX", "wrong"],
   ])("%s read as %s is %s", (accountTail, given, result) => {
-    const score = scoreMessage(gold({ accountTail }), reading({ accountTail: given }));
+    const score = scoreMessage(
+      gold({ accountTail: [accountTail] }),
+      reading({ accountTail: given }),
+    );
     expect(score.fields.accountTail).toBe(result);
     expect(score.notes).toEqual([]);
   });
@@ -127,11 +131,68 @@ describe("account", () => {
     ["521", "4521"],
     ["521", "501234564521"],
   ])("%s read as %s is wrong, and a note says that digits are invented", (accountTail, given) => {
-    const score = scoreMessage(gold({ accountTail }), reading({ accountTail: given }));
+    const score = scoreMessage(
+      gold({ accountTail: [accountTail] }),
+      reading({ accountTail: given }),
+    );
     expect(score).toEqual({
       ...scored({ accountTail: "wrong" }),
       notes: ["accountTail has digits that the message doesn't show"],
     });
+  });
+});
+
+describe("an account and a card in one message", () => {
+  const both = gold({ accountTail: ["4521", "98"] });
+
+  test.each([
+    ["4521", "right", 0],
+    ["XX98", "right", 0],
+    ["521", "right", 1],
+    ["7798", "wrong", 0],
+    ["1234", "wrong", 0],
+    [null, "missing", 0],
+  ])("%s is %s", (accountTail, result, notes) => {
+    const score = scoreMessage(both, reading({ accountTail }));
+    expect(score.fields.accountTail).toBe(result);
+    expect(score.notes).toHaveLength(notes);
+  });
+});
+
+describe("a blank direction", () => {
+  const blanks = [null, undefined, "", "  "].map((value) => [value as never]);
+  const note = expect.stringContaining("direction");
+
+  test.each(blanks)("%j counts as none if the tool gave nothing else", (direction) => {
+    const empty = reading({ direction, amountPaise: null, accountTail: " ", counterparty: "" });
+    expect(scoreMessage(none, empty)).toEqual(scored({}));
+    expect(scoreMessage(gold(), empty).fields.direction).toBe("missing");
+  });
+
+  test.each(blanks)("%j is wrong beside any other value", (direction) => {
+    const score = scoreMessage(none, reading({ direction }));
+    expect(score.coreExact).toBe(false);
+    expect(score.fields).toEqual({
+      direction: "wrong",
+      amountPaise: "invented",
+      accountTail: "invented",
+      counterparty: "invented",
+    });
+    expect(score.notes).toEqual([note]);
+    for (const field of ["amountPaise", "accountTail", "counterparty"] as const) {
+      const one = reading({ direction, ...nothing, [field]: reading()[field] });
+      expect(scoreMessage(none, one).fields.direction).toBe("wrong");
+      expect(scoreMessage(none, one).coreExact).toBe(false);
+    }
+    const payment = scoreMessage(gold(), reading({ direction }));
+    expect(payment).toEqual({ ...scored({ direction: "wrong" }), notes: [note] });
+  });
+
+  test("a zero amount and a bad value are values too", () => {
+    for (const amountPaise of [0, Number.NaN]) {
+      const read = reading({ ...nothing, direction: null as never, amountPaise });
+      expect(scoreMessage(none, read).fields.direction).toBe("wrong");
+    }
   });
 });
 
@@ -190,7 +251,7 @@ describe("fields a tool doesn't offer", () => {
   const partial = { accountTail: null, offered: FIELDS.filter((f) => f !== "accountTail") };
 
   test("are never core exact on a payment, even if the message has no such value", () => {
-    for (const accountTail of ["4521", null]) {
+    for (const accountTail of [["4521"], []]) {
       expect(scoreMessage(gold({ accountTail }), reading(partial))).toEqual(
         scored({ accountTail: "not-offered" }),
       );
@@ -216,7 +277,7 @@ describe("a bad value from a tool is a wrong answer with a note", () => {
   const bad = (value: unknown) => value as never;
 
   test.each<[string, Partial<Reading>, Field]>([
-    ["part of a paisa", { amountPaise: 110.00000000000001 }, "amountPaise"],
+    ["part of a paisa", { amountPaise: 110.5 }, "amountPaise"],
     ["a negative amount", { amountPaise: -25000 }, "amountPaise"],
     ["not a number", { amountPaise: Number.NaN }, "amountPaise"],
     ["an amount as text", { amountPaise: bad("25000") }, "amountPaise"],
@@ -227,6 +288,11 @@ describe("a bad value from a tool is a wrong answer with a note", () => {
     const score = scoreMessage(gold(), reading(changes));
     expect(score).toEqual({ ...scored({ [field]: "wrong" }), notes: [expect.any(String)] });
     expect(score.notes[0]).toContain(field);
+  });
+
+  test("the noise of decimal arithmetic is not a bad value", () => {
+    const score = scoreMessage(gold({ amountPaise: 110 }), reading({ amountPaise: 1.1 * 100 }));
+    expect(score).toEqual(scored({}));
   });
 
   test("it is wrong, not invented, if the message has no such value", () => {
@@ -267,9 +333,9 @@ describe("a bad value from a tool is a wrong answer with a note", () => {
 
 describe("a bad label is an error", () => {
   test.each<[string, Gold]>([
-    ["a one-digit account", gold({ accountTail: "1" })],
-    ["a five-digit account", gold({ accountTail: "14521" })],
-    ["a masked account", gold({ accountTail: "XX4521" })],
+    ["a one-digit account", gold({ accountTail: ["4521", "1"] })],
+    ["a five-digit account", gold({ accountTail: ["4521", "14521"] })],
+    ["a masked account", gold({ accountTail: ["4521", "XX4521"] })],
     ["a blank name", gold({ counterparty: ["-"] })],
     ["part of a paisa", gold({ amountPaise: 0.5 })],
     ["an unknown direction", gold({ direction: "DEBIT" as never })],
@@ -306,6 +372,14 @@ describe("lenient counterparty", () => {
     ["a Hindi name without its last vowel sign", ["राधा स्टोर"], "राध", "wrong"],
     ["no name", ["Swiggy"], null, "missing"],
     ["a name that isn't there", [], "Swiggy", "invented"],
+    ["the bank part of a payment ID", ["swiggy@examplebank"], "examplebank", "wrong"],
+    ["the same name at another bank", ["swiggy@examplebank"], "swiggy@exampleshop", "right"],
+    ["two payment IDs at one bank", ["ravi@examplebank"], "asha@examplebank", "wrong"],
+    ["generic words only", ["Ravi Stores Pvt Ltd"], "Pvt Ltd", "wrong"],
+    ["generic words the other way", ["Bank of India"], "India", "wrong"],
+    ["a generic word beside a real one", ["Ravi Stores Pvt Ltd"], "Ravi Stores", "right"],
+    ["a generic name that is equal", ["Bank of India"], "BANK OF INDIA", "right"],
+    ["a known weakness", ["Swiggy"], "not Swiggy but Zomato", "right"],
     ["no name where there is none", [], null, "right"],
   ])("%s", (_, accepted, given, result) => {
     expect(lenient(accepted, given)).toBe(result);
@@ -324,7 +398,7 @@ describe("lenient counterparty", () => {
   });
 });
 
-test("exact copies of real alerts are set apart and can be counted", () => {
+test("messages that can't be scored are set apart and can be counted", () => {
   const message = (id: string, kind: string): Message => ({
     id,
     split: "dev",
@@ -339,16 +413,22 @@ test("exact copies of real alerts are set apart and can be counted", () => {
     gold: gold(),
     origin: "invented",
   });
-  const messages = [message("a", "payment"), message("b", EXACT_COPY), message("c", "otp")];
+  const messages = [
+    message("a", "payment"),
+    message("b", EXACT_COPY),
+    message("c", "otp"),
+    message("d", TWO_PAYMENTS),
+  ];
   const { scored: kept, unscored } = separateUnscored(messages);
   expect(kept.map(({ id }) => id)).toEqual(["a", "c"]);
-  expect(unscored.map(({ id }) => id)).toEqual(["b"]);
+  expect(unscored.map(({ id }) => id)).toEqual(["b", "d"]);
 });
 
 test("the score doesn't depend on the order of the messages", async () => {
   const direction = fc.constantFrom<Direction>("debit", "credit", "none");
   const item = fc
     .record({
+      id: fc.uuid(),
       cluster: fc.constantFrom("a", "b", "c", "d"),
       reading: fc
         .record({ direction, counterparty: fc.constantFrom("Swiggy", "Zomato", null) })
@@ -360,7 +440,7 @@ test("the score doesn't depend on the order of the messages", async () => {
     clusterInterval(
       intervalRows(
         items.map((i) => ({
-          message: { family: i.cluster, gold: i.gold } as Message,
+          message: { id: i.id, family: i.cluster, gold: i.gold } as Message,
           value: Number(scoreMessage(i.gold, i.reading).coreExact),
         })),
         "family",

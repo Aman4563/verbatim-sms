@@ -17,7 +17,7 @@ test("a message and a reading share the field names that are scored", () => {
     gold: {
       direction: "debit",
       amountPaise: 25000,
-      accountTail: "4521",
+      accountTail: ["4521"],
       counterparty: ["Swiggy"],
       spans: { amountPaise: [{ start: 0, end: 9 }], counterparty: [{ start: 37, end: 43 }] },
     },
