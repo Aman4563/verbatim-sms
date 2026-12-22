@@ -136,6 +136,11 @@ This interval is cautious. In simulations with families that partly agree, each 
 score less than 1% of the time, where 2.5% is the aim.
 
 **Two tools.** The interval for a difference uses Student's t on the differences per family, and is never
-narrower than the exact bound. In simulations of our test layouts, its lower end was above the true
-difference at most 2.6% of the time. Its upper end was too low more often, up to 6.3%, when one tool was
-never worse than the other.
+narrower than the exact bound. We simulated our two test layouts with tools that differ in a similar way
+on most families. There the lower end was above the true difference at most 2.6% of the time. The upper
+end was too low more often, up to 6.3%, when one tool was never worse than the other.
+
+**A lopsided case is worse.** Suppose one tool rarely wins, but then wins whole families, while the other
+often wins single messages. With no true difference, the second tool looked better up to 6.1% of the
+time. So if the wins of two tools are spread this differently, a narrow lead is weaker evidence than the
+interval suggests.

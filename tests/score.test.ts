@@ -221,6 +221,7 @@ describe("counterparty forms", () => {
     expect(counterpartyOverlap(accepted, "Swiggy Instamart")).toBeCloseTo(2 / 3);
     expect(counterpartyOverlap(["Ravi Kumar"], "Kumar Stores")).toBeCloseTo(1 / 2);
     expect(counterpartyOverlap(["Ravi Ravi"], "Ravi")).toBeCloseTo(2 / 3);
+    expect(counterpartyOverlap(["Ravi"], "Ravi Ravi")).toBeCloseTo(2 / 3);
     expect(counterpartyOverlap(accepted, "Zomato")).toBe(0);
     expect(counterpartyOverlap(accepted, null)).toBe(0);
     expect(counterpartyOverlap([], "Zomato")).toBe(0);
@@ -236,6 +237,20 @@ describe("none ignores fields", () => {
   test("values left in the label don't matter either", () => {
     const labelled = gold({ direction: "none" });
     expect(scoreMessage(labelled, reading({ direction: "none", ...nothing })).coreExact).toBe(true);
+  });
+
+  test("a label of none is not checked further, and an account left in it gives no note", () => {
+    const rough = gold({
+      direction: "none",
+      amountPaise: 0.5,
+      accountTail: ["1"],
+      counterparty: [""],
+    });
+    expect(scoreMessage(rough, reading({ direction: "none" })).coreExact).toBe(true);
+    const left = gold({ direction: "none" });
+    expect(scoreMessage(left, reading({ direction: "none", accountTail: "521" })).notes).toEqual(
+      [],
+    );
   });
 
   test("a false transaction invents its direction and each value it gives", () => {
