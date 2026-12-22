@@ -1,19 +1,28 @@
 /**
- * Percentile bootstrap intervals for messages that come in groups.
+ * Intervals for messages that come in groups.
  *
  * Messages of one family share their wording, so a tool tends to get all of them right or all of
- * them wrong. Each resample therefore draws whole clusters, with replacement, as many as there are.
- * It does so within each stratum, so the number of payment families and other families never changes.
- * The number of messages can, if families differ in size.
+ * them wrong. What counts is therefore the number of families, not of messages.
  *
- * If all clusters of a stratum have the same outcome, resampling can't show how uncertain the mean is:
- * 40 families that are all right would give an interval from 100% to 100%. `noVariation` marks this,
- * and `bound` then replaces the interval.
+ * For one tool, an interval is the widest of three:
+ * - a percentile bootstrap that redraws whole clusters within each stratum;
+ * - the exact interval for a share, with one try per cluster;
+ * - the exact bound in `worstLoss`, which matters if clusters differ much in size.
+ * The bootstrap alone claims too much when nearly every cluster has the same outcome: 40 families
+ * that are all right would give 100% to 100%.
+ *
+ * For the difference between two tools it is a Student's t interval on the differences per cluster,
+ * and never narrower than the exact bound. In simulations, the bootstrap's lower end was too high up
+ * to 4% of the time instead of 2.5%.
  */
+import { shareInterval, studentReach } from "./distributions.ts";
+import { isScored } from "./score.ts";
 import type { Message } from "./types.ts";
 
 /** Made by `intervalRows` only. */
 export interface IntervalRow {
+  /** The message's ID. */
+  readonly id: string;
   readonly cluster: string;
   readonly stratum: string;
   /** 1 for right and 0 for wrong, or a share in between. */
@@ -28,11 +37,15 @@ export interface IntervalOptions {
 
 export interface Interval {
   mean: number;
+  /** The ends to report. */
   low: number;
   high: number;
-  /** In each stratum, every cluster had the same outcome. Report `bound`, not `low` and `high`. */
+  /** In each stratum, every cluster had the same outcome. */
   noVariation: boolean;
-  /** An exact bound from the number of clusters. Null if the outcomes varied. */
+  /**
+   * Only if there was no variation: the exact one-sided bound, for a sentence such as "at least
+   * 92.8%". `low` and `high` are at least as wide.
+   */
   bound: { low: number; high: number } | null;
 }
 
@@ -42,6 +55,9 @@ const madeRows = new WeakSet<IntervalRow>();
 function assertMade(rows: IntervalRow[]): void {
   if (!rows.every((row) => madeRows.has(row))) {
     throw new Error("rows must come from intervalRows, which chooses the strata");
+  }
+  if (new Set(rows.map(({ id }) => id)).size < rows.length) {
+    throw new Error("a message is in the rows twice");
   }
 }
 
@@ -117,127 +133,149 @@ function resample(rows: IntervalRow[], opts: IntervalOptions): Float64Array {
 /**
  * The most that the mean could lose if some clusters behave unlike the ones seen.
  *
- * In stratum i, let p be the true share of clusters with the outcome that all n of them showed. The
- * chance of seeing no other outcome is the product of p^n over the strata. If that is below 1 - level,
- * the shares are ruled out. Of those that remain, this finds the worst: the largest sum of
- * cost * (1 - p). With one stratum, p is (1 - level)^(1/n), the exact one-sided bound.
- *
- * It is never less cautious than putting all clusters in one stratum, because equal shares are among
- * those that remain.
+ * Let p be the chance that a cluster has the outcome it showed. The chance of seeing all of them is the
+ * product of every p. If that is below 1 - level, those values are ruled out. Of the rest, this finds
+ * the worst: the largest sum of cost * (1 - p), where a cluster's cost is its share of the messages
+ * times how far its outcome could fall. With n clusters of one size, p is (1 - level)^(1/n).
  */
-function worstLoss(strata: { clusters: number; cost: number }[], level: number): number {
-  const costly = strata.filter(({ cost }) => cost > 0);
+function worstLoss(costs: number[], level: number): number {
+  const costly = costs.filter((cost) => cost > 0);
   if (costly.length === 0) return 0;
-  // At the worst point every p is min(1, factor * clusters / cost). Search for the factor.
-  const shares = (factor: number) =>
-    costly.map(({ clusters, cost }) => Math.min(1, (factor * clusters) / cost));
-  let [low, high] = [0, Math.max(...costly.map(({ clusters, cost }) => cost / clusters))];
+  // At the worst point every p is min(1, factor / cost). Search for the factor.
+  let [low, high] = [0, Math.max(...costly)];
   for (let i = 0; i < 100; i++) {
     const middle = (low + high) / 2;
-    const chance = shares(middle).reduce(
-      (all, share, at) => all * share ** (costly[at]?.clusters ?? 0),
-      1,
-    );
+    const chance = costly.reduce((all, cost) => all * Math.min(1, middle / cost), 1);
     if (chance < 1 - level) low = middle;
     else high = middle;
   }
-  return shares(low).reduce((sum, share, at) => sum + (costly[at]?.cost ?? 0) * (1 - share), 0);
+  return costly.reduce((sum, cost) => sum + Math.max(0, cost - low), 0);
 }
 
-/**
- * The bound for outcomes that never varied, or null if they did. It counts the clusters of one stratum
- * as equal in size.
- */
-function exactBound(
-  strata: Total[][],
-  mean: number,
-  level: number,
-  [least, most]: [number, number],
-): Interval["bound"] {
-  const outcomes = strata.map((clusters) => {
-    const sum = clusters.reduce((all, total) => all + total.sum, 0);
-    const count = clusters.reduce((all, total) => all + total.count, 0);
-    const steady = clusters.every(
-      (total) => Math.abs(total.sum / total.count - sum / count) < 1e-9,
-    );
-    return { clusters: clusters.length, sum, count, steady };
-  });
-  if (!outcomes.every(({ steady }) => steady)) return null;
-  const messages = outcomes.reduce((all, { count }) => all + count, 0);
-  // A cluster that behaves differently could have any value from the least to the most.
-  const down = outcomes.map(({ clusters, sum, count }) => ({
-    clusters,
-    cost: (sum - least * count) / messages,
-  }));
-  const up = outcomes.map(({ clusters, sum, count }) => ({
-    clusters,
-    cost: (most * count - sum) / messages,
-  }));
-  return { low: mean - worstLoss(down, level), high: mean + worstLoss(up, level) };
+interface Summary {
+  strata: Total[][];
+  clusters: number;
+  count: number;
+  mean: number;
+  noVariation: boolean;
+  exact: { low: number; high: number };
 }
 
-function interval(rows: IntervalRow[], opts: IntervalOptions, range: [number, number]): Interval {
-  const { level = 0.95 } = opts;
-  if (rows.some(({ value }) => value < range[0] || value > range[1])) {
+function summarise(rows: IntervalRow[], level: number, least: number): Summary {
+  if (!(level > 0 && level < 1)) throw new Error("the level must be between 0 and 1");
+  if (rows.some(({ value }) => value < least || value > 1)) {
     throw new Error("every value must be a share from 0 to 1");
   }
   const strata = clusterTotals(rows);
   const totals = strata.flat();
-  const means = resample(rows, opts);
-  // The cut is the same distance from both ends, so swapping two tools mirrors the interval. The
-  // small addition stops 250 from being rounded down to 249.
-  const cut = Math.floor((means.length * (1 - level)) / 2 + 1e-6);
-  const [low, high] = [means[cut - 1], means[means.length - cut]];
-  if (!(level > 0 && level < 1) || low === undefined || high === undefined) {
-    throw new Error("too few resamples for this level");
-  }
-  const sum = totals.reduce((all, total) => all + total.sum, 0);
-  const mean = sum / totals.reduce((all, total) => all + total.count, 0);
-  const bound = exactBound(strata, mean, level, range);
+  const count = rows.length;
+  const mean = totals.reduce((all, total) => all + total.sum, 0) / count;
+  const noVariation = strata.every((clusters) => {
+    const outcomes = clusters.map((total) => total.sum / total.count);
+    return Math.max(...outcomes) - Math.min(...outcomes) < 1e-9;
+  });
+  const down = totals.map((total) => (total.sum - least * total.count) / count);
+  const up = totals.map((total) => (total.count - total.sum) / count);
+  const exact = { low: mean - worstLoss(down, level), high: mean + worstLoss(up, level) };
+  return { strata, clusters: totals.length, count, mean, noVariation, exact };
+}
+
+function toInterval({ mean, noVariation, exact }: Summary, low: number, high: number): Interval {
   // Adding 0 turns -0 into 0.
-  return { mean: mean + 0, low: low + 0, high: high + 0, noVariation: bound !== null, bound };
+  return {
+    mean: mean + 0,
+    low: low + 0,
+    high: high + 0,
+    noVariation,
+    bound: noVariation ? { low: exact.low + 0, high: exact.high + 0 } : null,
+  };
 }
 
 /** The mean over all rows, with its interval (95% unless `level` says otherwise). */
 export function clusterInterval(rows: IntervalRow[], opts: IntervalOptions = {}): Interval {
+  const { level = 0.95 } = opts;
   assertMade(rows);
-  return interval(rows, opts, [0, 1]);
+  const summary = summarise(rows, level, 0);
+  const means = resample(rows, opts);
+  // The small addition stops 250 from being rounded down to 249.
+  const cut = Math.floor((means.length * (1 - level)) / 2 + 1e-6);
+  const [low, high] = [means[cut - 1], means[means.length - cut]];
+  if (low === undefined || high === undefined) throw new Error("too few resamples for this level");
+  const { mean, clusters, exact } = summary;
+  const share = shareInterval(mean * clusters, clusters, level);
+  return toInterval(
+    summary,
+    Math.max(0, Math.min(low, share[0], exact.low)),
+    Math.min(1, Math.max(high, share[1], exact.high)),
+  );
 }
 
-/** The mean of `a` minus `b`, where row i of both is the same message read by two tools. */
+/** Standard error of the mean, from how clusters differ within their stratum. */
+function standardError({ strata, count, mean }: Summary): number {
+  const variance = strata.reduce((all, clusters) => {
+    const apart = clusters.map((total) => total.sum - mean * total.count);
+    const n = apart.length;
+    // One cluster can't show how clusters differ, so its distance from the overall mean stands in.
+    if (n === 1) return all + (apart[0] ?? 0) ** 2;
+    const centre = apart.reduce((sum, value) => sum + value, 0) / n;
+    return all + (n / (n - 1)) * apart.reduce((sum, value) => sum + (value - centre) ** 2, 0);
+  }, 0);
+  return Math.sqrt(variance) / count;
+}
+
+/**
+ * The mean of `a` minus `b` over the same messages read by two tools, with its interval. Rows are
+ * matched by message ID. Swapping the tools exactly negates the result.
+ */
 export function pairedInterval(
   a: IntervalRow[],
   b: IntervalRow[],
-  opts: IntervalOptions = {},
+  opts: Pick<IntervalOptions, "level"> = {},
 ): Interval {
+  const { level = 0.95 } = opts;
   assertMade(a);
   assertMade(b);
-  if (a.length !== b.length) throw new Error("paired rows must cover the same messages");
-  const differences = a.map((row, i) => {
-    const other = b[i];
-    if (other?.cluster !== row.cluster || other.stratum !== row.stratum) {
-      throw new Error(`paired rows must be in the same order; row ${i} differs`);
-    }
-    return { ...row, value: row.value - other.value };
-  });
-  return interval(differences, opts, [-1, 1]);
+  const others = new Map(b.map((row) => [row.id, row]));
+  if (a.length !== b.length || !a.every(({ id }) => others.has(id))) {
+    throw new Error("paired rows must cover the same messages");
+  }
+  // One order for both ways round, so that sums come out the same.
+  const differences = a
+    .toSorted((x, y) => (x.id < y.id ? -1 : 1))
+    .map((row) => {
+      const other = others.get(row.id) as IntervalRow;
+      if (other.cluster !== row.cluster || other.stratum !== row.stratum) {
+        throw new Error(`message ${row.id} is not in the same family or bank in both`);
+      }
+      return { ...row, value: row.value - other.value };
+    });
+  const summary = summarise(differences, level, -1);
+  const { mean, clusters, strata, exact } = summary;
+  const reach = studentReach(Math.max(1, clusters - strata.length), level) * standardError(summary);
+  return toInterval(
+    summary,
+    Math.max(-1, Math.min(mean - reach, exact.low)),
+    Math.min(1, Math.max(mean + reach, exact.high)),
+  );
 }
 
 /**
  * Rows for an interval by family or by bank. The caller doesn't choose strata, because the right ones
  * depend on the clusters. A family is either a payment or not, so the two kinds are drawn apart. A
- * bank has both, so all banks are drawn together. Rows from anywhere else are refused.
+ * bank has both, so all banks are drawn together. Rows from anywhere else are refused, and so are
+ * messages that have no fair answer.
  */
 export function intervalRows(
   items: { message: Message; value: number }[],
   by: "family" | "bank",
 ): IntervalRow[] {
   return items.map(({ message, value }) => {
+    if (!isScored(message)) throw new Error(`message ${message.id} can't be scored`);
     const kind = message.gold.direction === "none" ? "other" : "payment";
     const row: IntervalRow =
       by === "bank"
-        ? { cluster: message.bank, stratum: "all", value }
-        : { cluster: message.family, stratum: kind, value };
+        ? { id: message.id, cluster: message.bank, stratum: "all", value }
+        : { id: message.id, cluster: message.family, stratum: kind, value };
     madeRows.add(Object.freeze(row));
     return row;
   });

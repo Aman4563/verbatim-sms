@@ -149,7 +149,7 @@ describe("an account and a card in one message", () => {
     ["4521", "right", 0],
     ["XX98", "right", 0],
     ["521", "right", 1],
-    ["7798", "wrong", 0],
+    ["7798", "wrong", 1],
     ["1234", "wrong", 0],
     [null, "missing", 0],
   ])("%s is %s", (accountTail, result, notes) => {

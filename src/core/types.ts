@@ -19,8 +19,11 @@ export interface Gold {
   direction: Direction;
   /** Null if the message gives no amount. */
   amountPaise: number | null;
-  /** The digits that the message shows: the last 4, or 2 or 3 if it shows no more. */
-  accountTail: string | null;
+  /**
+   * Every accepted account or card, by the digits that the message shows: the last 4, or 2 or 3 if it
+   * shows no more. Empty if it gives none. A card payment may name the card and its account.
+   */
+  accountTail: string[];
   /** Every accepted form of the name or payment ID. Empty if the message gives none. */
   counterparty: string[];
   /** Where each value stands in the text. A value may stand in more than one place. */

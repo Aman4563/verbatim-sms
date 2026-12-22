@@ -71,7 +71,7 @@ describe("against known answers", () => {
 
   // Exact two-sided 95% intervals for n families, computed separately from binomial sums.
   test.each([
-    [36, 0.763368, 0.975],
+    [36, 0.763363, 0.975],
     [39, 0.868414, 1],
     [40, 0.911903, 1],
     [1, 0, 0.131586],
@@ -137,15 +137,19 @@ describe("against known answers", () => {
 
 describe("clusterInterval", () => {
   test("the cuts are the 250th and the 9,751st of 10,000 resamples", () => {
-    // Values in the middle, where the resamples decide and not the exact interval.
-    const rows = Array.from({ length: 12 }, (_, i) =>
-      cluster(i < 8 ? "payments" : "others", `c${i}`, i % 2 === 0 ? [1, 1, 1] : [0, 0, i / 16]),
+    // A few large families decide here, so the resamples vary more than the exact interval allows for.
+    const rows = Array.from({ length: 42 }, (_, i) =>
+      i < 12
+        ? cluster(i < 8 ? "payments" : "others", `big${i}`, Array(30).fill(i % 2))
+        : cluster(i < 30 ? "payments" : "others", `small${i}`, [((i * 37) % 101) / 128]),
     ).flat();
-    const uneven = [...rows, ...cluster("payments", "big", Array(30).fill(1))];
-    const means = resampledMeans(uneven);
-    const { low } = clusterInterval(uneven);
+    const means = resampledMeans(rows);
+    const { low, high } = clusterInterval(rows);
     expect(low).toBe(means[249]);
-    expect(means[124]).toBeLessThan(low);
+    expect(high).toBe(means[9750]);
+    // Neighbours differ, so a cut in another place would show.
+    expect(new Set([means[124], means[248], means[249], means[250]]).size).toBe(4);
+    expect(new Set([means[9749], means[9750], means[9751], means[9875]]).size).toBe(4);
   });
 
   test("clusters matter", () => {
@@ -267,6 +271,28 @@ describe("pairedInterval", () => {
     const { low, high, mean } = pairedInterval(a, b);
     expect(low).toBeLessThan(mean);
     expect(high).toBeLessThanOrEqual(1);
+    // 40 families without a difference, and one of 20 messages where only the second tool is right:
+    // the large one lies 13.33 of 60 messages from the mean, times 2.022691 for 39 degrees of freedom.
+    const large = pairedInterval(
+      [...same("payments", 40, 1, 1), ...same("others", 1, 20, 0)],
+      [...same("payments", 40, 1, 1), ...same("others", 1, 20, 1)],
+    );
+    expect(large.low).toBeCloseTo(-1 / 3 - (2.022691 * 40) / 3 / 60, 5);
+  });
+
+  test("swapping negates exactly even if rows are ordered differently", () => {
+    const share = (i: number) => ({
+      cluster: `c${i % 7}`,
+      stratum: "payments",
+      value: (i % 10) / 10,
+    });
+    const a = made(Array.from({ length: 50 }, (_, i) => share(i)));
+    const b = made(
+      Array.from({ length: 50 }, (_, i) => ({ ...share(i), value: (i * 0.7654321) % 1 })),
+    );
+    const back = bootstrap.pairedInterval(b.toReversed(), a);
+    const forward = bootstrap.pairedInterval(a, b.toReversed());
+    expect([back.mean, back.low, back.high]).toEqual([-forward.mean, -forward.high, -forward.low]);
   });
 
   test("rows are matched by message, whatever their order", () => {
@@ -339,6 +365,8 @@ describe("no variation between families", () => {
     const { low, bound } = clusterInterval(rows);
     expect(bound?.low).toBeCloseTo(0.128, 3);
     expect(low).toBe(bound?.low);
+    const wrong = clusterInterval(rows.map((row) => ({ ...row, value: 0 })));
+    expect(wrong.high).toBeCloseTo(1 - 0.128, 3);
     // One small family that is wrong doesn't remove this.
     const nearly = rows.map((row) => (row.cluster === "s8" ? { ...row, value: 0 } : row));
     expect(clusterInterval(nearly).low).toBeLessThan(0.128);

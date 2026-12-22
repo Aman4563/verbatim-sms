@@ -1,4 +1,11 @@
-import { accountDigits, nameKey, nameParts, nameWords } from "./normalise.ts";
+import {
+  accountDigits,
+  GENERIC_WORDS,
+  nameKey,
+  nameParts,
+  nameWords,
+  withoutNoise,
+} from "./normalise.ts";
 import { FIELDS, type Field, type Gold, type Message, type Reading } from "./types.ts";
 
 export type FieldResult = "right" | "wrong" | "missing" | "invented" | "not-offered";
@@ -18,6 +25,12 @@ export interface Score {
 
 /** The `kind` of a message that copies a real alert exactly. No answer to it would be fair. */
 export const EXACT_COPY = "exact-copy";
+/** The `kind` of a message that reports two payments. A label can hold only one. */
+export const TWO_PAYMENTS = "two-payments";
+
+export function isScored({ kind }: Message): boolean {
+  return kind !== EXACT_COPY && kind !== TWO_PAYMENTS;
+}
 
 /** Set apart the messages that can't be scored, so that a report can say how many there were. */
 export function separateUnscored(messages: Message[]): {
@@ -25,35 +38,26 @@ export function separateUnscored(messages: Message[]): {
   unscored: Message[];
 } {
   return {
-    scored: messages.filter(({ kind }) => kind !== EXACT_COPY),
-    unscored: messages.filter(({ kind }) => kind === EXACT_COPY),
+    scored: messages.filter(isScored),
+    unscored: messages.filter((message) => !isScored(message)),
   };
 }
 
-/** Whether a tool returned 3 digits where the message shows 4 or more. */
-function isShorter(gold: string | null, given: unknown): boolean {
-  return gold?.length === 4 && typeof given === "string" && accountDigits(given).length === 3;
-}
-
 /**
- * All the digits that the message shows must match, and more would be invented. A label of 4 digits
- * may stand for a longer number, so then the last 4 are compared, or the last 3 if the tool returned
- * only 3.
+ * Whether an account is right. All the digits that the message shows must match, and more would be
+ * invented. A label of 4 digits may stand for a longer number, so then the last 4 are compared. If the
+ * tool returned only 3, the last 3 are compared, and the account is "shorter".
  */
-function sameAccount(gold: string, given: string): boolean {
+function compareAccount(labels: string[], given: string): "same" | "shorter" | "more" | "other" {
   const digits = accountDigits(given);
-  if (isShorter(gold, given)) return gold.slice(-3) === digits;
-  return gold === (gold.length === 4 ? digits.slice(-4) : digits);
-}
-
-/** Whether a tool returned more digits than the message has. A label of 4 may stand for more. */
-function showsMore(gold: string | null, given: unknown): boolean {
-  if (gold === null || gold.length === 4 || typeof given !== "string") return false;
-  return accountDigits(given).length > gold.length;
+  const four = labels.filter((label) => label.length === 4);
+  if (labels.includes(digits) || four.includes(digits.slice(-4))) return "same";
+  if (digits.length === 3 && four.some((label) => label.endsWith(digits))) return "shorter";
+  return labels.some((label) => label.length < 4 && digits.endsWith(label)) ? "more" : "other";
 }
 
 const isDirection = (value: unknown) => value === "debit" || value === "credit" || value === "none";
-const isPaise = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
+const isPaise = (value: unknown) => typeof value === "number" && withoutNoise(value) >= 0;
 const isText = (value: unknown) => typeof value === "string";
 
 /** What a tool's value must be, if it gives one. */
@@ -64,21 +68,26 @@ const USABLE: Record<Field, { test: (value: unknown) => boolean; rule: string }>
   counterparty: { test: isText, rule: "must be text" },
 };
 
-/** Whether a tool gave anything for a field. Blank text is nothing, and so is the direction "none". */
+const isBlank = (value: unknown) =>
+  value === null || value === undefined || (typeof value === "string" && value.trim() === "");
+
+/** Whether a tool gave anything for a field. A direction of "none" is nothing too. */
 function isGiven(field: Field, value: unknown): boolean {
-  if (field === "direction" && value === "none") return false;
-  if (typeof value !== "string") return value !== null && value !== undefined;
-  return (field === "counterparty" ? nameKey(value) : value.trim()) !== "";
+  if (isBlank(value) || (field === "direction" && value === "none")) return false;
+  return !(field === "counterparty" && typeof value === "string" && nameKey(value) === "");
 }
 
 /** A slip in our own labels must stop the run, not count for or against a tool. */
 function assertLabel(gold: Gold): void {
   if (!isDirection(gold.direction)) throw new Error("a label has an unknown direction");
   if (gold.direction === "none") return;
-  if (gold.amountPaise !== null && !isPaise(gold.amountPaise)) {
+  if (
+    gold.amountPaise !== null &&
+    !(Number.isSafeInteger(gold.amountPaise) && gold.amountPaise >= 0)
+  ) {
     throw new Error("a label's amount must be whole paise");
   }
-  if (gold.accountTail !== null && !/^\d{2,4}$/.test(gold.accountTail)) {
+  if (!gold.accountTail.every((digits) => /^\d{2,4}$/.test(digits))) {
     throw new Error("a label's account must be 2 to 4 digits");
   }
   if (gold.counterparty.some((form) => nameKey(form) === "")) {
@@ -93,24 +102,29 @@ export function scoreMessage(gold: Gold, reading: Reading): Score {
   const expected: Record<Field, boolean> = {
     direction: payment,
     amountPaise: payment && gold.amountPaise !== null,
-    accountTail: payment && gold.accountTail !== null,
+    accountTail: payment && gold.accountTail.length > 0,
     counterparty: payment && gold.counterparty.length > 0,
   };
+  const account = () => compareAccount(gold.accountTail, reading.accountTail ?? "");
   const matches: Record<Field, () => boolean> = {
     direction: () => gold.direction === reading.direction,
-    amountPaise: () => gold.amountPaise === reading.amountPaise,
-    accountTail: () => sameAccount(gold.accountTail ?? "", reading.accountTail ?? ""),
+    amountPaise: () => gold.amountPaise === withoutNoise(reading.amountPaise ?? Number.NaN),
+    accountTail: () => ["same", "shorter"].includes(account()),
     counterparty: () =>
       gold.counterparty.some((form) => nameKey(form) === nameKey(reading.counterparty ?? "")),
   };
+  // A tool that leaves the direction blank may mean "none", but not if it reports other values.
+  const blank = isBlank(reading.direction);
+  const unclear =
+    blank && FIELDS.some((field) => field !== "direction" && isGiven(field, reading[field]));
   // Values that come with "none" record nothing, so they do no harm on a message that is none.
-  const ignored = !payment && reading.direction === "none";
+  const ignored = !payment && (reading.direction === "none" || (blank && !unclear));
 
   const notes: string[] = [];
   const result = (field: Field): FieldResult => {
     const value = reading[field];
     const given = isGiven(field, value);
-    const usable = !given || USABLE[field].test(value);
+    const usable = field === "direction" && unclear ? false : !given || USABLE[field].test(value);
     if (!usable) notes.push(`${field} ${USABLE[field].rule}`);
     if (!reading.offered.includes(field)) {
       if (given && field !== "direction") notes.push(`${field} has a value but isn't offered`);
@@ -130,15 +144,10 @@ export function scoreMessage(gold: Gold, reading: Reading): Score {
   };
   const counted: readonly Field[] = payment ? FIELDS : ["direction"];
   const blockedBy = counted.filter((field) => fields[field] !== "right");
-  if (fields.accountTail === "wrong" && showsMore(gold.accountTail, reading.accountTail)) {
-    notes.push("accountTail has digits that the message doesn't show");
-  }
-  if (
-    !ignored &&
-    fields.accountTail === "right" &&
-    isShorter(gold.accountTail, reading.accountTail)
-  ) {
-    notes.push("accountTail has 3 digits where the message shows more");
+  if (expected.accountTail && ["right", "wrong"].includes(fields.accountTail)) {
+    const compared = typeof reading.accountTail === "string" ? account() : "other";
+    if (compared === "more") notes.push("accountTail has digits that the message doesn't show");
+    if (compared === "shorter") notes.push("accountTail has 3 digits where the message shows more");
   }
   return { coreExact: blockedBy.length === 0, blockedBy, fields, notes };
 }
@@ -151,8 +160,8 @@ function containsWords(long: string[], short: string[]): boolean {
 
 /**
  * The counterparty result if a longer or shorter name also counted: one name contains the other as
- * whole words, and has at most three words more. The shorter needs at least 3 characters. It is
- * reported beside the score and never changes it.
+ * whole words, and has at most three words more. The shorter needs at least 3 characters and a word that
+ * isn't generic. It is reported beside the score and never changes it.
  */
 export function lenientCounterparty(gold: Gold, reading: Reading): FieldResult {
   const strict = scoreMessage(gold, reading).fields.counterparty;
@@ -160,7 +169,8 @@ export function lenientCounterparty(gold: Gold, reading: Reading): FieldResult {
   const given = nameParts(reading.counterparty);
   const contained = gold.counterparty.map(nameParts).some((form) => {
     const [short, long] = form.length < given.length ? [form, given] : [given, form];
-    return [...short.join("")].length >= 3 && containsWords(long, short);
+    const names = short.some((word) => !GENERIC_WORDS.has(word));
+    return names && [...short.join("")].length >= 3 && containsWords(long, short);
   });
   return contained ? "right" : "wrong";
 }
