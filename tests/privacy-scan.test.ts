@@ -1,0 +1,143 @@
+import { describe, expect, test } from "vitest";
+import { type Finding, scanPrivacy } from "../scripts/privacy-scan.ts";
+
+// Values that must be flagged are joined from parts, so that this file passes the scan itself.
+const join = (...parts: string[]) => parts.join("");
+const patterns = (text: string) => scanPrivacy(text).map((finding: Finding) => finding.pattern);
+
+const MOBILE = join("98765", "43210");
+const CARD = join("4111 1111 ", "1111 1111");
+
+describe("privacy scan", () => {
+  test.each([
+    ["ten digits", MOBILE],
+    ["starting with 6", join("61234", "56789")],
+    ["country code", `+91 ${MOBILE}`],
+    ["country code and a space, without a plus", `91 ${MOBILE}`],
+    ["country code without a plus", `91${MOBILE}`],
+    ["country code in a link", `https://wa.me/91${MOBILE}?text=hi`],
+    ["a word that only ends like a reference", `Xref 91${MOBILE}`],
+    ["a reference word further away", `Ref given, call 91${MOBILE}`],
+    ["country code and odd gaps", join("+91 9)876", "(54)3210")],
+    ["plus after a reference word", `Ref +91${MOBILE}`],
+    ["two groups and a short one", join("98765", ".432.10")],
+    ["like an IP address, but too large", join("98.765", ".43.210")],
+    ["beside a decimal", `850.000 ${join("98765", ".43210")}`],
+    ["country code after 00", `0091${MOBILE}`],
+    ["dot", join("98765", ".43210")],
+    ["brackets", join("(98765", ") 43210")],
+    ["country code and brackets", join("+91(98765", ")43210")],
+    ["non-breaking space", join("98765", "\u00a043210")],
+    ["en dash", join("98765", "\u201343210")],
+    ["two spaces", join("98765", "  43210")],
+    ["invisible character", join("98765", "\u200b43210")],
+    ["Bengali digits", join("৯৮৭৬৫", "৪৩২১০")],
+    ["leading zero", `0${MOBILE}`],
+    ["a space in the middle", join("98765", " 43210")],
+    ["hyphens", join("987-", "654-3210")],
+    ["letters beside it", `Tel${MOBILE}or`],
+    ["Devanagari digits", join("९८७६५", "४३२१०")],
+    ["a sentence end", `Call ${MOBILE}.`],
+  ])("a mobile number is flagged: %s", (_, text) => {
+    expect(patterns(text)).toEqual(["mobile"]);
+  });
+
+  test.each([
+    ["plain", join("ravi", "@mail.in")],
+    ["tag and subdomain", join("ravi.k+sms", "@post.mail.co.in")],
+    ["capitals", join("RAVI", "@MAIL.COM")],
+    ["a Hindi name", join("रवि", "@mail.in")],
+    ["an encoded @", join("ravi", "%40mail.in")],
+    ["a space before @", join("ravi", " @mail.in")],
+    ["a domain that only contains example", join("ravi", "@notexample.com")],
+  ])("an email is flagged: %s", (_, text) => {
+    expect(patterns(text)).toEqual(["email"]);
+  });
+
+  test.each([
+    ["spaces", CARD],
+    ["no spaces", CARD.replaceAll(" ", "")],
+    ["hyphens", CARD.replaceAll(" ", "-")],
+    ["dots", CARD.replaceAll(" ", ".")],
+    ["two spaces", CARD.replaceAll(" ", "  ")],
+    ["non-breaking spaces", CARD.replaceAll(" ", "\u00a0")],
+    ["15 digits", join("3782", "822463", "10005")],
+    ["15 digits in groups", join("3782 ", "822463 ", "10005")],
+    ["starting like a mobile number", join("6521 1111 ", "1111 1111")],
+  ])("a card number is flagged once: %s", (_, text) => {
+    expect(patterns(text)).toEqual(["card"]);
+  });
+
+  test.each([
+    ["okbank", join("name", "@okbank")],
+    ["capitals", join("RAVI.K", "@OKBANK")],
+    ["end of a sentence", `Paid to ${join("ravi-1", "@ybl")}.`],
+    ["a Hindi name", join("रवि", "@okbank")],
+    ["a space before @", join("ravi", " @okbank")],
+    ["an encoded @", join("ravi", "%40okbank")],
+    ["a two-letter ending", join("ravi", "@pz")],
+    ["inside a longer string", `UPI/DR/${join("ravi", "@okbank")}/food`],
+    ["a longer invented suffix", join("ravi", "@examplebank2")],
+  ])("a payment ID is flagged: %s", (_, text) => {
+    expect(patterns(text)).toEqual(["payment-id"]);
+  });
+
+  test("a mobile number used as a payment ID is flagged as both", () => {
+    expect(patterns(`${MOBILE}${join("@", "ybl")}`).sort()).toEqual(["mobile", "payment-id"]);
+  });
+
+  test.each([
+    "5xxxxxxxxx",
+    "5123456789",
+    "+91 51234 56789",
+    "swiggy@examplebank",
+    "SWIGGY@ExampleBank",
+    "1800 000 0000",
+    "help@bank.example",
+    "help@example.com",
+    "Avl Bal Rs.1,23,456.50 on 22-12-2026",
+    "UPI Ref 412345678901",
+    "UPI Ref 919876543210",
+    "Ref No. 919876543210",
+    "RRN:919876543210",
+    "UTR 919876543210",
+    "import x from '@scope/pkg'",
+    'import x from "@scope/pkg"',
+    "server 74.125.79.104 answered",
+    "850.000 1200.000",
+    "1234.5678 9012.3456",
+    "0.1234567890123456",
+    "swiggy%40examplebank",
+    "swiggy @examplebank",
+    "2023 2024 2025 2026",
+    "71.25 84.50 90.75 66.10",
+    "| 71.2 | 84.5 | 90.1 | 66.3 |",
+    "install @biomejs/biome and @types/node",
+    "install @paytm/sdk",
+    "a build step @param name",
+    "actions/checkout@v7",
+    "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+    "actions/setup-node@fccf151e3ba8038c300f83b40c8fd1e94f9c5ce8",
+    "@types/node, vitest@5.1.2",
+    "https://www.npmjs.com/package/@biomejs/biome",
+    "0.9123456789",
+  ])("harmless text passes: %s", (text) => {
+    expect(patterns(text)).toEqual([]);
+  });
+
+  test("digits inside a file hash are not a number", () => {
+    expect(patterns(`${"ab".repeat(15)}${MOBILE}${"c".repeat(24)}`)).toEqual([]);
+    expect(patterns(`${"ab".repeat(7)}c${MOBILE}${"d".repeat(15)}`)).toEqual([]);
+  });
+
+  test("findings give the line and never the value", () => {
+    const text = `one\r\ntwo ${MOBILE}\n\n${join("name", "@okbank")} ${CARD}`;
+    const found = scanPrivacy(text);
+    expect(found).toEqual([
+      { pattern: "mobile", line: 2 },
+      { pattern: "payment-id", line: 4 },
+      { pattern: "card", line: 4 },
+    ]);
+    expect(JSON.stringify(found)).not.toMatch(/\d{3}|okbank/);
+  });
+});

@@ -1,0 +1,17 @@
+# Raw downloads and scratch files: never committed
+.cache/
+# Test messages that stay closed until they are opened once
+.sealed/
+# Anything about a person's own messages
+*.private.*
+# Downloaded models for the site
+web/public/models/
+# Local environment and secrets
+.env*
+.vercel/
+# Dependencies, build output and tool caches
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
