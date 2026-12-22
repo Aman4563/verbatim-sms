@@ -150,7 +150,7 @@ narrower than the exact bound. We simulated our two test layouts with tools that
 on most roots, all of equal size. There the lower end was above the true difference at most 2.6% of the time. The upper
 end was too low more often, up to 6.3%, when one tool was never worse than the other.
 
-**The public set has roots of unequal size**: 5, 10 or 15 messages. We repeated both simulations for it,
+**The public set has roots of unequal size**: 5 to 20 messages. We repeated both simulations for it,
 and there each end missed the true value less than 1% of the time.
 
 **A lopsided case is worse.** Suppose one tool rarely wins, but then wins whole roots, while the other
