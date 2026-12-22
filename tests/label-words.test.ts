@@ -1,0 +1,190 @@
+/** Labels in plain words, the places that a label can point at, and fixes. */
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+import { draftOf, fixFrom, sameLabel } from "../src/check/fix.ts";
+import { accountsIn, amountsIn, changesFrom, wordsIn } from "../src/check/places.ts";
+import {
+  assertReasons,
+  DIRECTION_OF,
+  inWords,
+  marksOf,
+  NO_NAME,
+  NOT_A_PAYMENT,
+} from "../src/check/words.ts";
+import type { Message, Span } from "../src/core/types.ts";
+import { build, DEV_SEED } from "../src/messages/build.ts";
+import { DEV_FAMILIES } from "../src/messages/families/dev/index.ts";
+
+const messages = build(DEV_FAMILIES, DEV_SEED);
+const get = (id: string): Message => {
+  const message = messages.find((item) => item.id === id);
+  if (message === undefined) throw new Error(`no message ${id}`);
+  return message;
+};
+const said = ({ gold, kind }: Message) =>
+  inWords(gold, kind)
+    .parts.map(({ text }) => text)
+    .join("");
+const place = (text: string, part: string): Span => {
+  const start = text.indexOf(part);
+  if (start < 0) throw new Error(`"${part}" is not in the text`);
+  return { start, end: start + part.length };
+};
+
+describe("a label in plain words", () => {
+  test.each([
+    ["en-upi-terse-1", "Rs 493 left account ending 5261, paid to ANNAPURNA TIFFIN CENTRE"],
+    ["en-upi-qr-1", "Rs 2,903.50 left account ending 13, paid to zepto@exampleupi"],
+    ["en-salary-1", "Rs 1,14,710 arrived in account ending 6951, from Bluepeak Logistics"],
+    ["en-autopay-done-1", "Rs 599 left the account (no number shown), paid to Spotify"],
+    ["en-atm-1", "Rs 5,000 left account ending 2423, no name given"],
+    ["en-otp-card-1", "Not a payment"],
+  ])("%s", (id, sentence) => {
+    expect(said(get(id))).toBe(sentence);
+  });
+
+  test("other accepted answers are listed", () => {
+    expect(inWords(get("en-upi-lines-1").gold, "upi").also).toEqual(["lobo00@examplebank"]);
+    expect(inWords(get("en-debit-card-pos-1").gold, "card").also).toEqual(["account ending 4434"]);
+    expect(inWords(get("hi-upi-sent-1").gold, "upi").also).toEqual([]);
+  });
+
+  test("every message without a payment or a name has its reason, and a new kind is refused", () => {
+    expect(() => assertReasons(messages)).not.toThrow();
+    expect(() => assertReasons([{ ...get("en-otp-card-1"), kind: "new" }])).toThrow("new");
+  });
+
+  test("the reasons are the guide's own words", () => {
+    const guide = readFileSync(new URL("../docs/LABEL_GUIDE.md", import.meta.url), "utf8");
+    for (const reason of Object.values(NOT_A_PAYMENT)) expect(guide).toContain(reason);
+    for (const reason of Object.values(NO_NAME)) expect(guide).toContain(reason.split(":")[0]);
+  });
+
+  test("marks never overlap, and stand where the values are", () => {
+    for (const { gold } of messages) {
+      const marks = marksOf(gold);
+      expect(marks).toHaveLength(Object.values(gold.spans).flat().length);
+      marks.slice(1).forEach((mark, i) => {
+        expect(mark.start).toBeGreaterThanOrEqual(marks[i]?.end ?? 0);
+      });
+    }
+  });
+});
+
+describe("what changed since the last message", () => {
+  test("only the words that differ are marked", () => {
+    const text = "Paid Rs 20 to Asha, ref 12";
+    const changes = changesFrom("Paid Rs 10 to Asha, ref 11", text);
+    expect(changes.map(({ start, end }) => text.slice(start, end))).toEqual(["20", "12"]);
+    expect(changesFrom(text, text)).toEqual([]);
+  });
+
+  test("every value that differs is marked, in every family", () => {
+    for (const [i, { text, family, gold }] of messages.entries()) {
+      const before = messages[i - 1];
+      if (before?.family !== family) continue;
+      const changes = changesFrom(before.text, text);
+      for (const { start, end } of gold.spans.amountPaise ?? []) {
+        if (before.gold.amountPaise === gold.amountPaise) continue;
+        expect(changes.some((c) => c.start <= start && c.end >= end)).toBe(true);
+      }
+    }
+  });
+});
+
+describe("fixing a label", () => {
+  test("every value of every label can be picked in the text and reads back the same", () => {
+    for (const message of messages) {
+      const { text, gold } = message;
+      const has = (choices: Span[], { start, end }: Span) =>
+        choices.some((c) => c.start === start && c.end === end);
+      const draft = draftOf(gold);
+      if (draft.amount) expect(has(amountsIn(text), draft.amount)).toBe(true);
+      for (const account of draft.accounts) expect(has(accountsIn(text), account)).toBe(true);
+      for (const name of draft.names) {
+        expect(wordsIn(text).some(({ start }) => start === name.start)).toBe(true);
+        expect(wordsIn(text).some(({ end }) => end === name.end)).toBe(true);
+      }
+      // Seen from a wrong label, the right one is accepted as it is.
+      const wrong = { ...gold, amountPaise: 1, direction: "credit" as const };
+      const fix = fixFrom(
+        message,
+        gold.direction === "none" ? wrong : { ...gold, amountPaise: 1 },
+        draft,
+      );
+      expect(fix.problem, message.id).toBeNull();
+      expect(sameLabel(fix.gold, gold), message.id).toBe(true);
+    }
+  });
+
+  const refusal = (id: string, change: (text: string) => object) => {
+    const message = get(id);
+    const draft = { ...draftOf(message.gold), ...change(message.text) };
+    return fixFrom(message, message.gold, draft).problem;
+  };
+
+  test.each<[string, string, (text: string) => object, RegExp]>([
+    ["nothing changed", "en-upi-terse-1", () => ({}), /as it was/],
+    ["no amount", "en-upi-terse-1", () => ({ amount: null }), /needs its amount/],
+    ["half a number", "en-upi-terse-1", (t) => ({ amount: place(t, "493") }), /whole number/],
+    ["a balance", "en-debit-card-pos-1", (t) => ({ amount: place(t, "45,695.85") }), /balance/],
+    ["too few digits", "en-upi-terse-1", (t) => ({ accounts: [place(t, "261")] }), /last digits/],
+    ["half a word", "en-upi-terse-1", (t) => ({ names: [place(t, "ANNA")] }), /whole words/],
+    [
+      "only digits as a name",
+      "en-upi-terse-1",
+      (t) => ({ names: [place(t, "5261")] }),
+      /letters|whole/,
+    ],
+    [
+      "the bank's own string",
+      "en-upi-string-1",
+      (t) => ({ names: [place(t, "UPI/DR/606272545891/DMART")] }),
+      /bank's own string/,
+    ],
+    [
+      "the place of an ATM",
+      "en-atm-1",
+      (t) => ({ names: [place(t, "Jayanagar")] }),
+      /no name here/,
+    ],
+    [
+      "a payment in a one-time password",
+      "en-otp-card-1",
+      (t) => ({ direction: "debit", amount: place(t, "12,253.00") }),
+      /not a payment/,
+    ],
+    ["a refund as money out", "en-refund-card-1", () => ({ direction: "debit" }), /money in/],
+  ])("refuses %s", (_, id, change, reason) => {
+    expect(refusal(id, change)).toMatch(reason);
+  });
+
+  test("a brand's Latin name stays while its Hindi name does", () => {
+    const message = messages.find(
+      ({ gold }) =>
+        gold.counterparty.some((form) => /\p{Script=Devanagari}/u.test(form)) &&
+        gold.counterparty.length > (gold.spans.counterparty?.length ?? 0),
+    );
+    if (message === undefined) throw new Error("no such brand");
+    const draft = draftOf(message.gold);
+    const flipped = fixFrom(message, { ...message.gold, amountPaise: 1 }, draft);
+    expect(flipped.gold.counterparty).toEqual(message.gold.counterparty);
+    expect(fixFrom(message, message.gold, { ...draft, names: [] }).gold.counterparty).toEqual([]);
+  });
+
+  test("if there is no payment, every other field is emptied", () => {
+    const message = get("en-upi-terse-1");
+    const fix = fixFrom(message, message.gold, { ...draftOf(message.gold), direction: "none" });
+    expect(fix).toMatchObject({
+      problem: null,
+      gold: { amountPaise: null, accountTail: [], counterparty: [], spans: {} },
+    });
+  });
+
+  test("each kind with a fixed direction agrees with the labels", () => {
+    for (const { kind, gold } of messages) {
+      const rule = DIRECTION_OF[kind];
+      if (rule !== undefined) expect(gold.direction).toBe(rule.direction);
+    }
+  });
+});
