@@ -33,7 +33,9 @@ const BRAND =
 // as in "first run the benchmark".
 const BETWEEN =
   "(?:(?!(?:the|a|an|this|that|these|those|each|every|our|your|is|are|was|were|when|if|how)\\b)[\\w'’/-]+\\s+){0,5}";
-const THING = "(?:[\\w-]+-)?(?:parsers?|benchmarks?|readers?)\\b";
+const THING = "(?:[\\w-]+-)?(?:parsers?|benchmarks?|readers?|tools?)\\b";
+// "The only parsers that report an account" picks some out. "The only parser that" praises one.
+const PICKS_OUT = "(?!(?<=s)\\s+(?:that|which)\\b)";
 // "The best parser in this table" reports a result. "The best parser" and "in India" claim more.
 const REPORTS =
   "(?!\\s+(?:here|we\\s+(?:tested|ran|measured)|in\\s+(?:this|the|each|our)\\s+(?:table|test|comparison|chart|list)|on\\s+(?:this|these|each|our)\\b))";
@@ -44,7 +46,7 @@ const PHRASES: { reason: string; pattern: RegExp }[] = [
       [
         `\\bfirst(?:-\\w+)*(?:,?\\s+and\\s+only,?)?\\s+${BETWEEN}${THING}`,
         // "We only benchmark open tools" uses the word as a verb.
-        `(?<!\\b(?:we|they|i|you|it|to|will|can|should|must|does|do)\\s+)\\bonly\\s+${BETWEEN}${THING}`,
+        `(?<!\\b(?:we|they|i|you|it|to|will|can|should|must|does|do)\\s+)\\bonly\\s+${BETWEEN}${THING}${PICKS_OUT}`,
         `\\b(?:best|fastest|leading|smartest|(?<=\\bthe\\s+|['\u2019]s\\s+)most\\s+\\w+|most\\s+(?:accurate|advanced|complete|precise|reliable|trusted))(?:-\\w+)*\\s+${BETWEEN}${THING}${REPORTS}`,
         `(?:#\\s*|\\b(?:no\\.?|number)[\\s-]*)(?:1|one)\\s+${BETWEEN}${THING}`,
         "\\bstate[-\\s]+of[-\\s]+the[-\\s]+art\\b",

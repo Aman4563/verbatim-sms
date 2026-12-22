@@ -18,6 +18,7 @@ describe("privacy scan", () => {
     ["country code in a link", `https://wa.me/91${MOBILE}?text=hi`],
     ["a word that only ends like a reference", `Xref 91${MOBILE}`],
     ["a reference word further away", `Ref given, call 91${MOBILE}`],
+    ["country code and odd gaps", join("+91 9)876", "(54)3210")],
     ["plus after a reference word", `Ref +91${MOBILE}`],
     ["two groups and a short one", join("98765", ".432.10")],
     ["like an IP address, but too large", join("98.765", ".43.210")],
