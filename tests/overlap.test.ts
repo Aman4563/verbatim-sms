@@ -1,0 +1,122 @@
+import { describe, expect, test } from "vitest";
+import type { Message } from "../src/core/types.ts";
+import { build, DEV_SEED } from "../src/messages/build.ts";
+import { DEV_FAMILIES } from "../src/messages/families/dev/index.ts";
+import { copiedRuns, overlaps, STOCK_PHRASES, skeleton } from "../src/messages/overlap.ts";
+import { nothing } from "../src/messages/slots.ts";
+
+const message = (text: string, id = "a"): Message => ({
+  id,
+  split: "dev",
+  family: id,
+  bank: "HDFC Bank",
+  reservedBank: false,
+  lang: "en",
+  kind: "upi",
+  sender: "VM-HDFCBK",
+  text,
+  receivedOn: "2026-12-03",
+  gold: nothing([]),
+  origin: "test",
+});
+const reasons = (a: string, b: string) =>
+  overlaps([message(a)], [message(b, "b")]).map((overlap) => overlap.reason);
+
+test("a skeleton keeps the wording and drops the values", () => {
+  const text = "Paid Rs.450 to Corner Shop";
+  expect(
+    skeleton(text, [
+      { start: 8, end: 11 },
+      { start: 15, end: 26 },
+    ]),
+  ).toBe("paid # to #");
+  expect(skeleton("Paid INR 1,200.50 to SWIGGY", [])).toBe("paid # to #");
+  // Vowel signs are part of a Hindi word, and digits may be Devanagari.
+  expect(skeleton("खाते XX४५२१ से ₹५०० कटे", [])).toBe("खाते # से # कटे");
+});
+
+describe("overlap is caught", () => {
+  const text =
+    "HDFC Bank: Rs.450.00 went out of a/c XX4521 on 03-12-26 to Swiggy by UPI, ref 633712345678";
+
+  test("the same phrasing with other numbers, bank and shop", () => {
+    const other =
+      "Canara Bank: INR 1,299 went out of A/C *0077 on 14 Aug 2026 to BIGBASKET by UPI. Ref 622687654321";
+    expect(reasons(text, other)).toEqual(["same wording"]);
+  });
+
+  test("the same phrasing in Hindi", () => {
+    expect(
+      reasons(
+        "आपके खाते XX4521 से ₹450 कट गए। -केनरा बैंक",
+        "आपके खाते XX९८७६ से रु.१,२०० कट गए। -एचडीएफसी बैंक",
+      ),
+    ).toEqual(["same wording"]);
+  });
+
+  const words =
+    "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(
+      " ",
+    );
+  test.each(words.map((_, i) => i))("one changed word in 20, at place %i", (i) => {
+    expect(reasons(words.join(" "), words.with(i, "changed").join(" "))).toHaveLength(1);
+  });
+
+  test("most of a message inside a longer one", () => {
+    const longer = `${words.join(" ")} and then a good many more words that the other one doesn't have at all`;
+    expect(reasons(words.join(" "), longer)).toEqual(["shared runs"]);
+  });
+
+  test("a message pieced together from two others", () => {
+    const [first, second] = [words.slice(0, 12), words.slice(10)].map((part) => part.join(" "));
+    const found = overlaps(
+      [message(words.join(" "))],
+      [message(first ?? "", "b"), message(second ?? "", "c")],
+    );
+    expect(found).toHaveLength(1);
+  });
+
+  test("two short messages with the same words", () => {
+    expect(reasons("Paid Rs 5", "Paid Rs 900")).toEqual(["same wording"]);
+  });
+
+  test("other wording passes", () => {
+    expect(reasons(text, "Swiggy got Rs.450.00 from you. Balance in 4521: Rs 9,000")).toEqual([]);
+  });
+});
+
+describe("copied runs", () => {
+  const ours = [message("Rs.450 went out of a/c XX4521 on 03-12-26 to Swiggy by UPI")];
+
+  test("8 words in a row are found, whatever the values and line breaks", () => {
+    const source = String.raw`const sms = "Your INR 99 went out of A/C X12\non 1 Jan to SOME LONG SHOP NAME by upi ok";`;
+    const [found] = copiedRuns(ours, [source]);
+    expect(found?.length).toBeGreaterThanOrEqual(8);
+  });
+
+  test("a sentence that the source code joins from pieces is found", () => {
+    expect(
+      copiedRuns(ours, ['"went out of a/c XX1 " +\n  "on 1/1/26 to Zed by UPI"']),
+    ).toHaveLength(1);
+  });
+
+  test("7 words are not", () => {
+    // went out of a c # on
+    expect(copiedRuns(ours, ["went out of a/c XX4521 on time"])).toEqual([]);
+  });
+});
+
+test("no two Dev families share their wording", () => {
+  const messages = build(DEV_FAMILIES, DEV_SEED);
+  for (const { id } of DEV_FAMILIES) {
+    const [mine, rest] = [
+      messages.filter((row) => row.family === id),
+      messages.filter((row) => row.family !== id),
+    ];
+    expect(overlaps(mine, rest)).toEqual([]);
+  }
+});
+
+test("the list of stock phrases stays short", () => {
+  expect(STOCK_PHRASES.length).toBeLessThanOrEqual(20);
+});
