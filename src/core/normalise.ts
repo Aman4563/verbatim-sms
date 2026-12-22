@@ -44,3 +44,14 @@ export function nameWords(text: string): string[] {
     .map(nameKey)
     .filter((word) => word !== "");
 }
+
+/** The words of a name, also split at punctuation: "swiggy@examplebank" has two. */
+export function nameParts(text: string): string[] {
+  // The last two characters join Hindi letters and are invisible.
+  return (
+    text
+      .normalize("NFC")
+      .toLowerCase()
+      .match(/[\p{L}\p{M}\p{N}\u200c\u200d]+/gu) ?? []
+  );
+}

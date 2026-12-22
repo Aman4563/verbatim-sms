@@ -38,9 +38,12 @@ it is fake.
 **Amount.** Equal to the paisa, however it is written: `Rs.1,200`, `₹1200.00` and `रु.१,२००` are the
 same.
 
-**Account.** All the digits that the message shows must match: 4, 3 or 2. A tool may return more, such
-as the whole masked number, and then only its last digits are compared. A tool that returns fewer is
-wrong, with one exception: if the message shows 4 and the tool returns 3, those 3 are compared.
+**Account.** The digits must be the ones that the message shows, no more and no fewer. If it shows 2,
+"21" is right, and "4521" is wrong because two digits are invented. If it shows more than 4, only the
+last 4 are compared. Masks such as "XX" don't matter.
+
+A label of 4 digits doesn't record whether the message showed more. So if a message shows 4 and a tool
+returns a longer number with the same ending, the extra digits go unnoticed.
 
 **Counterparty.** It equals one of the accepted forms once case, spacing and outer punctuation are
 ignored. "SWIGGY" is right for "Swiggy". A shortened or expanded name is wrong: "Swiggy Instamart" is
@@ -48,9 +51,10 @@ not "Swiggy".
 
 Two looser figures are reported beside the score and never change it:
 
-- **Lenient counterparty:** also right if one name contains the other and the shorter has at least 3
-  characters. This is generous. A tool that returns half the message as the name would pass, and so
-  would "Ola" for "Coca-Cola".
+- **Lenient counterparty:** also right if one name contains the other as whole words, with at most three
+  words more. The shorter name needs at least 3 characters. "Swiggy Instamart" passes for "Swiggy", and
+  so does "Swiggy" for `swiggy@examplebank`. "Ola" doesn't pass for "Coca-Cola", and a whole message
+  doesn't pass for a name.
 - **Word overlap:** how many words the two names share, from 0 to 1.
 
 ## Results

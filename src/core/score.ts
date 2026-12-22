@@ -1,4 +1,4 @@
-import { accountDigits, nameKey, nameWords } from "./normalise.ts";
+import { accountDigits, nameKey, nameParts, nameWords } from "./normalise.ts";
 import { FIELDS, type Field, type Gold, type Message, type Reading } from "./types.ts";
 
 export type FieldResult = "right" | "wrong" | "missing" | "invented" | "not-offered";
@@ -31,13 +31,18 @@ export function separateUnscored(messages: Message[]): {
 }
 
 /**
- * All the digits that the message shows must match, and a tool may return more. The one exception is
- * a tool that returns 3 digits where the message shows 4: then 3 are compared.
+ * All the digits that the message shows must match, no more and no fewer. A label of 4 digits may
+ * stand for a longer number, so then the last 4 are compared.
  */
 function sameAccount(gold: string, given: string): boolean {
   const digits = accountDigits(given);
-  const length = gold.length === 4 && digits.length === 3 ? 3 : gold.length;
-  return digits.length >= length && gold.slice(-length) === digits.slice(-length);
+  return gold === (gold.length === 4 ? digits.slice(-4) : digits);
+}
+
+/** Whether a tool returned more digits than the message has. A label of 4 may stand for more. */
+function showsMore(gold: string | null, given: unknown): boolean {
+  if (gold === null || gold.length === 4 || typeof given !== "string") return false;
+  return accountDigits(given).length > gold.length;
 }
 
 const isDirection = (value: unknown) => value === "debit" || value === "credit" || value === "none";
@@ -118,21 +123,30 @@ export function scoreMessage(gold: Gold, reading: Reading): Score {
   };
   const counted: readonly Field[] = payment ? FIELDS : ["direction"];
   const blockedBy = counted.filter((field) => fields[field] !== "right");
+  if (fields.accountTail === "wrong" && showsMore(gold.accountTail, reading.accountTail)) {
+    notes.push("accountTail has digits that the message doesn't show");
+  }
   return { coreExact: blockedBy.length === 0, blockedBy, fields, notes };
 }
 
+/** Whether the words of `short` stand together in `long`, which has at most three words more. */
+function containsWords(long: string[], short: string[]): boolean {
+  if (long.length - short.length > 3) return false;
+  return long.some((_, at) => short.every((word, i) => word === long[at + i]));
+}
+
 /**
- * The counterparty result if a longer or shorter name also counted: one name contains the other, once
- * case, spacing and outer punctuation are ignored, and the shorter has at least 3 characters. It is
+ * The counterparty result if a longer or shorter name also counted: one name contains the other as
+ * whole words, and has at most three words more. The shorter needs at least 3 characters. It is
  * reported beside the score and never changes it.
  */
 export function lenientCounterparty(gold: Gold, reading: Reading): FieldResult {
   const strict = scoreMessage(gold, reading).fields.counterparty;
   if (strict !== "wrong" || typeof reading.counterparty !== "string") return strict;
-  const given = nameKey(reading.counterparty);
-  const contained = gold.counterparty.map(nameKey).some((form) => {
-    const [short, long] = [...form].length < [...given].length ? [form, given] : [given, form];
-    return [...short].length >= 3 && long.includes(short);
+  const given = nameParts(reading.counterparty);
+  const contained = gold.counterparty.map(nameParts).some((form) => {
+    const [short, long] = form.length < given.length ? [form, given] : [given, form];
+    return [...short.join("")].length >= 3 && containsWords(long, short);
   });
   return contained ? "right" : "wrong";
 }

@@ -12,11 +12,12 @@
  */
 import type { Message } from "./types.ts";
 
+/** Made by `intervalRows` only. */
 export interface IntervalRow {
-  cluster: string;
-  stratum: string;
+  readonly cluster: string;
+  readonly stratum: string;
   /** 1 for right and 0 for wrong, or a share in between. */
-  value: number;
+  readonly value: number;
 }
 
 export interface IntervalOptions {
@@ -33,6 +34,15 @@ export interface Interval {
   noVariation: boolean;
   /** An exact bound from the number of clusters. Null if the outcomes varied. */
   bound: { low: number; high: number } | null;
+}
+
+/** Every row that `intervalRows` made. Copies and rows built by hand are not in it. */
+const madeRows = new WeakSet<IntervalRow>();
+
+function assertMade(rows: IntervalRow[]): void {
+  if (!rows.every((row) => madeRows.has(row))) {
+    throw new Error("rows must come from intervalRows, which chooses the strata");
+  }
 }
 
 interface Total {
@@ -80,6 +90,11 @@ function clusterTotals(rows: IntervalRow[]): Total[][] {
 
 /** The mean of every resample, from lowest to highest. */
 export function resampledMeans(rows: IntervalRow[], opts: IntervalOptions = {}): Float64Array {
+  assertMade(rows);
+  return resample(rows, opts);
+}
+
+function resample(rows: IntervalRow[], opts: IntervalOptions): Float64Array {
   const { resamples = 10_000, seed = 1 } = opts;
   const strata = clusterTotals(rows);
   const next = random(seed);
@@ -168,7 +183,7 @@ function interval(rows: IntervalRow[], opts: IntervalOptions, range: [number, nu
   }
   const strata = clusterTotals(rows);
   const totals = strata.flat();
-  const means = resampledMeans(rows, opts);
+  const means = resample(rows, opts);
   // The cut is the same distance from both ends, so swapping two tools mirrors the interval. The
   // small addition stops 250 from being rounded down to 249.
   const cut = Math.floor((means.length * (1 - level)) / 2 + 1e-6);
@@ -185,6 +200,7 @@ function interval(rows: IntervalRow[], opts: IntervalOptions, range: [number, nu
 
 /** The mean over all rows, with its interval (95% unless `level` says otherwise). */
 export function clusterInterval(rows: IntervalRow[], opts: IntervalOptions = {}): Interval {
+  assertMade(rows);
   return interval(rows, opts, [0, 1]);
 }
 
@@ -194,6 +210,8 @@ export function pairedInterval(
   b: IntervalRow[],
   opts: IntervalOptions = {},
 ): Interval {
+  assertMade(a);
+  assertMade(b);
   if (a.length !== b.length) throw new Error("paired rows must cover the same messages");
   const differences = a.map((row, i) => {
     const other = b[i];
@@ -208,15 +226,19 @@ export function pairedInterval(
 /**
  * Rows for an interval by family or by bank. The caller doesn't choose strata, because the right ones
  * depend on the clusters. A family is either a payment or not, so the two kinds are drawn apart. A
- * bank has both, so all banks are drawn together.
+ * bank has both, so all banks are drawn together. Rows from anywhere else are refused.
  */
 export function intervalRows(
   items: { message: Message; value: number }[],
   by: "family" | "bank",
 ): IntervalRow[] {
   return items.map(({ message, value }) => {
-    if (by === "bank") return { cluster: message.bank, stratum: "all", value };
-    const stratum = message.gold.direction === "none" ? "other" : "payment";
-    return { cluster: message.family, stratum, value };
+    const kind = message.gold.direction === "none" ? "other" : "payment";
+    const row: IntervalRow =
+      by === "bank"
+        ? { cluster: message.bank, stratum: "all", value }
+        : { cluster: message.family, stratum: kind, value };
+    madeRows.add(Object.freeze(row));
+    return row;
   });
 }
