@@ -9,7 +9,7 @@ invented one with the same shape instead. Use values that belong to nobody:
 
 ## Running the checks
 
-You need Node 24 or later, and [gitleaks](https://github.com/gitleaks/gitleaks) for the commit hook.
+You need Node 26 or later, and [gitleaks](https://github.com/gitleaks/gitleaks) for the commit hook.
 
 ```sh
 npm ci
