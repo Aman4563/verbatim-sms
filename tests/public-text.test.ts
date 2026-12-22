@@ -56,6 +56,9 @@ describe("public text", () => {
     "the best parser in India",
     "the best parser on the market",
     "the only parser in this table",
+    "The best tool for Indian SMS",
+    "the first tool to read Hindi SMS",
+    "the only parser that reads Hindi",
   ])("a claim is rejected: %s", (claim) => {
     expect(check(`# One\n\n${claim}`)).toHaveLength(1);
   });
@@ -74,6 +77,8 @@ describe("public text", () => {
     "The best parser here is wrong on 3 of 10 messages.",
     "The most accurate parser we tested got 71%.",
     "We only benchmark open tools.",
+    "The only parsers that report an account are rules.",
+    "The best tool in this table scored 71%.",
     "It can only benchmark open tools.",
     "Most parsers miss the name.",
     "Most Indian bank SMS parsers miss the name.",
