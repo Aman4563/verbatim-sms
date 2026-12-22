@@ -22,6 +22,8 @@ If existing tools turn out to be good enough, this page will say so.
 
 ## The public messages
 
+<!-- counts:messages -->
+
 [`data/dev.jsonl`](data/dev.jsonl) holds 300 invented messages in 60 wordings, five of each:
 
 |          | Payments | Other messages |
@@ -30,19 +32,26 @@ If existing tools turn out to be good enough, this page will say so.
 | Hinglish | 55       | 30             |
 | Hindi    | 30       | 15             |
 
+<!-- /counts -->
+
 "Other" means that no payment was made: one-time passwords, declined payments, requests to pay, bills,
 offers, fraud warnings, fake credits and the like.
 
-- **The wording was drafted with AI assistance** and imitates no bank's exact text.
+- **The wording was drafted with AI assistance**. It was not copied from any bank.
 - **Every value comes from a list or a random rule** in [`src/messages`](src/messages). None comes from a
   real message. `npm run dev-set -- --check` rebuilds the file and compares it.
 - **The labels were generated together with the messages** and have not yet been checked by a person.
-- **The wording was fixed before any tool's files were downloaded**, and no tool had been run on it. It
-  was then compared with those files, and two wordings were changed. Two more
-  had a slip of grammar corrected.
-  [How the messages were made](docs/provenance.md) has the details.
-- **The 60 wordings count as 42.** Some say the same in two or three languages, so they are not
-  independent, and intervals count them once. English and Hinglish together have 39.
+- **The wording was drafted before any tool's files were downloaded.** It was then compared with those
+  files, read again and corrected. No tool had been run on it.
+  [How the messages were made](docs/provenance.md) lists every change and its reason.
+
+<!-- counts:independent -->
+
+The 60 wordings count as 39 independent ones. English and Hinglish together have 37.
+
+<!-- /counts -->
+
+Some wordings say the same in two or three languages, or nearly so, and intervals count those once.
 
 ## What it can't show
 
@@ -52,8 +61,9 @@ Payment IDs, phone numbers and links have made-up endings, which is less realist
 **Senders are plausible, not verified.** We haven't checked the sender name of each bank.
 
 **Messages about fraud are easy for some tools.** They name no real bank, so their sender is a phone
-number or an invented name. A tool that trusts only senders it knows gets these 20 right without reading
-them. Results without any sender will be published as well.
+number or an invented name. A tool that trusts only senders it knows gets these right without reading them.
+Results without any sender will be published as well.
+
 Nobody's real messages are collected, asked for or stored.
 
 ## Licence

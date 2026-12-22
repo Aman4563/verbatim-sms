@@ -1,11 +1,11 @@
 # How the messages were made
 
-This page covers the 300 public messages in [`data/dev.jsonl`](../data/dev.jsonl).
+This page covers the public messages in [`data/dev.jsonl`](../data/dev.jsonl).
 
 ## Wording
 
-There are 60 wordings, called families. Each gives five messages that differ only in their values. They
-count as 42 independent ones ([below](#independent-wordings)). They are in [`src/messages/families/dev`](../src/messages/families/dev).
+Each wording is called a family, and gives five messages that differ only in their values. Some families
+[count together](#independent-wordings). They are in [`src/messages/families/dev`](../src/messages/families/dev).
 
 - **Drafted with AI assistance**, then every message was read by the same assistant and corrected. No
   person has checked the wording or the labels yet.
@@ -13,7 +13,7 @@ count as 42 independent ones ([below](#independent-wordings)). They are in [`src
   and who was paid), and the kinds of message in the [label guide](LABEL_GUIDE.md).
 - **Written without looking at any tool.** No tool's files were opened, and pages on GitHub, Hugging Face
   and Kaggle were left out of the searches.
-- **No bank's text was copied.** Bank alerts are widely quoted online, so an AI model has seen some. We
+- **The wording was not copied from any bank.** Bank alerts are widely quoted online, so an AI model has seen some. We
   can't rule out a likeness. The check below covers the tools' files, not every bank's alerts.
 
 Four web searches were made for background. Only their summaries were read, not the pages themselves,
@@ -37,7 +37,7 @@ version and the seed, and CI rebuilds the file byte for byte.
 - **Recognisably invented:** phone numbers start with 5, the helpline is `1800 000 0000`, payment IDs end
   in `@examplebank`, `@exampleupi` or `@examplepay`, and links are under `.example`.
 - **Messages about fraud name no real bank or shop**, not even as the sender. Their bank is "Unnamed
-  bank", so all 20 count as one bank in an interval by bank.
+  bank", so all of them count as one bank in an interval by bank.
 
 **Senders.** One looks like `VM-HDFCBK-T`: two letters for the phone network and region, the bank's
 name, and the kind of message.
@@ -46,13 +46,16 @@ name, and the kind of message.
   [amendment of 12 February 2025](https://www.trai.gov.in/sites/default/files/2025-02/Regulation_12022025.pdf)
   asks for `-P` for promotional, `-S` for service, `-T` for transactional and `-G` for government messages.
   It is also in the regulator's [consolidated text of May 2026](https://www.trai.gov.in/sites/default/files/2026-05/CA_21052026.pdf).
-- **One-time passwords end in `-T`, offers in `-P`, and reminders, requests and warnings in `-S`.**
-- **Alerts about a payment take `-T` or `-S` at random.** The rule calls them transactional within 30
-  minutes, but service if they carry service information. We don't know how each bank files them.
+- **`-T` is for what the customer started**, and the message must come within 30 minutes. So one-time
+  passwords end in `-T`.
+- **Offers end in `-P`. Salaries, interest, reminders, requests and warnings end in `-S`**, because the
+  customer didn't start them.
+- **Other alerts about a payment take `-T` or `-S` at random.** The same alert is service if it carries
+  service information. We don't know how each bank files them.
 - **Not verified per bank:** the bank's part, such as `HDFCBK`, is written from general knowledge, and we
   confirmed only some. The two letters at the start are drawn at random.
 - **Messages about fraud** have the invented name `EXMPBK` or a phone number. So a tool that trusts only
-  senders it knows gets all 20 right without reading them. Results without any sender will be published as
+  senders it knows gets them all right without reading them. Results without any sender will be published as
   well.
 
 **Banks.** There are 30. The three that the Reserve Bank calls systemically important are in all our test
@@ -68,9 +71,10 @@ these messages.**
 
 **Rule:** no message may share 8 or more real words in a row with a public file of a tool that we test.
 Amounts, dates, names and other values may stand between the words, but don't count. One value may stand
-for up to six words of the other text, so a name that we don't know can't hide a copy.
+for up to six words of the other text, so a name that we don't know can't hide a copy. Apostrophes that
+code writes in another way, and sentences that it joins from pieces, are compared as a reader sees them.
 
-Two families broke the rule. Each got the smallest change that ends the run, so the order of its fields
+Two families broke the rule. Each first got the smallest change that ends the run, so the order of its fields
 is the original one:
 
 | Family                | Reason                                                              |
@@ -83,7 +87,7 @@ For a while the check also counted values as words, and five more families were 
 was mainly an order of fields that banks commonly use. Moving away from it could have disadvantaged tools
 that expect that order, so these five have their original wording again.
 
-**Result: no shared run of 8 real words or more**, in any of these files:
+**Result for the present wording: no shared run of 8 real words or more**, in any of these files:
 
 | Tool                   | Revision   | Files | SHA-256 of all files compared                                      |
 | ---------------------- | ---------- | ----- | ------------------------------------------------------------------ |
@@ -107,52 +111,79 @@ that expect that order, so these five have their original wording again.
 
 ## Corrections after the wording was fixed
 
-None of these came from what a tool did, because no tool had been run.
+None of these came from what a tool did, because no tool had been run. Once one has, the wording is closed.
 
-| Where                                                  | Correction                                                                                                   |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `en-upi-qr`, `en-upcoming-autopay`                     | Reworded for the copy check, as above                                                                        |
-| `hi-reversal-pending`                                  | Grammar: "खाता XX… से" is now "खाते XX… से"                                                                     |
-| `hg-credit-plain`                                      | Grammar: "dwara UPI …" is now "UPI dwara … se"                                                               |
-| "Anand Medical and General", "Laxmi Sweets and Farsan" | The Hindi names were shorter than the Latin ones, and now match. This changed one message, `hi-debit-card-1` |
-| Cash deposits and cheques                              | Only on days when a branch is open. This moved the date of six messages                                      |
-| All bank senders                                       | Now end in `-T`, `-S` or `-P`                                                                                |
-| Labels of shops in Hindi letters                       | The Latin name is accepted too                                                                               |
+**From our own second reading:**
+
+| Where                              | Change and reason                                                                                                                                |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `en-upi-qr`, `en-upcoming-autopay` | Reworded for the copy check, as above                                                                                                            |
+| `hi-reversal-pending`              | Grammar: "खाता XX… से" is now "खाते XX… से"                                                                                                         |
+| "Anand Medical and General"        | The Hindi name of this invented shop was shorter than the Latin one. It is now "आनंद मेडिकल एंड जनरल". This changed `hi-debit-card-1` and its label |
+| "Laxmi Sweets and Farsan"          | The same, now "लक्ष्मी स्वीट्स एंड फरसाण". No message had used it                                                                                     |
+| Cash deposits and cheques          | Only on days when a branch is open                                                                                                               |
+| Senders                            | They got the endings `-T`, `-S` and `-P`                                                                                                         |
+| Shops in Hindi letters             | The label now also accepts the Latin name. Ten labels gained one. A tool may return the brand's own name, and that names the right shop          |
+
+**From a review that read every message:**
+
+| Where                                | Change and reason                                                                              |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `hg-refund`                          | Grammar: "credit kar diye gaye", because rupees are plural                                     |
+| `hg-credit-plain`                    | The payment ID now comes before "se UPI dwara", so it is clear who paid. "aapke" added         |
+| `hg-neft-out`                        | Grammar: "bhej diye gaye hain". It now says what takes two hours                               |
+| `hg-bill-paid`                       | "Bill bhar diya gaya", and the date before the account, as people say it                       |
+| `hg-autopay-done`                    | "a/c 4444 se": the money leaves the account                                                    |
+| `hg-upcoming-emi`                    | Date first, then "Rs … ki EMI"                                                                 |
+| `hg-bill-paid`, `hg-utility-bill`    | Only suppliers that use a consumer number, so no phone or internet firms                       |
+| `en-interest`                        | "less TDS if any" removed: banks deduct no tax from savings interest                           |
+| `en-upi-terse`                       | "Call" for "Ring", which Indian alerts don't use                                               |
+| `en-upi-received`                    | "credited to your … account" for "It is in your … account now"                                 |
+| `en-credit-card`                     | "Avl limit" for "Credit left", and "SMS HOTLIST" for "Text HOTLIST"                            |
+| `en-atm`                             | "Cash not dispensed? Call …" for "Machine didn't pay out? Tell us …"                           |
+| `hi-upi-received`, `hi-bill-autopay` | The bank's name in Hindi letters, as in the other Hindi families                               |
+| All Hindi                            | One spelling: only ड़ and ढ़ carry a dot, so "फोन", not "फ़ोन". And "कोथरूड"                       |
+| `hi-fraud-warning`                   | Two messages had the same amount and so the same text. The amounts now come from a wider range |
+| Branches                             | Also closed on 1 April, when banks close their yearly accounts                                 |
+| Salaries and interest                | Senders end in `-S`, as the rule asks                                                          |
 
 ## Independent wordings
 
-Sixty families are not sixty independent tests. Some say the same in two or three languages, in nearly the
-same order. We read them side by side and gave those one **root**. Where it was a close call, they share
-one, because that gives the wider interval.
+Not every family is an independent test. Some say the same in two or three languages, or nearly so, and in
+nearly the same order. The families were compared side by side, and those got one **root**. Where it was a
+close call, they share one, because that gives the wider interval.
 
-| Root               | English                 | Hinglish          | Hindi                 |
-| ------------------ | ----------------------- | ----------------- | --------------------- |
-| `upi-lines`        | `en-upi-lines`          | `hg-upi-lines`    |                       |
-| `upi-received`     | `en-upi-received`       | `hg-upi-received` | `hi-upi-received`     |
-| `upi-credit`       | `en-upi-received-terse` | `hg-credit-plain` |                       |
-| `credit-card`      | `en-credit-card`        | `hg-credit-card`  |                       |
-| `atm`              | `en-atm`                | `hg-atm`          | `hi-atm`              |
-| `neft-out`         | `en-neft-out`           | `hg-neft-out`     |                       |
-| `salary`           | `en-salary`             | `hg-salary`       |                       |
-| `autopay-done`     | `en-autopay-done`       | `hg-autopay-done` |                       |
-| `refund`           | `en-refund-card`        | `hg-refund`       |                       |
-| `cash-deposit`     | `en-cash-deposit`       |                   | `hi-cash-deposit`     |
-| `upi-sent`         |                         | `hg-upi-sent`     | `hi-upi-sent`         |
-| `bill-paid`        |                         | `hg-bill-paid`    | `hi-bill-autopay`     |
-| `otp-shop`         | `en-otp-card`           | `hg-otp`          |                       |
-| `declined`         | `en-declined-card`      | `hg-declined-upi` |                       |
-| `reversal-pending` | `en-reversal-pending`   |                   | `hi-reversal-pending` |
-| `collect`          | `en-collect`            | `hg-collect`      |                       |
+<!-- counts:roots -->
 
-The other 26 families each have a root of their own.
+| Root               | English                 | Hinglish                          | Hindi                 |
+| ------------------ | ----------------------- | --------------------------------- | --------------------- |
+| `upi-lines`        | `en-upi-lines`          | `hg-upi-lines`                    |                       |
+| `upi-sent`         | `en-upi-qr`             | `hg-upi-sent`                     | `hi-upi-sent`         |
+| `upi-received`     | `en-upi-received`       | `hg-upi-received`                 | `hi-upi-received`     |
+| `upi-credit`       | `en-upi-received-terse` | `hg-credit-plain`                 |                       |
+| `credit-card`      | `en-credit-card`        | `hg-credit-card`                  | `hi-debit-card`       |
+| `atm`              | `en-atm`                | `hg-atm`                          | `hi-atm`              |
+| `neft-out`         | `en-neft-out`           | `hg-neft-out`                     |                       |
+| `salary`           | `en-salary`             | `hg-salary`                       |                       |
+| `autopay-done`     | `en-autopay-done`       | `hg-autopay-done`, `hg-bill-paid` | `hi-bill-autopay`     |
+| `refund`           | `en-refund-card`        | `hg-refund`                       |                       |
+| `cash-deposit`     | `en-cash-deposit`       |                                   | `hi-cash-deposit`     |
+| `otp-shop`         | `en-otp-card`           | `hg-otp`                          |                       |
+| `declined`         | `en-declined-card`      | `hg-declined-upi`                 |                       |
+| `reversal-pending` | `en-reversal-pending`   |                                   | `hi-reversal-pending` |
+| `collect`          | `en-collect`            | `hg-collect`                      |                       |
+
+The other 24 families each have a root of their own.
 
 | Messages             | Families | Roots |
 | -------------------- | -------- | ----- |
 | English              | 34       | 34    |
-| Hinglish             | 17       | 17    |
+| Hinglish             | 17       | 16    |
 | Hindi                | 9        | 9     |
-| English and Hinglish | 51       | 39    |
-| All                  | 60       | 42    |
+| English and Hinglish | 51       | 37    |
+| All                  | 60       | 39    |
+
+<!-- /counts -->
 
 Intervals count roots, and the code refuses to count families. A root may be in one of our sets only.
 
@@ -161,8 +192,13 @@ Intervals count roots, and the code refuses to count families. A root may be in 
 Two sets may share no wording once values are masked. A message also counts as shared if 80% of its
 five-word runs, or 85% of its words in order, are in the other set. The second limit is there because one
 changed word in the middle of 20 breaks 5 of 16 runs, so the first limit alone would miss it. The same
-test runs between the 60 families here, and finds nothing.
+test runs between the families here, and finds nothing.
 
-**It can't see a translation.** That is what roots are for: a person or program that writes a new set
-has to compare its families with those here, in all three languages. If the same root is in two sets, the
-check reports it.
+**A person must still compare a new set with this one, in all three languages.** The check misses:
+
+- a translation;
+- three small word swaps in a message of 19 words or fewer, or a few more in a longer one;
+- the same sentences in another order.
+
+That is what roots are for. Whoever compares gives the same root to what is alike, and the check reports a
+root that is in two sets.

@@ -32,10 +32,20 @@ The public messages are built by code, so never edit `data/dev.jsonl` by hand. C
 downloads the tools' public files into `.cache/` and compares the wording with them. Never change a
 wording because of what a tool made of it.
 
-Each family needs a `root`. If it says the same as a family in another language, in nearly the same
-order, give both the same one. Otherwise repeat its own ID. A root may be in one set of messages only.
+Each family needs a `root`, in lowercase with hyphens. If it says the same as another family, in any
+language and in nearly the same order, give both the same one. Otherwise repeat its own ID. A root may be
+in one set of messages only.
+
+Then read the first message of the family and write its answer into `tests/readings.test.ts` by hand.
+A new name also goes into `tests/names.test.ts`.
+
+People who check the labels get `npm run label-sheet`: a shuffled table of senders and texts, with
+nothing that hints at the answer.
 
 ## Connecting a tool
+
+A tool gets a `ToolInput`, which holds the sender and the text and nothing else. Make it with `toolInput`
+from `src/core/tool.ts`.
 
 Pass on what the tool returns, even if it looks wrong. Scoring marks a value that can't be used as
 wrong and adds a note, so it never stops a run.

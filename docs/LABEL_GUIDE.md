@@ -38,15 +38,15 @@ If the direction is `none`, there is no payment to describe, so the other fields
 An exact copy has no fair answer. The text is the same as a real alert, so nothing in it can show that
 it is fake. A message with two payments has two right answers, and a label holds one.
 
-| Message                                                        | Counterparty                                         |
-| -------------------------------------------------------------- | ---------------------------------------------------- |
-| Cash withdrawal at an ATM                                      | None. The machine or its place is not who was paid   |
-| Interest paid by the bank                                      | None                                                 |
-| Cash paid in at a branch                                       | None. The branch is not who paid                     |
-| Failed payment put back, with no name in the message           | None                                                 |
-| A shop or brand in Hindi letters, such as "स्विगी"              | As written, or its own Latin name: "Swiggy"          |
-| A person in Hindi letters                                      | Only as written                                      |
-| A bank's own string, such as `UPI/DR/412345678901/SWIGGY/food` | The name inside, "SWIGGY". The whole string is wrong |
+| Message                                                        | Counterparty                                                         |
+| -------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Cash withdrawal at an ATM                                      | None. The machine or its place is not who was paid                   |
+| Interest paid by the bank                                      | None                                                                 |
+| Cash paid in at a branch                                       | None. The branch is not who paid                                     |
+| Failed payment put back, with no name in the message           | None                                                                 |
+| A shop or brand in Hindi letters, such as "स्विगी"              | As written, or its own Latin name: "Swiggy". Both name the same shop |
+| A person in Hindi letters                                      | Only as written                                                      |
+| A bank's own string, such as `UPI/DR/412345678901/SWIGGY/food` | The name inside, "SWIGGY". The whole string is wrong                 |
 
 ## When a value is right
 
@@ -117,7 +117,7 @@ such. Reports say how many there were.
 ## How sure a score is
 
 Messages of one family share their wording, so a tool tends to get all of them right or all wrong. And
-some families say the same in two or three languages, in nearly the same order. Those share a **root**.
+some families say the same in two or three languages, or nearly so. Those share a **root**.
 What counts is therefore the number of roots, not of families or messages. A second interval counts banks
 instead. The code offers no interval by family.
 
