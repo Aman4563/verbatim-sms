@@ -188,7 +188,7 @@ describe("a mistake of ours is an error, not a wrong answer", () => {
   });
 });
 
-test("the score doesn't depend on the order of the messages", () => {
+test("the score doesn't depend on the order of the messages", async () => {
   const direction = fc.constantFrom<Direction>("debit", "credit", "none");
   const item = fc.record({
     cluster: fc.constantFrom("a", "b", "c", "d"),
@@ -215,7 +215,7 @@ test("the score doesn't depend on the order of the messages", () => {
         fc.shuffledSubarray(items, { minLength: items.length, maxLength: items.length }),
       ),
     );
-  fc.assert(
+  await fc.assert(
     fc.property(shuffled, ([items, other]) => {
       expect(summary(other)).toEqual(summary(items));
     }),

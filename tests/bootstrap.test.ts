@@ -165,8 +165,8 @@ describe("pairedInterval", () => {
       value: item[tool],
     }));
 
-  test("swapping the tools negates the difference", () => {
-    fc.assert(
+  test("swapping the tools negates the difference", async () => {
+    await fc.assert(
       fc.property(layout, fc.integer(), (items, seed) => {
         const opts = { resamples: 200, seed };
         const forward = pairedInterval(rowsOf(items, "a"), rowsOf(items, "b"), opts);

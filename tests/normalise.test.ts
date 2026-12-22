@@ -50,11 +50,11 @@ describe("toPaise", () => {
     expect(toPaise(text)).toBeNull();
   });
 
-  test("reads back every amount, however it is written", () => {
+  test("reads back every amount, however it is written", async () => {
     const amounts = fc.integer({ min: 0, max: 10 ** 13 });
     const markers = fc.constantFrom("", "Rs.", "Rs ", "₹", "INR ", "रु.");
     const locales = fc.constantFrom("en-IN", "en-US", "hi-IN-u-nu-deva");
-    fc.assert(
+    await fc.assert(
       fc.property(amounts, markers, locales, fc.boolean(), (paise, marker, locale, grouped) => {
         const rupees = new Intl.NumberFormat(locale, {
           useGrouping: grouped,
