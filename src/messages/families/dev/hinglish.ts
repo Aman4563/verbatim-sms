@@ -43,7 +43,7 @@ export const HINGLISH: Family[] = [
     kind: "upi",
     money: "transfer",
     template:
-      "Priya grahak, {date|dd/MM/yyyy} ko khata sankhya XXXX{acct.4} mein Rs {amount} {=jama} hue, UPI dwara {person.vpa} se. Kul shesh Rs {balance}. {bank}",
+      "Priya grahak, {date|dd/MM/yyyy} ko aapke khata sankhya XXXX{acct.4} mein {person.vpa} se UPI dwara Rs {amount} {=jama} hue. Kul shesh Rs {balance}. {bank}",
     gold: credit,
   },
   {
@@ -73,7 +73,7 @@ export const HINGLISH: Family[] = [
     kind: "autopay",
     money: "subscription",
     template:
-      "{shop} ka AutoPay successful. {date|d Mmm} ko Rs {amount|short} {=kat gaye}, a/c {bank.short} {acct.4}. Agli baar nahi chahiye to UPI app se mandate band kar dein.",
+      "{shop} ka AutoPay successful. {date|d Mmm} ko Rs {amount|short} {=kat gaye}, {bank.short} a/c {acct.4} se. Agli baar nahi chahiye to UPI app se mandate band kar dein.",
     gold: debit,
   },
   {
@@ -83,17 +83,17 @@ export const HINGLISH: Family[] = [
     kind: "refund",
     money: "retail",
     template:
-      "Aapka {shop} wala refund aa gaya hai: Rs.{amount|short} a/c no. ending {acct.4} mein {date|dd-MM-yyyy} ko {=credit} kar diya gaya. Dhanyavaad, {bank}",
+      "Aapka {shop} wala refund aa gaya hai: Rs.{amount|short} a/c no. ending {acct.4} mein {date|dd-MM-yyyy} ko {=credit} kar diye gaye. Dhanyavaad, {bank}",
     gold: credit,
   },
   {
     ...common,
     id: "hg-bill-paid",
-    root: "bill-paid",
+    root: "autopay-done",
     kind: "bill-payment",
-    money: "bill",
+    money: "utility",
     template:
-      "Bill bhar diya! {shop}, consumer no {customer}, Rs {amount|short}. Paise {bank.short} a/c X{acct.3} se {=debit} hue {date|dd.MM.yyyy} ko. Receipt {code}",
+      "Bill bhar diya gaya! {shop}, consumer no {customer}, Rs {amount|short}. Paise {date|dd.MM.yyyy} ko {bank.short} a/c X{acct.3} se {=debit} hue. Receipt {code}",
     gold: debit,
   },
   {
@@ -103,7 +103,7 @@ export const HINGLISH: Family[] = [
     kind: "transfer",
     money: "transfer",
     template:
-      "NEFT request safal. {person|upper} ke khate mein Rs {amount} {=bhej diye} hain, 2 ghante tak lag sakte hain. UTR {utr} dt {date|dd-MM-yy}. {bank.short}",
+      "NEFT request safal. {person|upper} ke khate mein Rs {amount} {=bhej diye gaye} hain, pahunchne mein 2 ghante tak lag sakte hain. UTR {utr} dt {date|dd-MM-yy}. {bank.short}",
     gold: debit,
   },
   {

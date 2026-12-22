@@ -13,7 +13,7 @@ export const HINDI: Family[] = [
     kind: "upi",
     money: "grocery",
     template:
-      "आपके खाते XX{acct.4} से {date|dd-MM-yyyy} को रु.{amount} {=काटे गए}। यूपीआई से भुगतान: {shop}। संदर्भ संख्या {ref}। यदि यह लेनदेन आपने नहीं किया है तो तुरंत {help} पर फ़ोन करें। {bank.hi}",
+      "आपके खाते XX{acct.4} से {date|dd-MM-yyyy} को रु.{amount} {=काटे गए}। यूपीआई से भुगतान: {shop}। संदर्भ संख्या {ref}। यदि यह लेनदेन आपने नहीं किया है तो तुरंत {help} पर फोन करें। {bank.hi}",
     gold: debit,
   },
   {
@@ -23,7 +23,7 @@ export const HINDI: Family[] = [
     kind: "upi",
     money: "person",
     template:
-      "{person.hi} ने आपको यूपीआई से ₹{amount|short} {=भेजे हैं}। राशि आपके {bank.short} खाते {acct.4} में {date|d HM} को {time|HH:mm} बजे जमा हुई। Ref {ref}",
+      "{person.hi} ने आपको यूपीआई से ₹{amount|short} {=भेजे हैं}। राशि आपके {bank.hi} खाते {acct.4} में {date|d HM} को {time|HH:mm} बजे जमा हुई। Ref {ref}",
     gold: credit,
   },
   {
@@ -39,7 +39,7 @@ export const HINDI: Family[] = [
   {
     ...common,
     id: "hi-debit-card",
-    root: "hi-debit-card",
+    root: "credit-card",
     kind: "card",
     money: "counter",
     template:
@@ -60,11 +60,11 @@ export const HINDI: Family[] = [
   {
     ...common,
     id: "hi-bill-autopay",
-    root: "bill-paid",
+    root: "autopay-done",
     kind: "autopay",
     money: "bill",
     template:
-      "ऑटोपे सफल: {shop.hi} का ₹{amount|short} का बिल आपके {bank.short} खाते ({acct.4}) से {=चुका दिया गया} है। तारीख {date|d HM yyyy}। मैंडेट {code}",
+      "ऑटोपे सफल: {shop.hi} का ₹{amount|short} का बिल आपके {bank.hi} खाते ({acct.4}) से {=चुका दिया गया} है। तारीख {date|d HM yyyy}। मैंडेट {code}",
     gold: debit,
   },
 ];

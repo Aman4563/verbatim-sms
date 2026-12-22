@@ -13,7 +13,7 @@ export const ENGLISH: Family[] = [
     kind: "upi",
     money: "food",
     template:
-      "UPI/{=Paid} INR {amount} to {shop|upper} frm A/c x{acct.4}, {time|HH:mm} {date|dd-MM-yy}. RRN {ref}. Dispute? Ring {help} -{bank.short}",
+      "UPI/{=Paid} INR {amount} to {shop|upper} frm A/c x{acct.4}, {time|HH:mm} {date|dd-MM-yy}. RRN {ref}. Dispute? Call {help} -{bank.short}",
     gold: debit,
   },
   {
@@ -39,7 +39,7 @@ export const ENGLISH: Family[] = [
   {
     ...common,
     id: "en-upi-qr",
-    root: "en-upi-qr",
+    root: "upi-sent",
     kind: "upi",
     money: "grocery",
     template:
@@ -53,7 +53,7 @@ export const ENGLISH: Family[] = [
     kind: "upi",
     money: "person",
     template:
-      "{person} {=sent you} Rs {amount} by UPI. It is in your {bank.short} account ending {acct.4} now. {date|d Mmm yyyy}, ref {ref}",
+      "{person} {=sent you} Rs {amount} by UPI, {=credited} to your {bank.short} account ending {acct.4}. {date|d Mmm yyyy}, ref {ref}",
     gold: credit,
   },
   {
@@ -73,7 +73,7 @@ export const ENGLISH: Family[] = [
     kind: "card",
     money: "retail",
     template:
-      "Your {bank.short} Credit Card ({card.4}) was {=charged} Rs. {amount} by {shop|upper} on {date|dd/MM/yyyy} {time|HH:mm} hrs. Credit left: Rs. {available}. Something wrong? Text HOTLIST {card.4} to {phone}",
+      "Your {bank.short} Credit Card ({card.4}) was {=charged} Rs. {amount} by {shop|upper} on {date|dd/MM/yyyy} {time|HH:mm} hrs. Avl limit: Rs. {available}. Something wrong? SMS HOTLIST {card.4} to {phone}",
     gold: debit,
   },
   {
@@ -113,7 +113,7 @@ export const ENGLISH: Family[] = [
     kind: "atm",
     money: "cash",
     template:
-      "Rs {amount|short} cash {=withdrawn}, {place} ATM, {date|dd Mmm} {time|HH:mm}. A/c **{acct.4} now at Rs {balance}. Machine didn't pay out? Tell us within 5 days: {help}. {bank.short}",
+      "Rs {amount|short} cash {=withdrawn}, {place} ATM, {date|dd Mmm} {time|HH:mm}. A/c **{acct.4} now at Rs {balance}. Cash not dispensed? Call {help} within 5 days. {bank.short}",
     gold: debit,
   },
   {
@@ -215,7 +215,7 @@ export const ENGLISH: Family[] = [
     money: "interest",
     days: "quarter-end",
     template:
-      "SB int. for the qtr to {date|dd-MM-yyyy}: Rs {amount|plain} {=cr.} in a/c XXXX{acct.4}, less TDS if any. {bank.short}",
+      "SB int. for the qtr to {date|dd-MM-yyyy}: Rs {amount|plain} {=cr.} in a/c XXXX{acct.4}. {bank.short}",
     gold: credit,
   },
   {

@@ -147,7 +147,7 @@ export const OTHER: Family[] = [
     kind: "upcoming",
     money: "lender",
     template:
-      "Yaad rahe: {shop} ki EMI Rs {amount} {later|dd-MM-yyyy} ko a/c XX{acct.4} se kategi. Khate mein paisa rakhein, warna bounce charge lagega. {bank}",
+      "Yaad rahe: {later|dd-MM-yyyy} ko Rs {amount} ki EMI ({shop}) a/c XX{acct.4} se kategi. Khate mein paisa rakhein, warna bounce charge lagega. {bank}",
   },
   {
     ...common,
@@ -165,7 +165,7 @@ export const OTHER: Family[] = [
     root: "hg-utility-bill",
     lang: "hinglish",
     kind: "bill-due",
-    money: "bill",
+    money: "utility",
     template:
       "{shop} ka naya bill aa gaya: Rs {amount|short}, last date {due|d Mmm}. Late fee se bachne ke liye {bank} app se time par bhar dein. Consumer no {customer}",
   },
@@ -206,7 +206,7 @@ export const OTHER: Family[] = [
     root: "hi-fraud-warning",
     lang: "hi",
     kind: "fraud-warning",
-    money: "deposit",
+    money: "transfer",
     template:
       'सावधान रहें! "आपके खाते में ₹{amount|short} आए हैं, लेने के लिए पिन डालें" जैसे संदेश ठगी के लिए भेजे जाते हैं। पैसे पाने के लिए यूपीआई पिन कभी नहीं डालना होता। ऐसा संदेश मिले तो {help} पर बताएँ। जनहित में जारी',
   },

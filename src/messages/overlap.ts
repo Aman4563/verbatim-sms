@@ -24,6 +24,15 @@ const COPIED = 8;
 /** How many words of other text one masked value may stand for, such as a long shop name. */
 const LONGEST_VALUE = 6;
 
+/**
+ * One spelling for what people write in several ways: digits, capitals, apostrophes, and the dot under
+ * Hindi letters. Names and texts both go through it, or a name would no longer match.
+ */
+const simple = (text: string) =>
+  plainDigits(text.normalize("NFC"))
+    .toLowerCase()
+    .replace(/['\u2019\u093c]/g, "");
+
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const NAMES = [
   ...BANKS.flatMap((bank) => [bank.name, bank.short, bank.hi, bank.sender]),
@@ -35,7 +44,7 @@ const NAMES = [
   ].flatMap((item: { name: string; hi?: string }) => [item.name, item.hi ?? ""]),
 ]
   .filter((name) => name !== "")
-  .map((name) => name.normalize("NFC").toLowerCase())
+  .map(simple)
   // Longer names first, so that "Indian Overseas Bank" isn't cut at a shorter one.
   .sort((a, b) => b.length - a.length);
 const LETTER = String.raw`[\p{L}\p{M}\p{N}]`;
@@ -45,16 +54,12 @@ const KNOWN_NAME = new RegExp(
 );
 const ADDRESS = /https?:\/\/\S+|\S+@\S+/g;
 const MONTH =
-  /^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december|जनवरी|फ़रवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर)$/;
+  /^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december|जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर)$/;
 const CURRENCY = /^(?:rs|inr|रु|x+)$/;
 
 /** The words of a text, with every value turned into one mask. Currency signs and "XX" are dropped. */
 function maskedWords(text: string): string[] {
-  const plain = plainDigits(text.normalize("NFC"))
-    .toLowerCase()
-    .replace(/['\u2019]/g, "")
-    .replace(ADDRESS, ` ${MASK} `)
-    .replace(KNOWN_NAME, ` ${MASK} `);
+  const plain = simple(text).replace(ADDRESS, ` ${MASK} `).replace(KNOWN_NAME, ` ${MASK} `);
   const words: string[] = [];
   for (const word of plain.match(/#|[\p{L}\p{M}\p{N}]+/gu) ?? []) {
     if (CURRENCY.test(word)) continue;
@@ -165,6 +170,27 @@ export function overlaps(a: Message[], b: Message[]): Overlap[] {
   return found;
 }
 
+/** What stands between two quotes: only spaces, plus signs and comments. */
+const BETWEEN = /["'`]((?:[\s+]|\/\/[^\n]*\n|#[^\n]*\n|\/\*(?:[^*]|\*(?!\/))*\*\/)+)["'`]/g;
+
+/**
+ * A source as it is, and again without the comments between two strings that it joins. Both, because a
+ * string may itself start with "//" or "#".
+ */
+function versions(source: string): string[] {
+  const joined = source.replace(BETWEEN, (all, inside) => (/[^\s+]/.test(inside) ? " " : all));
+  return joined === source ? [source] : [source, joined];
+}
+
+/** Source code as the text that it writes: escapes and HTML codes become the characters they stand for. */
+const unescaped = (source: string) =>
+  source
+    .replace(/&(?:amp;)*(?:#39|#x27|apos|lsquo|rsquo|#8217);/gi, "'")
+    .replace(/\\u([0-9a-f]{4})/gi, (_, code) => String.fromCharCode(Number.parseInt(code, 16)))
+    .replace(/\\(['"])/g, "$1")
+    // Line breaks that code writes as \n.
+    .replace(/\\[nrt]/g, " ");
+
 /**
  * Messages that share 8 or more real words in a row with other text, such as a tool's test files. Values
  * may stand between the words, but don't count. One may stand for up to six words of the other text, so
@@ -177,17 +203,17 @@ export function copiedRuns(messages: Message[], sources: string[]): Overlap[] {
     const wording = skeletonOf(message);
     if (!wordings.has(wording)) wordings.set(wording, message.id);
   }
-  return sources.flatMap((source, number) => {
-    // Turn the line breaks that code writes as \n into real ones.
-    const theirs = maskedWords(source.replaceAll(MASK, " ").replace(/\\[nrt]/g, " "));
+  /** The longest run per wording, if it is long enough. */
+  const runsIn = (source: string): Map<string, number> => {
+    const theirs = maskedWords(unescaped(source).replaceAll(MASK, " "));
     const places = new Map<string, number[]>();
     theirs.forEach((word, at) => {
       const list = places.get(word);
       if (list) list.push(at);
       else places.set(word, [at]);
     });
-    const found: Overlap[] = [];
-    for (const [wording, id] of wordings) {
+    const found = new Map<string, number>();
+    for (const wording of wordings.keys()) {
       const mine = wording.split(" ");
       /** The longest run from here, or 0 if these two words don't match. */
       const runFrom = (i: number, j: number): number => {
@@ -211,10 +237,15 @@ export function copiedRuns(messages: Message[], sources: string[]): Overlap[] {
       mine.forEach((word, i) => {
         for (const j of places.get(word) ?? []) longest = Math.max(longest, runFrom(i, j));
       });
-      if (longest >= COPIED) {
-        found.push({ a: id, b: String(number), reason: "copied run", length: longest });
-      }
+      if (longest >= COPIED) found.set(wording, longest);
     }
     return found;
+  };
+  return sources.flatMap((source, number) => {
+    const runs = versions(source).map(runsIn);
+    return [...wordings].flatMap(([wording, id]): Overlap[] => {
+      const length = Math.max(0, ...runs.map((run) => run.get(wording) ?? 0));
+      return length === 0 ? [] : [{ a: id, b: String(number), reason: "copied run", length }];
+    });
   });
 }

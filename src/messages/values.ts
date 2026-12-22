@@ -32,11 +32,11 @@ export const BANKS: readonly Bank[] = [
   bank("sealed", "AU Small Finance Bank", "AU Bank", "एयू स्मॉल फाइनेंस बैंक", "AUBANK"),
   bank("both", "Axis Bank", "Axis Bank", "एक्सिस बैंक", "AXISBK"),
   bank("dev", "Bandhan Bank", "Bandhan Bank", "बंधन बैंक", "BANDHN"),
-  bank("dev", "Bank of Baroda", "BOB", "बैंक ऑफ़ बड़ौदा", "BOBSMS"),
-  bank("both", "Bank of India", "BOI", "बैंक ऑफ़ इंडिया", "BOIIND"),
-  bank("both", "Bank of Maharashtra", "Mahabank", "बैंक ऑफ़ महाराष्ट्र", "MAHABK"),
+  bank("dev", "Bank of Baroda", "BOB", "बैंक ऑफ बड़ौदा", "BOBSMS"),
+  bank("both", "Bank of India", "BOI", "बैंक ऑफ इंडिया", "BOIIND"),
+  bank("both", "Bank of Maharashtra", "Mahabank", "बैंक ऑफ महाराष्ट्र", "MAHABK"),
   bank("both", "Canara Bank", "Canara Bank", "केनरा बैंक", "CANBNK"),
-  bank("sealed", "Central Bank of India", "CBoI", "सेंट्रल बैंक ऑफ़ इंडिया", "CENTBK"),
+  bank("sealed", "Central Bank of India", "CBoI", "सेंट्रल बैंक ऑफ इंडिया", "CENTBK"),
   bank("sealed", "City Union Bank", "CUB", "सिटी यूनियन बैंक", "CUBANK"),
   bank("both", "DCB Bank", "DCB Bank", "डीसीबी बैंक", "DCBBNK"),
   bank("both", "Federal Bank", "Federal Bank", "फेडरल बैंक", "FEDBNK"),
@@ -45,7 +45,7 @@ export const BANKS: readonly Bank[] = [
   bank("sealed", "IDBI Bank", "IDBI Bank", "आईडीबीआई बैंक", "IDBIBK"),
   bank("both", "IDFC FIRST Bank", "IDFC FIRST", "आईडीएफसी फर्स्ट बैंक", "IDFCFB"),
   bank("both", "Indian Bank", "Indian Bank", "इंडियन बैंक", "INDBNK"),
-  bank("dev", "Indian Overseas Bank", "IOB", "इंडियन ओवरसीज़ बैंक", "IOBCHN"),
+  bank("dev", "Indian Overseas Bank", "IOB", "इंडियन ओवरसीज बैंक", "IOBCHN"),
   bank("both", "IndusInd Bank", "IndusInd Bank", "इंडसइंड बैंक", "INDUSB"),
   bank("both", "J&K Bank", "J&K Bank", "जेएंडके बैंक", "JKBANK"),
   bank("both", "Karnataka Bank", "KBL", "कर्नाटक बैंक", "KBLBNK"),
@@ -57,7 +57,7 @@ export const BANKS: readonly Bank[] = [
   bank("both", "South Indian Bank", "SIB", "साउथ इंडियन बैंक", "SIBSMS"),
   bank("both", "State Bank of India", "SBI", "भारतीय स्टेट बैंक", "SBIINB"),
   bank("both", "UCO Bank", "UCO Bank", "यूको बैंक", "UCOBNK"),
-  bank("both", "Union Bank of India", "Union Bank", "यूनियन बैंक ऑफ़ इंडिया", "UNIONB"),
+  bank("both", "Union Bank of India", "Union Bank", "यूनियन बैंक ऑफ इंडिया", "UNIONB"),
   bank("sealed", "Yes Bank", "Yes Bank", "यस बैंक", "YESBNK"),
 ];
 
@@ -102,11 +102,11 @@ export const SHOPS = {
     money: rupees(89, 1450),
     shops: named(
       ["Swiggy", "स्विगी"],
-      ["Zomato", "ज़ोमैटो"],
-      ["Domino's Pizza", "डोमिनोज़ पिज़्ज़ा"],
-      ["Cafe Coffee Day", "कैफ़े कॉफ़ी डे"],
+      ["Zomato", "जोमैटो"],
+      ["Domino's Pizza", "डोमिनोज पिज्जा"],
+      ["Cafe Coffee Day", "कैफे कॉफी डे"],
       ["Haldiram's", "हल्दीराम"],
-      ["Annapurna Tiffin Centre", "अन्नपूर्णा टिफ़िन सेंटर"],
+      ["Annapurna Tiffin Centre", "अन्नपूर्णा टिफिन सेंटर"],
       ["Green Chilli Restaurant", "ग्रीन चिली रेस्टोरेंट"],
       ["Laxmi Sweets and Farsan", "लक्ष्मी स्वीट्स एंड फरसाण"],
     ),
@@ -115,19 +115,19 @@ export const SHOPS = {
     money: rupees(64, 3900, 0.5),
     shops: named(
       ["Blinkit", "ब्लिंकिट"],
-      ["Zepto", "ज़ेप्टो"],
+      ["Zepto", "जेप्टो"],
       ["BigBasket", "बिगबास्केट"],
       ["DMart", "डीमार्ट"],
       ["Reliance Fresh", "रिलायंस फ्रेश"],
       ["Shree Ganesh Kirana", "श्री गणेश किराना"],
-      ["Janta Provision Store", "जनता प्रोविज़न स्टोर"],
+      ["Janta Provision Store", "जनता प्रोविजन स्टोर"],
       ["Sai Krupa Vegetables", "साई कृपा वेजिटेबल्स"],
     ),
   },
   retail: {
     money: rupees(349, 18990),
     shops: named(
-      ["Amazon", "अमेज़न"],
+      ["Amazon", "अमेजन"],
       ["Flipkart", "फ्लिपकार्ट"],
       ["Myntra", "मिंत्रा"],
       ["Croma", "क्रोमा"],
@@ -135,7 +135,7 @@ export const SHOPS = {
       ["Lenskart", "लेंसकार्ट"],
       ["Nykaa", "नायका"],
       ["New Bharat Electricals", "न्यू भारत इलेक्ट्रिकल्स"],
-      ["Roopkala Sarees", "रूपकला साड़ीज़"],
+      ["Roopkala Sarees", "रूपकला साड़ीज"],
     ),
   },
   travel: {
@@ -153,7 +153,7 @@ export const SHOPS = {
     money: rupees(110, 6200, 0.01),
     shops: named(
       ["Indian Oil", "इंडियन ऑयल"],
-      ["Apollo Pharmacy", "अपोलो फ़ार्मेसी"],
+      ["Apollo Pharmacy", "अपोलो फार्मेसी"],
       ["Highway Star Fuels", "हाईवे स्टार फ्यूल्स"],
       ["Trends", "ट्रेंड्स"],
       ["Anand Medical and General", "आनंद मेडिकल एंड जनरल"],
@@ -169,15 +169,26 @@ export const SHOPS = {
       ["MSEDCL", "एमएसईडीसीएल"],
       ["Airtel Postpaid", "एयरटेल पोस्टपेड"],
       ["Indane Gas", "इंडेन गैस"],
-      ["ACT Fibernet", "एसीटी फ़ाइबरनेट"],
-      ["Jio Fiber", "जियो फ़ाइबर"],
+      ["ACT Fibernet", "एसीटी फाइबरनेट"],
+      ["Jio Fiber", "जियो फाइबर"],
+    ),
+  },
+  // Suppliers that identify a customer by a consumer number.
+  utility: {
+    money: rupees(239, 3400),
+    shops: named(
+      ["Tata Power", "टाटा पावर"],
+      ["BESCOM", "बेसकॉम"],
+      ["MSEDCL", "एमएसईडीसीएल"],
+      ["Torrent Power", "टोरेंट पावर"],
+      ["Mahanagar Gas", "महानगर गैस"],
     ),
   },
   subscription: {
     money: rupees(149, 649, 50),
     shops: named(
       ["Netflix", "नेटफ्लिक्स"],
-      ["Spotify", "स्पॉटिफ़ाई"],
+      ["Spotify", "स्पॉटिफाई"],
       ["JioHotstar", "जियोहॉटस्टार"],
       ["YouTube Premium", "यूट्यूब प्रीमियम"],
       ["Sony LIV", "सोनी लिव"],
@@ -217,22 +228,22 @@ export type MoneyKind = keyof typeof MONEY;
 export const PEOPLE: readonly Named[] = named(
   ["Tarun Beniwal", "तरुण बेनीवाल"],
   ["Shalini Barve", "शालिनी बर्वे"],
-  ["Imtiyaz Qazi", "इम्तियाज़ काज़ी"],
+  ["Imtiyaz Qazi", "इम्तियाज काजी"],
   ["Devika Unnithan", "देविका उन्नीतन"],
   ["Harjot Sandhu", "हरजोत संधू"],
   ["Pallavi Tamhane", "पल्लवी ताम्हणे"],
   ["Mukesh Dabgar", "मुकेश डबगर"],
-  ["Farida Contractor", "फ़रीदा कॉन्ट्रैक्टर"],
+  ["Farida Contractor", "फरीदा कॉन्ट्रैक्टर"],
   ["Subhash Mondal", "सुभाष मंडल"],
   ["Rekha Dhanuka", "रेखा धानुका"],
   ["Gautam Hegde", "गौतम हेगड़े"],
   ["Nirmala Toppo", "निर्मला टोप्पो"],
   ["Ashwin Pillai", "अश्विन पिल्लई"],
   ["Kavita Bhadauria", "कविता भदौरिया"],
-  ["Joseph Lobo", "जोसेफ़ लोबो"],
+  ["Joseph Lobo", "जोसेफ लोबो"],
   ["Meenakshi Vaidhya", "मीनाक्षी वैद्य"],
   ["Yogesh Tandel", "योगेश तांडेल"],
-  ["Parveen Siddiqa", "परवीन सिद्दीक़ा"],
+  ["Parveen Siddiqa", "परवीन सिद्दीका"],
   ["Dinesh Chhabra", "दिनेश छाबड़ा"],
   ["Lalita Meher", "ललिता मेहर"],
 );
@@ -249,7 +260,7 @@ export const EMPLOYERS: readonly Named[] = named(
 );
 
 export const PLACES: readonly Named[] = named(
-  ["Kothrud", "कोथरुड"],
+  ["Kothrud", "कोथरूड"],
   ["Gomti Nagar", "गोमती नगर"],
   ["Jayanagar", "जयनगर"],
   ["Salt Lake", "साल्ट लेक"],
@@ -264,14 +275,15 @@ export const ID_ENDINGS = ["examplebank", "exampleupi", "examplepay"] as const;
 export const HELPLINE = "1800 000 0000";
 export const LINKS = ["claim-reward", "cashback-desk", "kyc-refund"] as const;
 /**
- * The letter that ends a sender: transactional, service or promotional. The rule counts alerts about a
- * payment that was just made as transactional, but as service if they come later or carry other
- * information. We can't know how each bank files its alerts, so those take either. See the sources in
+ * The letter that ends a sender: transactional, service or promotional. The rule keeps
+ * transactional for what the customer started within the last half hour, so salaries and interest are
+ * service. An alert that also carries other information is service too. We can't know how each bank files its alerts, so those take either. See the sources in
  * docs/provenance.md.
  */
 export function endingsFor(kind: string, payment: boolean): readonly ("T" | "S" | "P")[] {
   if (kind === "offer") return ["P"];
   if (kind === "otp") return ["T"];
+  if (kind === "salary" || kind === "interest") return ["S"];
   return payment || kind === "declined" || kind === "reversal-pending" ? ["T", "S"] : ["S"];
 }
 /** Phone network and region: the two letters before a sender. */

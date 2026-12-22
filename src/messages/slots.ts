@@ -54,14 +54,15 @@ const dayOfYear = (iso: string) =>
 const amountFrom = (random: Random, { min, max, step }: Money) =>
   min + step * random.whole(0, Math.round((max - min) / step));
 
-/** Banks close on Sundays, on the second and fourth Saturday, and on the three national holidays. */
+/** 1 April is when banks close their yearly accounts. The others are national holidays. */
+const CLOSED_DATES = ["01-26", "04-01", "08-15", "10-02"];
+
+/** Banks also close on Sundays and on the second and fourth Saturday. */
 function isClosed(iso: string): boolean {
   const date = new Date(iso);
   const week = Math.ceil(date.getUTCDate() / 7);
   const closedSaturday = date.getUTCDay() === 6 && (week === 2 || week === 4);
-  return (
-    date.getUTCDay() === 0 || closedSaturday || ["01-26", "08-15", "10-02"].includes(iso.slice(5))
-  );
+  return date.getUTCDay() === 0 || closedSaturday || CLOSED_DATES.includes(iso.slice(5));
 }
 
 function sendDay(random: Random, days: Days): string {
@@ -155,7 +156,7 @@ const MONTHS =
   "January February March April May June July August September October November December"
     .split(" ")
     .map((name) => name.slice(0, 3));
-const HINDI_MONTHS = "जनवरी फ़रवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर".split(" ");
+const HINDI_MONTHS = "जनवरी फरवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर".split(" ");
 
 /** 1234567 paise as 12,345.67, or without commas. */
 function writeMoney(paise: number, style: string): string {

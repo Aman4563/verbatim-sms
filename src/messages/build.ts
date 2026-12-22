@@ -1,3 +1,4 @@
+import { assertRootName } from "../core/bootstrap.ts";
 import type { Gold, Lang, Message } from "../core/types.ts";
 import { randomFrom } from "./random.ts";
 import { credit, type Days, fillTemplate, makeScene, type Slot } from "./slots.ts";
@@ -34,7 +35,7 @@ export interface Family {
 }
 
 /** Goes up whenever the same family and seed would give another message. */
-const VERSION = 2;
+const VERSION = 3;
 export const DEV_SEED = 20261223;
 export const PER_FAMILY = 5;
 
@@ -79,10 +80,11 @@ export function fill(
   };
 }
 
-/** Fail if two splits share a root, because then neither tests new wording. */
+/** Fail for a badly named root, and if two splits share one, because then neither tests new wording. */
 export function assertRootsApart(families: Family[]): void {
   const splitOf = new Map<string, string>();
   for (const { root, split } of families) {
+    assertRootName(root);
     if ((splitOf.get(root) ?? split) !== split) throw new Error(`root "${root}" is in two splits`);
     splitOf.set(root, split);
   }
@@ -90,9 +92,16 @@ export function assertRootsApart(families: Family[]): void {
 
 export function build(families: Family[], seed: number): Message[] {
   assertRootsApart(families);
-  return families.flatMap((family) =>
+  const messages = families.flatMap((family) =>
     Array.from({ length: PER_FAMILY }, (_, index) => fill(family, seed, index).message),
   );
+  const seen = new Map<string, string>();
+  for (const { id, text } of messages) {
+    const twin = seen.get(text);
+    if (twin !== undefined) throw new Error(`${twin} and ${id} have the same text`);
+    seen.set(text, id);
+  }
+  return messages;
 }
 
 /** One message per line. */
