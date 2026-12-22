@@ -96,7 +96,7 @@ describe("account", () => {
     ["521", "XX521", "right"],
     ["21", "XX21", "right"],
     ["4521", "9521", "wrong"],
-    ["4521", "521", "wrong"],
+    ["4521", "522", "wrong"],
     ["4521", "452", "wrong"],
     ["4521", "21", "wrong"],
     ["521", "522", "wrong"],
@@ -109,6 +109,17 @@ describe("account", () => {
     expect(score.fields.accountTail).toBe(result);
     expect(score.notes).toEqual([]);
   });
+
+  test.each(["521", "XX521"])(
+    "4521 read as %s is right, and a note says it is shorter",
+    (given) => {
+      const score = scoreMessage(gold(), reading({ accountTail: given }));
+      expect(score).toEqual({
+        ...scored({}),
+        notes: ["accountTail has 3 digits where the message shows more"],
+      });
+    },
+  );
 
   test.each([
     ["21", "4521"],

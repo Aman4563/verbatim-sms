@@ -38,9 +38,13 @@ it is fake.
 **Amount.** Equal to the paisa, however it is written: `Rs.1,200`, `₹1200.00` and `रु.१,२००` are the
 same.
 
-**Account.** The digits must be the ones that the message shows, no more and no fewer. If it shows 2,
-"21" is right, and "4521" is wrong because two digits are invented. If it shows more than 4, only the
-last 4 are compared. Masks such as "XX" don't matter.
+**Account.** The digits must be the ones that the message shows. If it shows 2, "21" is right, and
+"4521" is wrong because two digits are invented. If it shows more than 4, only the last 4 are compared.
+Masks such as "XX" don't matter.
+
+Fewer digits than the message shows are wrong, with one exception. If the message shows 4 or more and
+the tool returns 3, those 3 are compared with the last 3. A match is right, with a note that it is
+shorter.
 
 A label of 4 digits doesn't record whether the message showed more. So if a message shows 4 and a tool
 returns a longer number with the same ending, the extra digits go unnoticed.

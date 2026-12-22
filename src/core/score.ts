@@ -30,12 +30,19 @@ export function separateUnscored(messages: Message[]): {
   };
 }
 
+/** Whether a tool returned 3 digits where the message shows 4 or more. */
+function isShorter(gold: string | null, given: unknown): boolean {
+  return gold?.length === 4 && typeof given === "string" && accountDigits(given).length === 3;
+}
+
 /**
- * All the digits that the message shows must match, no more and no fewer. A label of 4 digits may
- * stand for a longer number, so then the last 4 are compared.
+ * All the digits that the message shows must match, and more would be invented. A label of 4 digits
+ * may stand for a longer number, so then the last 4 are compared, or the last 3 if the tool returned
+ * only 3.
  */
 function sameAccount(gold: string, given: string): boolean {
   const digits = accountDigits(given);
+  if (isShorter(gold, given)) return gold.slice(-3) === digits;
   return gold === (gold.length === 4 ? digits.slice(-4) : digits);
 }
 
@@ -125,6 +132,13 @@ export function scoreMessage(gold: Gold, reading: Reading): Score {
   const blockedBy = counted.filter((field) => fields[field] !== "right");
   if (fields.accountTail === "wrong" && showsMore(gold.accountTail, reading.accountTail)) {
     notes.push("accountTail has digits that the message doesn't show");
+  }
+  if (
+    !ignored &&
+    fields.accountTail === "right" &&
+    isShorter(gold.accountTail, reading.accountTail)
+  ) {
+    notes.push("accountTail has 3 digits where the message shows more");
   }
   return { coreExact: blockedBy.length === 0, blockedBy, fields, notes };
 }
