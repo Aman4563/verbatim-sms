@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
+import { scanPrivacy } from "../scripts/privacy-scan.ts";
 import { draftOf } from "../src/check/fix.ts";
 import { appendLines, readLines } from "../src/check/log.ts";
 import { blocksOf, labelHash, nextItem, screens } from "../src/check/queue.ts";
@@ -286,6 +287,16 @@ describe("the file", () => {
     writeFileSync(file, "{}\n");
     expect(() => readLines(file)).toThrow("line 1");
   });
+});
+
+test("a finished file of answers can be published: nothing in it looks like a real person's", () => {
+  // Every message fixed, so that every label's values are in the file.
+  const lines = perfect.map((line) =>
+    "messageId" in line
+      ? { ...line, fix: all.find(({ id }) => id === line.messageId)?.gold }
+      : line,
+  );
+  expect(scanPrivacy(lines.map((line) => JSON.stringify(line)).join("\n"))).toEqual([]);
 });
 
 describe("the sealed test stays out of git", () => {
