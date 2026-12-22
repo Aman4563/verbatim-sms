@@ -18,6 +18,8 @@ function make(tag: string, props: Record<string, unknown> = {}, ...children: Chi
 let view: View;
 let screen: "start" | "read" | "edit" | "block" | "done" = "start";
 let busy = false;
+/** What the last request has to say, although it worked. */
+let notice = "";
 let senderShown = false;
 
 /** What is being edited. `entry` counts the accounts or names of the field; one past the last is new. */
@@ -26,6 +28,8 @@ let field: FieldName = "direction";
 let entry = 0;
 let words: Words;
 let problem = "";
+/** The label has a warning on the screen, so the next Enter means it. */
+let sure = false;
 
 /** When the screen came up, and how long it was in front. */
 let shownAt = 0;
@@ -108,18 +112,28 @@ function labelWords({ parts, also, note }: Words): HTMLElement[] {
   ];
 }
 
-function top({ block, place, size }: ItemView): HTMLElement {
+function top({ title, place, size }: ItemView): HTMLElement {
   return make(
     "header",
     {},
     make(
       "div",
       { className: "top" },
-      make("span", {}, `Block ${block} of ${view.blocks}`),
+      make("span", {}, title),
       make("span", {}, `${place} of ${size}`),
     ),
     make("progress", { max: size, value: place - 1, ariaLabel: "Progress in this block" }),
   );
+}
+
+/** Only on a message that is asked again, about the answer from the first round. */
+function beforeNote({ before }: ItemView): HTMLElement | null {
+  if (before === null) return null;
+  const says =
+    before === "fixed"
+      ? "You fixed this label the first time. This is your fix, and Enter keeps it."
+      : "You were unsure about this one the first time. U keeps it that way, and Enter says the label is right.";
+  return make("p", { className: "small before" }, says);
 }
 
 const messageBox = (item: ItemView, text: HTMLElement) =>
@@ -136,7 +150,12 @@ function readScreen(item: ItemView): HTMLElement {
     { className: "read" },
     top(item),
     messageBox(item, messageText(item.text, item.lang, item.marks, item.changed)),
-    make("section", { className: "label", ariaLabel: "Label" }, ...labelWords(item)),
+    make(
+      "section",
+      { className: "label", ariaLabel: "Label" },
+      ...labelWords(item),
+      beforeNote(item),
+    ),
     make(
       "div",
       { className: "keys" },
@@ -357,7 +376,7 @@ function blockScreen(): HTMLElement {
   return make(
     "main",
     { className: "sheet" },
-    make("h1", {}, `Block ${summary.block} is done`),
+    make("h1", {}, `${summary.title} is done`),
     make("p", {}, `${view.done} of ${view.total} done.${pace}`),
     make("p", {}, plantedLine(summary)),
     ...summary.missed.map((missed) =>
@@ -386,7 +405,14 @@ function blockScreen(): HTMLElement {
       : make(
           "p",
           {},
-          `So far you caught ${again.caught} of ${again.planted}, and at least 80% are needed. ${again.blocks === 1 ? "One block comes" : `${again.blocks} blocks come`} again, with other mistakes.`,
+          `You caught ${again.caught} of ${again.planted} so far, and at least 80% are needed. So the blocks where you missed one come again, once, with other mistakes: ${again.screens} messages. Your fixes and unsure answers are kept, and you see them there.`,
+        ),
+    view.fellShort === null
+      ? null
+      : make(
+          "p",
+          {},
+          `${view.fellShort}: fewer than 80% of the planted mistakes were caught in the repeat too, so these labels won't count as checked. Nothing is asked a third time.`,
         ),
     make(
       "div",
@@ -400,25 +426,46 @@ function blockScreen(): HTMLElement {
   );
 }
 
+const SHORT = {
+  caught:
+    "Fewer than 80% of the planted mistakes were caught, in the first round and in the repeat. So the labels don't count as checked.",
+  dropped:
+    "More than 5% of the messages were left out as unsure. That means the wording needs work, so the labels don't count as checked.",
+};
+
 function doneScreen(): HTMLElement {
   const { finished } = view;
+  if (finished === null) return startScreen();
+  const { caught, planted, byUnsure, repeat } = finished;
+  const unsure = byUnsure === 0 ? "" : `, ${byUnsure} of them by "unsure"`;
   return make(
     "main",
     { className: "sheet" },
-    make("h1", {}, "All done"),
-    ...(finished === null
-      ? []
-      : [
-          make(
-            "dl",
-            { className: "list" },
-            ...entryOf(String(finished.right), "labels were right"),
-            ...entryOf(String(finished.corrected), "were fixed"),
-            ...entryOf(String(finished.dropped), "were unsure and are left out"),
-            ...entryOf(`${finished.caught} of ${finished.planted}`, "planted mistakes were caught"),
-          ),
-        ]),
-    make("p", {}, `Your answers are in ${view.file}. You can close this page.`),
+    make(
+      "h1",
+      {},
+      finished.isChecked ? "All done" : "The check is finished, but it didn't reach the bar",
+    ),
+    ...finished.short.map((why) => make("p", {}, SHORT[why])),
+    make(
+      "dl",
+      { className: "list" },
+      ...entryOf(String(finished.right), "labels were right"),
+      ...entryOf(String(finished.corrected), "were fixed"),
+      ...entryOf(String(finished.dropped), "were unsure and are left out"),
+      ...entryOf(
+        `${caught} of ${planted}`,
+        `planted mistakes were caught${repeat === null ? "" : " in the first round"}${unsure}`,
+      ),
+      ...(repeat === null
+        ? []
+        : entryOf(`${repeat.caught} of ${repeat.planted}`, "were caught in the repeat")),
+    ),
+    make(
+      "p",
+      {},
+      `Your answers are saved in ${view.file}${finished.isChecked ? "" : ", and none of them is lost"}. You can close this page.`,
+    ),
   );
 }
 
@@ -468,47 +515,73 @@ async function sending(work: () => Promise<void>) {
   if (busy) return;
   busy = true;
   try {
+    notice = "";
     await work();
-    status.textContent = "";
+    status.textContent = notice;
   } catch (error) {
     const stopped = error instanceof TypeError;
     status.textContent = stopped
-      ? "Not saved: the program has stopped. Earlier answers are safe. Start it again with npm run check, and use the page that opens."
+      ? "This may not be saved: the program has stopped. Earlier answers are safe. Start it again with npm run check, and use the page that opens."
       : `Not saved: ${(error as Error).message}`;
   } finally {
     busy = false;
   }
 }
 
+interface Refused {
+  problem?: string;
+  warning?: string;
+  outdated?: true;
+  view: View;
+}
+
+const place = () => (view.summary !== null ? "block" : view.item === null ? "done" : "read");
+
+/** Another tab, or a reply that never came, has moved on from what this page shows. */
+function catchUp(now: View) {
+  view = now;
+  show(place());
+  notice = "This page was out of date, so that key did nothing. It now shows where you are.";
+}
+
 const answer = (verdict: "right" | "fixed" | "unsure") =>
   sending(async () => {
     const { item } = view;
     if (item === null) return;
-    const body = {
+    const reply = await ask("/answer", {
+      version: view.version,
       key: item.key,
       verdict,
       seconds: seconds(),
-      ...(verdict === "fixed" ? { draft } : {}),
-    };
-    const reply = await ask("/answer", body);
+      ...(verdict === "fixed" ? { draft, sure } : {}),
+    });
     if (reply.ok) view = reply.body as View;
     else {
-      const refused = reply.body as { problem: string; view: View };
+      const refused = reply.body as Refused;
+      if (refused.outdated) {
+        catchUp(refused.view);
+        return;
+      }
       view = refused.view;
       if (view.item?.key === item.key) {
-        problem = refused.problem;
+        problem = refused.warning ?? refused.problem ?? "";
+        sure = refused.warning !== undefined;
         draw();
         return;
       }
     }
-    show(view.summary === null ? (view.item === null ? "done" : "read") : "block");
+    show(place());
   });
 
 const undo = () =>
   sending(async () => {
     if (!view.canUndo) return;
-    view = (await ask("/undo", {})).body as View;
-    show("read");
+    const reply = await ask("/undo", { version: view.version });
+    if (!reply.ok) catchUp((reply.body as Refused).view);
+    else {
+      view = reply.body as View;
+      show("read");
+    }
   });
 
 function toggleSender() {
@@ -522,9 +595,9 @@ function startEdit() {
   words = view.item;
   field = "direction";
   entry = 0;
-  problem = "";
   screen = "edit";
-  draw();
+  // A value that isn't at its place in the message is not in the draft, so the sentence may change.
+  void changed();
 }
 
 function stopEdit() {
@@ -537,6 +610,7 @@ let previews = 0;
 /** Show the change at once, and the new sentence when the server has read it. */
 async function changed() {
   problem = "";
+  sure = false;
   draw();
   previews += 1;
   const own = previews;
@@ -620,8 +694,14 @@ function removeEntry() {
   void changed();
 }
 
+/** The key as on an English keyboard. One set to Hindi sends other letters from the same keys. */
+function nameOf({ key: name, code }: KeyboardEvent): string {
+  if (/^[ -~]+$/.test(name) && !["Process", "Unidentified", "Dead"].includes(name)) return name;
+  return code === "Equal" ? "=" : code.replace(/^(?:Key|Digit)/, "");
+}
+
 function editKey(item: ItemView, event: KeyboardEvent): boolean {
-  const name = event.key;
+  const name = nameOf(event);
   const row = FIELDS.find(({ key: letter }) => letter === name.toUpperCase());
   const direction = DIRECTIONS[Number(name) - 1];
   if (name === "Enter") {
@@ -646,6 +726,11 @@ function editKey(item: ItemView, event: KeyboardEvent): boolean {
 document.addEventListener("keydown", (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey || view === undefined) return;
   const { item } = view;
+  if (event.key === "Enter" && event.target instanceof HTMLButtonElement) {
+    // The browser presses the button that has the focus, which can be another than the main one.
+    if (event.repeat) event.preventDefault();
+    return;
+  }
   if (screen === "edit" && item !== null) {
     if (editKey(item, event)) event.preventDefault();
     return;
@@ -663,7 +748,7 @@ document.addEventListener("keydown", (event) => {
     },
     edit: {},
   }[screen];
-  const action = actions[event.key.toUpperCase()];
+  const action = actions[nameOf(event).toUpperCase()];
   if (action === undefined) return;
   event.preventDefault();
   // A key that is held down must not answer one message after another.
@@ -673,5 +758,5 @@ document.addEventListener("keydown", (event) => {
 
 void sending(async () => {
   view = (await ask("/state")).body as View;
-  show(view.summary === null ? (view.item === null ? "done" : "start") : "block");
+  show(view.summary === null && view.item !== null ? "start" : place());
 });

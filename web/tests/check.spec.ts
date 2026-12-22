@@ -2,14 +2,16 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
-import { readLines } from "../../src/check/log.ts";
-import { screens } from "../../src/check/queue.ts";
+import { appendLines, readLines } from "../../src/check/log.ts";
+import { isHindi, nextItem, screens } from "../../src/check/queue.ts";
 import { type Running, startServer } from "../../src/check/server.ts";
-import type { Check, ToCheck } from "../../src/check/types.ts";
+import { giveAnswer, keyOf, replay } from "../../src/check/session.ts";
+import type { Check, Line, ToCheck } from "../../src/check/types.ts";
 import { DEV_SEED } from "../../src/messages/build.ts";
 import { DEV_FAMILIES } from "../../src/messages/families/dev/index.ts";
 
-const all = screens({ families: DEV_FAMILIES, seed: DEV_SEED });
+const source = { families: DEV_FAMILIES, seed: DEV_SEED };
+const all = screens(source);
 const CACHE = join(import.meta.dirname, "..", "..", ".cache");
 
 interface Opened {
@@ -17,12 +19,15 @@ interface Opened {
   answers: () => Check[];
 }
 /** The page with a folder of its own for the answers. Fails if anything is asked of another address. */
-const test = base.extend<{ opened: Opened }>({
+const test = base.extend<{ opened: Opened; earlier: Line[] }>({
+  /** Answers from before the page is opened. */
+  earlier: [[], { option: true }],
   // Always started, also for a test that never looks at the answers.
   opened: [
-    async ({ page }, use) => {
+    async ({ page, earlier }, use) => {
       mkdirSync(CACHE, { recursive: true });
       const folder = mkdtempSync(join(CACHE, "check-page-"));
+      appendLines(join(folder, "dev.checks.jsonl"), earlier);
       const server = await startServer("dev", { folder });
       const problems: string[] = [];
       page.on("request", (request) => {
@@ -182,6 +187,79 @@ test("a held key or a double press answers one message only", async ({ page, ope
   expect(opened.answers()).toHaveLength(1);
 });
 
+test("Enter presses the button that has the focus", async ({ page, opened }) => {
+  await begin(page);
+  await look(page);
+  await page.getByRole("button", { name: "Unsure" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(text(page)).toHaveText(all[1]?.text ?? "");
+  expect(opened.answers().map(({ verdict }) => verdict)).toEqual(["unsure"]);
+  await look(page);
+  await page.keyboard.press("e");
+  await page.getByRole("button", { name: "Cancel" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("main")).toHaveClass("read");
+  expect(opened.answers()).toHaveLength(1);
+});
+
+test("the keys work while the keyboard is set to Hindi", async ({ page, opened }) => {
+  await begin(page);
+  await look(page);
+  const press = (key: string, code: string) =>
+    page.evaluate(
+      `document.body.dispatchEvent(new KeyboardEvent("keydown", ${JSON.stringify({ key, code, bubbles: true })}))`,
+    );
+  await press("ा", "KeyE");
+  await expect(page.locator("main")).toHaveClass("edit");
+  await press("ल", "KeyN");
+  await expect(page.locator(".field.active")).toContainText("Name");
+  await press("३", "Digit3");
+  await expect(page.locator(".field.active .on")).toContainText("Not a payment");
+  await press("Escape", "Escape");
+  await press("ह", "KeyU");
+  await expect(text(page)).toHaveText(all[1]?.text ?? "");
+  expect(opened.answers().map(({ verdict }) => verdict)).toEqual(["unsure"]);
+});
+
+test("an old tab saves nothing, says so, and catches up", async ({ page, opened, context }) => {
+  await begin(page);
+  const other = await context.newPage();
+  await other.goto(opened.server.url);
+  await begin(other);
+  await look(other);
+  await other.keyboard.press("u");
+  await expect(text(other)).toHaveText(all[1]?.text ?? "");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#status")).toContainText("out of date");
+  await expect(text(page)).toHaveText(all[1]?.text ?? "");
+  expect(opened.answers().map(({ verdict }) => verdict)).toEqual(["unsure"]);
+  await look(page);
+  await page.keyboard.press("Enter");
+  await expect(text(page)).toHaveText(all[2]?.text ?? "");
+  await expect(page.locator("#status")).toHaveText("");
+});
+
+test("a balance as the amount needs a second Enter", async ({ page, opened }) => {
+  const index = all.findIndex(({ text: t, gold }) => gold.amountPaise !== null && /\bbal/i.test(t));
+  await begin(page);
+  await goTo(page, index);
+  await look(page);
+  await page.keyboard.press("e");
+  await page.keyboard.press("a");
+  // The balance is the last amount in the message.
+  for (let i = 0; i < 6; i += 1) await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".problem")).toContainText("press Enter again");
+  expect(opened.answers()).toHaveLength(index);
+  await page.keyboard.press("Enter");
+  await expect(text(page)).toHaveText(all[index + 1]?.text ?? "");
+  expect(opened.answers().at(-1)?.verdict).toBe("fixed");
+});
+
+test("the browser is asked not to translate the messages", async ({ page }) => {
+  await expect(page.locator("html")).toHaveAttribute("translate", "no");
+});
+
 test("a reload goes on at the same message", async ({ page }) => {
   await begin(page);
   await goTo(page, 3);
@@ -197,7 +275,7 @@ test("if the program stops, the page says so and stays where it is", async ({ pa
   await look(page);
   await opened.server.close();
   await page.keyboard.press("Enter");
-  await expect(page.locator("#status")).toContainText("Not saved");
+  await expect(page.locator("#status")).toContainText("may not be saved");
   await expect(text(page)).toHaveText(all[0]?.text ?? "");
   expect(opened.answers()).toEqual([]);
 });
@@ -225,3 +303,73 @@ for (const width of [1440, 390]) {
     }
   });
 }
+
+/** A reader who misses every mistake outside Hindi. Stops with `left` messages to go, or at the repeat. */
+function careless(left: number | "repeat"): Line[] {
+  const log: Line[] = [];
+  for (;;) {
+    const { messages, checks } = replay(source, log);
+    const item = nextItem(messages, checks);
+    if (item === null || messages.length - checks.length === left) return log;
+    if (left === "repeat" && item.message.repeat) return log;
+    const verdict = isHindi(item.message) && item.message.planted ? "unsure" : "right";
+    const added = giveAnswer(source, log, { key: keyOf(item), verdict, seconds: 5 }, "2026-12-23");
+    if (!Array.isArray(added)) throw new Error("refused");
+    log.push(...added);
+  }
+}
+
+test.describe("blocks that come again", () => {
+  const log = careless("repeat");
+  const { messages } = replay(source, log);
+  const again = messages.filter(({ repeat }) => repeat);
+  const [fixed, unsure] = again.filter(
+    ({ planted, gold }) => !planted && gold.direction !== "none",
+  );
+  // Two of the first answers were a fix and an unsure.
+  const earlier = log.map((line): Line => {
+    if (!("messageId" in line)) return line;
+    if (line.messageId === unsure?.id) return { ...line, verdict: "unsure" };
+    if (line.messageId !== fixed?.id) return line;
+    return { ...line, verdict: "fixed", fix: { ...fixed.gold, amountPaise: 12_300 } };
+  });
+  test.use({ earlier });
+
+  test("show the earlier fix and unsure answer, and Enter keeps the fix", async ({
+    page,
+    opened,
+  }) => {
+    await expect(page.locator("main")).toContainText("come again, once");
+    await look(page);
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".top")).toContainText("Repeat block 1 of");
+    for (const message of again.slice(0, again.indexOf(unsure as ToCheck) + 1)) {
+      await expect(text(page)).toHaveText(message.text);
+      const note = page.locator(".before");
+      if (message === fixed) {
+        await expect(note).toContainText("You fixed this label");
+        await expect(said(page)).toContainText("Rs 123");
+      } else if (message === unsure) await expect(note).toContainText("You were unsure");
+      else await expect(note).toHaveCount(0);
+      await look(page);
+      await page.keyboard.press("Enter");
+    }
+    await expect.poll(() => opened.answers().at(-1)?.messageId).toBe(unsure?.id);
+    const kept = opened.answers().find((c) => c.repeat && c.messageId === fixed?.id);
+    expect(kept).toMatchObject({ verdict: "fixed", fix: { amountPaise: 12_300 } });
+  });
+});
+
+test.describe("a check that falls short", () => {
+  test.use({ earlier: careless(1) });
+  test("says plainly that it is finished and didn't reach the bar", async ({ page }) => {
+    await expect(page.locator("h1")).toHaveText("Welcome back");
+    for (let i = 0; i < 3; i += 1) {
+      await look(page);
+      await page.keyboard.press("Enter");
+    }
+    await expect(page.locator("h1")).toContainText("didn't reach the bar");
+    await expect(page.locator("main")).not.toContainText("All done");
+    await expect(page.locator("main")).toContainText("in the repeat");
+  });
+});
