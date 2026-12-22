@@ -15,6 +15,8 @@ they can't be compared. This project aims to:
 2. count a message as right only if every part is right, and show how uncertain each score is;
 3. let anyone try the tools on their own message in a page that sends it nowhere.
 
+[The label guide](docs/LABEL_GUIDE.md) gives the rules for a right answer, including the hard cases.
+
 If existing tools turn out to be good enough, this page will say so.
 
 ## What it can't show

@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { accountDigits, nameKey, toPaise } from "../src/core/normalise.ts";
 
@@ -72,7 +72,7 @@ describe("accountDigits", () => {
     ["4521", "4521"],
     ["XX4521", "4521"],
     ["A/c **521.", "521"],
-    ["1234 5678 9012 4521", "4521"],
+    ["XXXX 5678 9012 4521", "4521"],
     ["5012345674521", "5012345674521"],
     ["12XX34", "34"],
     ["XX४५२१", "4521"],

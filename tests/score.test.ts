@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { clusterInterval } from "../src/core/bootstrap.ts";
 import { counterpartyOverlap, scoreMessage } from "../src/core/score.ts";
@@ -100,7 +100,7 @@ describe("counterparty forms", () => {
     ["Swiggy@ExampleBank.", "right"],
     ["Swiggy Instamart", "wrong"],
     ["Swigg", "wrong"],
-    ["swiggy@other", "wrong"],
+    ["swiggy@exampleshop", "wrong"],
   ])("%s is %s", (counterparty, result) => {
     expect(scoreMessage(gold(), reading({ counterparty })).fields.counterparty).toBe(result);
   });
