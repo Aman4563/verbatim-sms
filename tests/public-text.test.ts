@@ -11,7 +11,10 @@ describe("public text", () => {
     ["HTML heading", '<h1 align="center">\nGPT-5\n</h1>\n\nText.'],
     ["underlined heading", "Llama\n===\n\nText."],
     ["first paragraph", "# One\n\nRuns on\nDeepSeek.\n\nMore."],
-    ["first paragraph after a badge and a quote", "# One\n\n![CI](b.svg)\n\n> Status\n\nBy OpenAI."],
+    [
+      "first paragraph after a badge and a quote",
+      "# One\n\n![CI](b.svg)\n\n> Status\n\nBy OpenAI.",
+    ],
     ["a published SMS model", "# IndicFin-Edge on a phone\n\nText."],
   ])("a model brand is rejected in: %s", (_, text) => {
     expect(check(text)).toHaveLength(1);
