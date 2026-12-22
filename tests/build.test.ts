@@ -120,6 +120,36 @@ describe("labels sit in the text", () => {
     expect(span?.start).toBe("Swiggy Zomato ".length);
   });
 
+  /** Sums of money that a message quotes but that nobody paid. */
+  const TRAPS = "available,balance,charge,limit,low,minimum,oldLimit,part".split(",");
+
+  test("no balance, limit, minimum, or charge still to come is accepted as the amount", () => {
+    const seen = new Set<string>();
+    for (const family of DEV_FAMILIES) {
+      for (let i = 0; i < PER_FAMILY; i += 1) {
+        const { message, slots } = fill(family, DEV_SEED, i);
+        for (const trap of slots.filter(({ name }) => TRAPS.includes(name))) {
+          seen.add(trap.name);
+          const { gold } = message;
+          const inTrap = (gold.spans.amountPaise ?? []).filter(
+            ({ start, end }) => start < trap.end && end > trap.start,
+          );
+          expect(inTrap, message.id).toEqual([]);
+          // A tool that takes it for the payment, and has all the rest right.
+          const { coreExact } = scoreMessage(gold, {
+            direction: gold.direction === "none" ? "debit" : gold.direction,
+            amountPaise: Number(trap.value),
+            accountTail: gold.accountTail[0] ?? null,
+            counterparty: gold.counterparty[0] ?? null,
+            offered: ["direction", "amountPaise", "accountTail", "counterparty"],
+          });
+          expect(coreExact, `${message.id}: ${trap.name}`).toBe(false);
+        }
+      }
+    }
+    expect([...seen].sort()).toEqual(TRAPS);
+  });
+
   test("a misspelt slot stops the build", () => {
     expect(() => build([{ ...example, template: "Paid {amuont}" }], 1)).toThrow("amuont");
     expect(() => build([{ ...example, template: "Paid {amount|roman}" }], 1)).toThrow("roman");
@@ -193,6 +223,8 @@ describe("roots", () => {
       ["en-upi-qr", "hg-upi-sent", "hi-upi-sent"],
       ["en-autopay-done", "hg-autopay-done", "hg-bill-paid", "hi-bill-autopay"],
       ["en-credit-card", "hg-credit-card", "hi-debit-card"],
+      ["en-upi-qr", "en-upi-party-credited"],
+      ["en-upi-received-terse", "en-upi-credit-vpa"],
     ]) {
       expect(new Set(alike.map(rootOf)).size, alike.join()).toBe(1);
     }
@@ -245,12 +277,14 @@ describe("split sizes", () => {
   test("every kind of other message is there, and every message is scored", () => {
     const kinds = new Set(messages.filter((m) => m.gold.direction === "none").map((m) => m.kind));
     expect([...kinds].sort()).toEqual([
+      "balance",
       "bill-due",
       "collect-request",
       "declined",
       "fake-credit",
       "fraud-warning",
       "limit",
+      "low-balance",
       "offer",
       "otp",
       "reversal-pending",

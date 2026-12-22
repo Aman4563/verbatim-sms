@@ -2,7 +2,8 @@
  * The counts that the pages give, worked out from the families. A page holds each between
  * `<!-- counts:NAME -->` and `<!-- /counts -->`, and `npm run dev-set` writes them there.
  */
-import { type Family, PER_FAMILY } from "../src/messages/build.ts";
+import { clusterInterval, intervalRows } from "../src/core/bootstrap.ts";
+import { build, DEV_SEED, type Family, PER_FAMILY } from "../src/messages/build.ts";
 import { nothing } from "../src/messages/slots.ts";
 
 const LANGS = [
@@ -20,6 +21,13 @@ function table(rows: string[][]): string {
     `| ${cells.map((cell, i) => cell.padEnd(widths[i] ?? 0)).join(" | ")} |`;
   const [head = [], ...body] = rows;
   return [line(head), line(widths.map((width) => "-".repeat(width))), ...body.map(line)].join("\n");
+}
+
+/** The interval of a tool that reads every message right, which depends only on the roots. */
+function perfect(families: Family[]): string {
+  const right = build(families, DEV_SEED).map((message) => ({ message, value: 1 }));
+  const { low } = clusterInterval(intervalRows(right, "root"));
+  return `${(100 * low).toFixed(1)}%`;
 }
 
 const rootsOf = (families: Family[]) => new Set(families.map(({ root }) => root)).size;
@@ -52,7 +60,7 @@ export function countBlocks(families: Family[]): Record<string, string> {
         }),
       ],
     )}`,
-    independent: `The ${families.length} wordings count as ${rootsOf(families)} independent ones. English and Hinglish together have ${rootsOf(both)}.`,
+    independent: `The ${families.length} wordings count as ${rootsOf(families)} independent ones. English and Hinglish together have ${rootsOf(both)}. So even a tool that reads every one of those right gets an interval of ${perfect(both)} to 100%.`,
     roots: `${table([
       ["Root", ...LANGS.map(([, name]) => name)],
       ...shared.map(([root, group]) => [`\`${root}\``, ...LANGS.map(([lang]) => ids(group, lang))]),

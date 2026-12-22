@@ -47,7 +47,7 @@ offers, fraud warnings, fake credits and the like.
 
 <!-- counts:independent -->
 
-The 72 wordings count as 49 independent ones. English and Hinglish together have 47.
+The 72 wordings count as 49 independent ones. English and Hinglish together have 47. So even a tool that reads every one of those right gets an interval of 90.0% to 100%.
 
 <!-- /counts -->
 
@@ -57,6 +57,10 @@ Some wordings say the same in two or three languages, or nearly so, and interval
 
 All messages in the benchmark are invented. The scores will not say how a tool does on a real inbox.
 Payment IDs, phone numbers and links have made-up endings, which is less realistic.
+
+**The everyday wordings may resemble real alerts.** After the first 300 messages, and before any tool ran,
+12 families were added with phrases that banks use all the time, such as "Avl Bal" and "Not you?". Their
+writer hadn't seen the tools. They follow the common style, so a real alert may read much the same.
 
 **Senders are plausible, not verified.** We haven't checked the sender name of each bank.
 

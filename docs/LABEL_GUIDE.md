@@ -19,29 +19,38 @@ If the direction is `none`, there is no payment to describe, so the other fields
 
 ## Hard cases
 
-| Message                                                                   | Direction                                       |
-| ------------------------------------------------------------------------- | ----------------------------------------------- |
-| One-time password that quotes an amount                                   | `none`                                          |
-| Declined or failed payment                                                | `none`                                          |
-| Payment that is still to come ("will be debited")                         | `none`                                          |
-| Request to pay                                                            | `none`                                          |
-| Balance, limit, bill due or offer                                         | `none`                                          |
-| Warning about fraud                                                       | `none`                                          |
-| Refund or reversal that has reached the account                           | `credit`                                        |
-| Refund or reversal that is promised or on its way                         | `none`                                          |
-| Failed payment that says money will come back if it was taken             | `none`                                          |
-| Refund that has reached a credit card                                     | `credit`                                        |
-| Fake credit with a visible sign, such as a request to send the money back | `none`                                          |
-| Fake credit that copies a real alert exactly                              | No label, so it is left out of every scored set |
-| Two payments in one message                                               | No label, so it is left out too                 |
+| Message                                                                   | Direction                                        |
+| ------------------------------------------------------------------------- | ------------------------------------------------ |
+| One-time password that quotes an amount                                   | `none`                                           |
+| Declined or failed payment                                                | `none`                                           |
+| Payment that is still to come ("will be debited")                         | `none`                                           |
+| Request to pay                                                            | `none`                                           |
+| Balance, limit, bill due or offer                                         | `none`                                           |
+| Warning about fraud                                                       | `none`                                           |
+| Refund or reversal that has reached the account                           | `credit`                                         |
+| Refund or reversal that is promised or on its way                         | `none`                                           |
+| Failed payment that says money will come back if it was taken             | `none`                                           |
+| Refund that has reached a credit card                                     | `credit`                                         |
+| Payment of a card bill that has reached the card                          | `credit`                                         |
+| Charge that the bank has taken                                            | `debit`                                          |
+| Charge that the bank will take unless something is done                   | `none`                                           |
+| "Your account is debited and NAME is credited"                            | `debit`. It is one payment, seen from both sides |
+| Fake credit with a visible sign, such as a request to send the money back | `none`                                           |
+| Fake credit that copies a real alert exactly                              | No label, so it is left out of every scored set  |
+| Two payments in one message                                               | No label, so it is left out too                  |
 
 An exact copy has no fair answer. The text is the same as a real alert, so nothing in it can show that
 it is fake. A message with two payments has two right answers, and a label holds one.
+"Your account is debited and NAME is credited" isn't such a message: the same money leaves one account and
+reaches the other.
 
 | Message                                                        | Counterparty                                                         |
 | -------------------------------------------------------------- | -------------------------------------------------------------------- |
 | Cash withdrawal at an ATM                                      | None. The machine or its place is not who was paid                   |
 | Interest paid by the bank                                      | None                                                                 |
+| Charge taken by the bank                                       | None. The bank only signs the message                                |
+| Payment of a card bill that has reached the card               | None. The payer is the customer                                      |
+| "Your account is debited and NAME is credited"                 | NAME                                                                 |
 | Cash paid in at a branch                                       | None. The branch is not who paid                                     |
 | Failed payment put back, with no name in the message           | None                                                                 |
 | A shop or brand in Hindi letters, such as "स्विगी"              | As written, or its own Latin name: "Swiggy". Both name the same shop |

@@ -52,6 +52,8 @@ name, and the kind of message.
   customer didn't start them.
 - **Other alerts about a payment take `-T` or `-S` at random.** The same alert is service if it carries
   service information. We don't know how each bank files them.
+- **The 12 families that were added later follow the rule more closely:** `-T` for a payment that the
+  customer just made, `-S` for all else.
 - **Not verified per bank:** the bank's part, such as `HDFCBK`, is written from general knowledge, and we
   confirmed only some. The two letters at the start are drawn at random.
 - **Messages about fraud** have the invented name `EXMPBK` or a phone number. So a tool that trusts only
@@ -61,6 +63,19 @@ name, and the kind of message.
 **Banks.** There are 30. The three that the Reserve Bank calls systemically important are in all our test
 sets. A random draw from the other 27 set 8 apart for a closed test set and 4 for this one. The draw was
 made once and is in the code.
+
+## Everyday wordings, added later
+
+The first 300 messages lacked phrases that Indian banks use all the time: "Avl Bal", "Avl Lmt", "VPA",
+"trf to", "Info:", "Ref No" and "Not you?". A test without them could favour or harm a tool for the wrong
+reason. So 12 families were added, before any tool had been run.
+
+- **Their writer was another AI assistant that had seen no tool**, no tool's files and no list of the tools.
+- **The text was entered exactly as written**, and committed in
+  [`6f95626`](https://github.com/Aman4563/verbatim-sms/commit/6f95626) before the copy check ran on it.
+- **They follow the common style**, written from memory. None was copied on purpose, but a short everyday
+  alert may read much like a real one.
+- **Their templates** are in [`common.ts`](../src/messages/families/dev/common.ts).
 
 ## Copy check
 
@@ -87,7 +102,9 @@ For a while the check also counted values as words, and five more families were 
 was mainly an order of fields that banks commonly use. Moving away from it could have disadvantaged tools
 that expect that order, so these five have their original wording again.
 
-**Result for the present wording: no shared run of 8 real words or more**, in any of these files:
+**Result:** the first 300 messages share no run of 8 real words or more with any of these files. Of the 12
+families added later, two share exactly 8, which is the limit: `en-neft-credit-info` and `en-charge-taken`.
+"A/c" counts as two of the eight. Their writer will reword them.
 
 | Tool                   | Revision   | Files | SHA-256 of all files compared                                      |
 | ---------------------- | ---------- | ----- | ------------------------------------------------------------------ |
