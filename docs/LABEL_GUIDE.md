@@ -14,7 +14,8 @@ How each message is labelled, and what counts as reading it right. The same rule
 If the message also shows the other person's account, that is no answer for the account field.
 
 Payment IDs in our messages use real endings with invented names, such as `trivenitest4821@ybl`: they are not
-meant to belong to anyone, and have real endings because made-up ones look unlike those in real messages.
+meant to belong to anyone, and have real endings because made-up ones changed what some tools read. An ID that
+a message asks the reader to pay always has an invented ending.
 
 A field that the message doesn't give is left empty. The right answer is then to give nothing.
 

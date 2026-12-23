@@ -39,10 +39,11 @@ version and the seed, and CI rebuilds the file byte for byte.
   under `.example`, with a name that hints at no payment, refund or advertisement.
 - **Payment IDs use real endings with invented names.** One is the payee's letters, "test", four random digits
   and a random one of ten common endings, such as `trivenitest4821@ybl`. They are not meant to belong to
-  anyone. The endings are real because made-up ones look unlike those in real messages.
+  anyone. [Why the endings are real](#payment-ids-and-link-names-changed-later).
+- **An ID that a message asks the reader to pay always has an invented ending**, such as `@examplebank`, so
+  that nobody can pay a stranger because of our text. These are the requests to pay and the fake credits.
 - **Messages about fraud name no real bank or shop**, not even as the sender. Their bank is "Unnamed
-  bank", so all of them count as one bank in an interval by bank. The one exception is the ending of a payment
-  ID, which can hold a company's name, such as `@paytm`. It is drawn as in every other message.
+  bank", so all of them count as one bank in an interval by bank.
 
 **Senders.** One looks like `VM-HDFCBK-T`: two letters for the phone network and region, the bank's
 name, and the kind of message.
@@ -146,7 +147,9 @@ changed them, and still without seeing a tool's text:
 
 ## Corrections after the wording was fixed
 
-None of these came from what a tool did, because no tool had been run. Once one has, the wording is closed.
+No wording, amount or label came from what a tool did. The present forms of payment IDs and link names did,
+see [below](#payment-ids-and-link-names-changed-later). No tool had been run on these messages. Once one has,
+the wording is closed.
 
 **From our own second reading:**
 
@@ -193,13 +196,23 @@ None of these came from what a tool did, because no tool had been run. Once one 
 
 ## Payment IDs and link names, changed later
 
-These changed 65 of the 360 messages, and raised the generator version in every row from 3 to 4. Wording,
-amounts, accounts, dates, senders and order stayed the same.
+**Why:** before any tool ran on these messages, we tried the forms on the tools' own documented examples.
+Made-up endings of payment IDs and some link names changed what some tools read, so we changed the forms for
+every tool alike.
 
-| Where                      | Change and reason                                                                                                                                                                                                          |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Payment IDs in 60 messages | The endings were `@examplebank`, `@exampleupi` and `@examplepay`, which look unlike those in real messages. Now they are common real ones, after an invented name with "test" and four digits. 45 labels accept the new ID |
-| Link names in 5 messages   | `kyc-refund` is now `kyc-update`, `cashback-desk` is `gift-desk` and `claim-reward` is `account-check`. A link's name should not hint at a payment, a refund or an advertisement                                           |
+- **The writer knew this.** The assistant that writes the messages had read which tools were affected, and
+  how, when it made the change. The forms had been chosen before that, apart from two link names and the
+  invented endings described next.
+- **An ID that a message asks the reader to pay kept an invented ending.** So invented endings now stand only
+  in messages that are no payment, and a tool that can't read them may do well there for the wrong reason.
+- **65 of the 360 messages changed**, and the generator version in every row went from 3 to 4. Wording,
+  amounts, accounts, dates, senders and order stayed the same. 45 labels follow the new ID.
+
+| Where                      | Change                                                                                                                                                                            |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Payment IDs in 45 messages | From `@examplebank`, `@exampleupi` and `@examplepay` to common real endings, after an invented name with "test" and four digits                                                   |
+| Payment IDs in 15 messages | The same names with "test" and four digits, but still with those invented endings: `en-collect`, `hg-collect` and `en-fake-credit`                                                |
+| Link names in 5 messages   | `kyc-refund` is now `kyc-update`, `cashback-desk` is `service-desk` and `claim-reward` is `account-check`. A link's name must not hint at a payment, a refund or an advertisement |
 
 ## Banks that charge for a low balance
 
