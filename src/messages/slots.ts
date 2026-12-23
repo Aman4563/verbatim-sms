@@ -24,8 +24,8 @@ export interface Slot extends Span {
   /** Paise for money, an ISO date for dates, otherwise the text itself. */
   value: string;
   text: string;
-  /** The Latin name of a shop that the text writes in Hindi letters. */
-  latin?: string;
+  /** The accepted Latin names of a shop that the text writes in Hindi letters. */
+  latin?: readonly string[];
 }
 
 /**
@@ -39,6 +39,8 @@ export interface Scene {
   bank: Bank | null;
   sentOn: string;
   values: Record<string, string>;
+  /** The Latin names that count for the shop. */
+  latin: readonly string[];
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -174,7 +176,7 @@ export function makeScene(
     values["bank.short"] = bank.short;
     values["bank.hi"] = bank.hi;
   }
-  return { bank, sentOn, values };
+  return { bank, sentOn, values, latin: [shop.name, ...(shop.also ?? [])] };
 }
 
 const MONTHS =
@@ -282,8 +284,7 @@ export function fillTemplate(
       const value = (count === undefined ? whole : whole.slice(-Number(count))).normalize("NFC");
       const written = write(name, value, style || undefined).normalize("NFC");
       slot = { name: digits ?? name, value, text: deva ? toDevanagari(written) : written };
-      const latin = scene.values.shop;
-      if (name === "shop.hi" && latin !== undefined) slot.latin = latin;
+      if (name === "shop.hi") slot.latin = scene.latin;
     }
     slots.push({ ...slot, start: text.length, end: text.length + slot.text.length });
     text += slot.text;

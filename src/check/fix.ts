@@ -41,11 +41,13 @@ export function draftOf(gold: Gold, text: string): Draft {
   };
 }
 
-/** The Latin name of each brand that a message can write in Hindi letters. */
+/** The Latin names of each brand that a message can write in Hindi letters. */
 const LATIN = new Map(
   Object.values(SHOPS)
     .flatMap(({ shops }): Named[] => [...shops])
-    .flatMap(({ name, hi }) => (hi === undefined ? [] : [[hi.normalize("NFC"), name] as const])),
+    .flatMap(({ name, hi, also = [] }) =>
+      hi === undefined ? [] : [[hi.normalize("NFC"), [name, ...also]] as const],
+    ),
 );
 
 /** The names that the text gives, then the Latin names of brands among them. */
