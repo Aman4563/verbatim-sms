@@ -8,7 +8,7 @@ declare const madeByToolInput: unique symbol;
  * the type refuses a whole message, and anything that `toolInput` didn't make.
  */
 export interface ToolInput {
-  /** Null in the runs without a sender. */
+  /** Null in the runs without a sender, and if the message came without one. */
   readonly sender: string | null;
   readonly text: string;
   /** Exists only in the types. */
@@ -65,7 +65,8 @@ export interface BothReadings {
 
 export function toolInput(message: Message, { withSender = true } = {}): ToolInput {
   const { sender, text } = message;
-  return Object.freeze({ sender: withSender ? sender : null, text }) as ToolInput;
+  // A blank sender is none at all. A tool would take it for a sender that it doesn't know.
+  return Object.freeze({ sender: withSender && sender !== "" ? sender : null, text }) as ToolInput;
 }
 
 /**
