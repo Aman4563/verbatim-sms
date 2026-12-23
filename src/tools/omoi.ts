@@ -1,9 +1,15 @@
 import type { Tool } from "../core/tool.ts";
-import type { Reading } from "../core/types.ts";
+import type { Field, Reading } from "../core/types.ts";
 import { canBook, classifySender, classifySms } from "./vendor/omoi-sms-parser.js";
 
-type Values = Pick<Reading, "direction" | "amountPaise" | "counterparty">;
-const NOTHING: Values = { direction: "none", amountPaise: null, counterparty: null };
+type Values = Omit<Reading, "accountTail">;
+const OFFERED: Field[] = ["direction", "amountPaise", "counterparty"];
+const NOTHING: Values = {
+  direction: "none",
+  amountPaise: null,
+  counterparty: null,
+  offered: OFFERED,
+};
 
 function read(sender: string | null, text: string): Values {
   // Its readme: only the sender of a bank it knows may record a payment. Without a sender there is nothing
@@ -14,14 +20,24 @@ function read(sender: string | null, text: string): Values {
     case "debit": {
       const { amountCents, merchantRaw } = result.parsed;
       // The amount is in paise, whatever its name says.
-      return { direction: "debit", amountPaise: amountCents, counterparty: merchantRaw };
+      return {
+        ...NOTHING,
+        direction: "debit",
+        amountPaise: amountCents,
+        counterparty: merchantRaw,
+      };
     }
-    // "A debit that came back."
+    // "A debit that came back." It gives the amount and no name.
     case "reversal":
-      return { ...NOTHING, direction: "credit", amountPaise: result.amountCents };
-    // It counts credits and gives no values for them.
+      return {
+        ...NOTHING,
+        direction: "credit",
+        amountPaise: result.amountCents,
+        offered: ["direction", "amountPaise"],
+      };
+    // Its readme: credits are only counted. So it offers no values for them.
     case "credit":
-      return { ...NOTHING, direction: "credit" };
+      return { ...NOTHING, direction: "credit", offered: ["direction"] };
     default:
       return NOTHING;
   }
@@ -34,9 +50,9 @@ export const omoi: Tool = {
   licence: "MIT",
   hostable: true,
   phoneSized: true,
-  offered: ["direction", "amountPaise", "counterparty"],
+  offered: OFFERED,
   claimsHindi: false,
   read({ sender, text }) {
-    return { ...read(sender, text), accountTail: null, offered: this.offered };
+    return { ...read(sender, text), accountTail: null };
   },
 };

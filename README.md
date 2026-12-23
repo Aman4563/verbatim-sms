@@ -56,15 +56,15 @@ Some wordings say the same in two or three languages, or nearly so, and interval
 
 ## The tools
 
-Four open JavaScript tools are connected so far:
+Four open JavaScript tools are connected:
 [transaction-sms-parser](https://github.com/saurabhgupta050890/transaction-sms-parser),
 [omoi-sms-parser](https://github.com/abhirajsinha/omoi-sms-parser),
 [indian-bank-sms-parser](https://github.com/harshsingh-io/indian-bank-sms-parser) and
 [smsledger](https://github.com/safwanpp/smsledger). All run in a browser. They have been tried on their own
-examples, not yet on our messages.
+examples and on small messages in our tests. No tool has been run on the messages in `data/dev.jsonl`.
 
-[How the tools are run](docs/method.md) says how each answer is read, and where our invented payment IDs and links
-trip a tool. We settle that before any tool sees our messages.
+[How the tools are run](docs/method.md) says what each answer is taken to mean, which banks a tool knows, and
+whether our invented values are fair to it. A message that a tool can't read counts as "no payment".
 
 To show what little effort gets, this is measured too, in full:
 

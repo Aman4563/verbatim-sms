@@ -2,13 +2,18 @@
  * The tools behind our adapters. The messages come from the tools' own documentation or are small ones
  * written here. No tool may ever run on our test messages in these tests.
  */
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import lock from "../data/sources.lock.json" with { type: "json" };
 import type { ToolInput } from "../src/core/tool.ts";
 import { FIELDS, type Reading } from "../src/core/types.ts";
-import { ID_ENDINGS, LINKS } from "../src/messages/values.ts";
+import { BANKS, ID_ENDINGS, INVENTED_ENDINGS, LINKS } from "../src/messages/values.ts";
 import { type Tool, tools } from "../src/tools/registry.ts";
+import { ONLY_IN_REPOSITORY } from "../src/tools/smsledger.ts";
+import { createParser } from "../src/tools/vendor/indian-bank-sms-parser.js";
+import { classifySender } from "../src/tools/vendor/omoi-sms-parser.js";
+import { parser as ledger } from "../src/tools/vendor/smsledger.js";
 
 const file = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const byId = (id: string): Tool => {
@@ -76,15 +81,17 @@ describe("what the registry says", () => {
     ]);
   });
   test.each(tools.filter((tool) => tool.id !== "naive"))(
-    "$label is packed from the pinned revision, with its licence",
+    "$label is packed from the pinned revision, unedited and with its licence",
     (tool) => {
-      const source = lock.sources.find(({ name }) => name === tool.label);
-      if (source === undefined) throw new Error(`${tool.label} isn't in the lock file`);
+      const name = tool.label.replace(" (repository version)", "");
+      const source = lock.sources.find((item) => item.name === name);
+      if (source === undefined) throw new Error(`${name} isn't in the lock file`);
       expect(tool.version).toContain(`(${source.revision.slice(0, 8)})`);
       expect(tool.licence).toBe(source.licence);
-      const packed = file(`src/tools/vendor/${tool.label}.js`);
+      const packed = file(`src/tools/vendor/${name}.js`);
+      expect(createHash("sha256").update(packed).digest("hex")).toBe(source.packedSha256);
       const top = packed.slice(0, packed.indexOf("*/"));
-      expect(top).toContain(`${tool.label} at revision ${source.revision}`);
+      expect(top).toContain(`${name} at revision ${source.revision}`);
       expect(top).toMatch(/MIT License\s+Copyright \(c\) \d{4} \S/);
       expect(top).toContain("The above copyright notice and this permission notice shall be");
       expect(packed.length).toBeLessThan(100_000);
@@ -136,6 +143,23 @@ describe("the sender", () => {
   });
 });
 
+test("the method page says how many of our bank senders each tool knows", async () => {
+  const senders = BANKS.map(({ sender }) => `VM-${sender}`);
+  const strict = createParser({ requireKnownSender: true });
+  const known = { omoi: 0, indian: 0, smsledger: 0 };
+  // Only the senders are ours. The text is nothing that a bank would write.
+  for (const sender of senders) {
+    if (classifySender(sender) === "BANK") known.omoi += 1;
+    if ((await strict.parse("x", sender, 0)).ignore_reason === null) known.indian += 1;
+    const result = ledger.parse("x", { sender });
+    if (result.ok || result.reason !== "no_sender_match") known.smsledger += 1;
+  }
+  const page = file("docs/method.md").replace(/\s+/g, " ");
+  expect(page).toContain(
+    `Of our ${senders.length} bank sender names, omoi-sms-parser knows ${known.omoi}, smsledger ${known.smsledger} and indian-bank-sms-parser ${known.indian}.`,
+  );
+});
+
 describe("what each answer is taken to mean", () => {
   test("a message that isn't a payment gives none, whatever the tool calls it", async () => {
     const otp = "123456 is the OTP for your payment of Rs.500.00 at ASHA STORES. Do not share it.";
@@ -146,13 +170,17 @@ describe("what each answer is taken to mean", () => {
     const reading = await read("transaction-sms-parser", "Avl Bal in A/c XX1234 is Rs.500.00");
     expect(reading).toMatchObject({ direction: "none", accountTail: "1234" });
   });
-  test("omoi: a credit comes without values", async () => {
+  test("omoi: a credit comes without values, and none are offered", async () => {
     const text = "Your A/c XX1234 is credited with Rs.5,000.00 by ASHA STORES on 12-07-26.";
-    expect(values(await read("omoi", text))).toEqual(["credit", null, null, null]);
+    const reading = await read("omoi", text);
+    expect(values(reading)).toEqual(["credit", null, null, null]);
+    expect(reading.offered).toEqual(["direction"]);
   });
   test("omoi: a reversal is money that came back", async () => {
     const text = "Rs.500.00 debited from A/c XX1234 at ASHA STORES on 10-Jul has been REVERSED.";
-    expect(values(await read("omoi", text))).toEqual(["credit", 50000, null, null]);
+    const reading = await read("omoi", text);
+    expect(values(reading)).toEqual(["credit", 50000, null, null]);
+    expect(reading.offered).toEqual(["direction", "amountPaise"]);
   });
   test("omoi: a payment ID is cut at the @ by the tool", async () => {
     const text = `Paid Rs.420.50 to ${id("asha", "examplebank")} from A/c XX1234 on 12-07-26.`;
@@ -161,6 +189,10 @@ describe("what each answer is taken to mean", () => {
   test("indian-bank: the payment ID stands in if there is no payee", async () => {
     const text = `Rs.90.00 debited from A/c XX1234 to ${id("asha", "examplebank")} on 12-07-26.`;
     expect((await read("indian-bank", text)).counterparty).toBe(id("asha", "examplebank"));
+  });
+  test("indian-bank: the payee comes before the payment ID if it gives both", async () => {
+    const payee = `ASHA STORES (${id("asha", "examplebank")})`;
+    expect((await read("indian-bank", indianReadme(payee))).counterparty).toBe(payee);
   });
   test("smsledger: the name as the message writes it, not the tidied one", async () => {
     const text = SMSLEDGER_README.replace("SWIGGY", "swiggystores");
@@ -174,6 +206,16 @@ describe("what each answer is taken to mean", () => {
       "1001",
       "ASHA STORES",
     ]);
+    // Results count how many answers rest on them.
+    expect((await read("smsledger", text)).note).toBe(ONLY_IN_REPOSITORY);
+    expect((await read("smsledger", SMSLEDGER_README)).note).toBeUndefined();
+  });
+  test("transaction-sms-parser: a missing value counts as found", async () => {
+    const reading = await read("transaction-sms-parser", "Thank you for the payment");
+    expect(values(reading)).toEqual(["debit", null, null, null]);
+  });
+  test('transaction-sms-parser: a text that ends in "Rs." makes it throw', async () => {
+    await expect(read("transaction-sms-parser", "Your balance is Rs.")).rejects.toThrow(TypeError);
   });
   test("our own tool", async () => {
     const text = "Rs.90.50 debited from A/c XX1234 to ASHA STORES on 12-07-26. Avl Bal Rs.700.00";
@@ -183,70 +225,80 @@ describe("what each answer is taken to mean", () => {
 });
 
 /**
- * Our messages use payment IDs, phone numbers and links that belong to nobody. A tool must read them as it
- * reads real ones, or the benchmark would measure our inventions. Where one doesn't, the test says so.
+ * Our messages use payment IDs, phone numbers and links that are invented. A tool must read them as it reads
+ * others, or the benchmark would measure our inventions. What a tool does with a real ending is its own affair.
  */
 describe("invented values are fair", () => {
-  // The three sentences where the tools' documentation shows a payment ID.
-  const WITH_ID = {
+  const SENTENCES = {
+    // The first three are how the tools' documentation shows a payment ID.
     vpa: (payee: string) =>
       `Rs.250.00 debited from A/c XX1234 on 12-07-26 to VPA ${payee} (UPI Ref No 600000000001)`,
-    plain: (payee: string) => indianReadme(payee),
+    lines: indianReadme,
     credit: (payee: string) =>
       `Credit Alert!\nRs.250.00 credited to HDFC Bank A/c XX1234 on 12-07-26 from VPA ${payee} (UPI 600000000001)`,
+    plain: (payee: string) =>
+      `Rs.250.00 debited from A/c XX1234 to ${payee} on 12-07-26. Ref 600000000001`,
+    send: (payee: string) =>
+      `Rs.250.00 was sent to you by mistake. Please return it to ${payee} today`,
   };
-  const REAL = ["ybl", "okhdfcbank", "oksbi", "paytm"];
-  const names = ["swiggy", "swiggytest", "tarun.beniwal", "tandel47", "5123456789"];
-  const sentences = Object.entries(WITH_ID);
+  const keys = Object.keys(SENTENCES) as (keyof typeof SENTENCES)[];
+  const OUR_NAMES = ["trivenitest4821", "asmatest1070"];
+  const OTHER_NAMES = ["swiggy", "tandel47", "5123456789"];
 
-  /** The reading, with the ID or the part before the @ replaced by a word. */
-  async function shape(tool: string, sentence: (payee: string) => string, payee: string) {
-    const [local = ""] = payee.split("@");
-    const reading = await read(tool, sentence(payee));
-    const name = reading.counterparty?.replace(payee, "ID").replace(new RegExp(`^${local}$`), "ID");
-    return { ...reading, counterparty: name };
+  /** The reading, with the ID or the part before the "@" replaced by a word. */
+  async function shape(tool: string, key: keyof typeof SENTENCES, name: string, ending: string) {
+    const reading = await read(tool, SENTENCES[key](id(name, ending)));
+    return { ...reading, counterparty: reading.counterparty?.replace(name, "NAME") };
   }
 
-  const others = ["omoi", "indian-bank", "smsledger"];
-  test.each(others.flatMap((tool) => sentences.map(([key]) => [tool, key] as const)))(
-    "payment IDs: %s reads ours like real ones (%s)",
+  const cases = tools.flatMap((tool) => keys.map((key) => [tool.id, key] as const));
+  test.each(cases)(
+    'names with "test" and four digits: %s reads them like others (%s)',
     async (tool, key) => {
-      const sentence = WITH_ID[key as keyof typeof WITH_ID];
-      for (const name of names) {
-        const real = await shape(tool, sentence, id(name, REAL[0] ?? ""));
-        for (const ending of [...REAL, ...ID_ENDINGS])
-          expect(await shape(tool, sentence, id(name, ending))).toEqual(real);
-      }
+      for (const ending of [...ID_ENDINGS, ...INVENTED_ENDINGS])
+        for (const ours of OUR_NAMES)
+          for (const other of OTHER_NAMES)
+            expect(await shape(tool, key, ours, ending)).toEqual(
+              await shape(tool, key, other, ending),
+            );
     },
   );
 
-  describe("payment IDs: transaction-sms-parser does NOT read ours like real ones", () => {
-    const counterparty = async (sentence: (payee: string) => string, payee: string) =>
-      (await read("transaction-sms-parser", sentence(payee))).counterparty;
+  const others = cases.filter(([tool]) => tool !== "transaction-sms-parser");
+  test.each(others)("endings: they make no difference to %s (%s)", async (tool, key) => {
+    const without = async (ending: string) => {
+      const reading = await shape(tool, key, "trivenitest4821", ending);
+      return { ...reading, counterparty: reading.counterparty?.replace(ending, "ENDING") };
+    };
+    for (const ending of [...ID_ENDINGS, ...INVENTED_ENDINGS])
+      expect(await without(ending)).toEqual(await without("ybl"));
+  });
 
-    test("it removes every x from a message, and all our endings have one", async () => {
-      for (const ending of REAL)
-        expect(await counterparty(WITH_ID.vpa, id("swiggy", ending))).toBe(id("swiggy", ending));
-      for (const ending of ID_ENDINGS) {
-        expect(ending).toContain("x");
-        const cut = id("swiggy", ending.replaceAll("x", ""));
-        expect(await counterparty(WITH_ID.vpa, id("swiggy", ending))).toBe(cut);
-      }
-      // Real endings with an x fare no better.
-      expect(await counterparty(WITH_ID.vpa, id("swiggy", "axl"))).toBe(id("swiggy", "al"));
-    });
-    test('without the word "VPA" it finds only endings from its own list', async () => {
-      for (const ending of REAL)
-        expect(await counterparty(WITH_ID.plain, id("swiggy", ending))).toBe(id("swiggy", ending));
+  test("endings: transaction-sms-parser fails on some real ones, which is its own fault", async () => {
+    const failsOn = async (key: keyof typeof SENTENCES) => {
+      const failed: string[] = [];
       for (const ending of ID_ENDINGS)
-        expect(await counterparty(WITH_ID.plain, id("swiggy", ending))).toBeNull();
-    });
-    test('real endings with "test" in the name would be fair', async () => {
-      for (const name of ["swiggytest", "testtandel47"])
-        for (const sentence of Object.values(WITH_ID))
-          for (const ending of REAL)
-            expect(await counterparty(sentence, id(name, ending))).toBe(id(name, ending));
-    });
+        if (
+          (await shape("transaction-sms-parser", key, "trivenitest4821", ending)).counterparty !==
+          id("NAME", ending)
+        )
+          failed.push(ending);
+      return failed;
+    };
+    // It removes every "x" from a message.
+    expect(await failsOn("vpa")).toEqual(["okaxis", "axl"]);
+    expect(await failsOn("credit")).toEqual(["okaxis", "axl"]);
+    // Without the word "VPA" it finds only the endings on its list, and "apl" isn't there.
+    expect(await failsOn("plain")).toEqual(["okaxis", "axl", "apl"]);
+    expect(await failsOn("lines")).toEqual(["okaxis", "axl", "apl"]);
+  });
+
+  test("invented endings: a message that says to send money has the same direction with either", async () => {
+    for (const tool of tools)
+      for (const ending of INVENTED_ENDINGS)
+        expect((await shape(tool.id, "send", "trivenitest4821", ending)).direction).toBe(
+          (await shape(tool.id, "send", "trivenitest4821", "ybl")).direction,
+        );
   });
 
   const REAL_PHONES = [["98765", "01234"].join(""), `+91${["98765", "01234"].join("")}`];
@@ -269,35 +321,18 @@ describe("invented values are fair", () => {
     }
   });
 
-  // `none` is right for all of these: nothing was paid.
-  const ASKS = (link: string) => `Rs.250.00 is waiting for you. Open ${link}`;
-  const PAID = (link: string) =>
-    `Rs.250.00 debited from A/c XX1234 on 12-07-26. Not you? Visit ${link}`;
-  const ours = (name: string) => `https://${name}.example/12345`;
-  /** The tools for which a link changes the direction, in either sentence. */
-  async function changedBy(link: string): Promise<string[]> {
-    const changed: string[] = [];
-    for (const tool of tools) {
-      const direction = async (text: string) => (await read(tool.id, text)).direction;
-      for (const sentence of [ASKS, PAID]) {
-        const same =
-          (await direction(sentence(link))) === (await direction(sentence("https://bit.ly/12345")));
-        if (!same && !changed.includes(tool.id)) changed.push(tool.id);
-      }
-    }
-    return changed;
-  }
-  test("links: two of our three names have a word that changes what a tool reads", async () => {
-    expect([...LINKS]).toEqual(["claim-reward", "cashback-desk", "kyc-refund"]);
-    expect(await changedBy(ours("claim-reward"))).toEqual([]);
-    expect(await changedBy(ours("cashback-desk"))).toEqual(["omoi"]);
-    expect(await changedBy(ours("kyc-refund"))).toEqual([
-      "transaction-sms-parser",
-      "omoi",
-      "indian-bank",
-    ]);
-  });
-  test("links: names without such words would be fair", async () => {
-    for (const name of ["kyc-update", "gift-desk"]) expect(await changedBy(ours(name))).toEqual([]);
+  test.each(tools)("links: our names change nothing for $id", async (tool) => {
+    expect([...LINKS]).toEqual(["account-check", "service-desk", "kyc-update"]);
+    const sentences = [
+      (link: string) => `Rs.250.00 is waiting for you. Open ${link}`,
+      (link: string) =>
+        `Rs.250.00 debited from A/c XX1234 on 12-07-26 at ASHA. Not you? Visit ${link}`,
+      (link: string) => `Rs.250.00 credited to your A/c XX1234. Claim at ${link}`,
+    ];
+    for (const sentence of sentences)
+      for (const name of LINKS)
+        expect(await read(tool.id, sentence(`https://${name}.example/12345`))).toEqual(
+          await read(tool.id, sentence("https://bit.ly/12345")),
+        );
   });
 });

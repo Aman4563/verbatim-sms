@@ -165,24 +165,29 @@ describe("behind the guard", () => {
     expect(await safe.read(input)).toEqual(await tool.read(input));
   });
 
-  test.each(tools)("$id reads many messages in a row, with and without the sender", async (tool) => {
-    const safe = guarded(tool);
-    open.push(safe);
-    const warnings: string[] = [];
-    const warned = ({ name }: Error) => warnings.push(name);
-    process.on("warning", warned);
-    for (let i = 1; i <= 15; i += 1) {
-      const sms = {
-        ...message(`Rs.${i}.00 debited from A/c XX1234 on 12-07-26 to ASHA STORES. Ref 600000000001`),
-        sender: "VM-HDFCBK-T",
-      };
-      const readings = await readBothWays(safe, sms);
-      expect(readings).toEqual(await readBothWays(tool, sms));
-      expect(readings.withSender.failed).toBeUndefined();
-      expect(readings.withoutSender.failed).toBeUndefined();
-    }
-    process.off("warning", warned);
-    // Listeners that pile up on a worker make Node warn after ten.
-    expect(warnings).toEqual([]);
-  });
+  test.each(tools)(
+    "$id reads many messages in a row, with and without the sender",
+    async (tool) => {
+      const safe = guarded(tool);
+      open.push(safe);
+      const warnings: string[] = [];
+      const warned = ({ name }: Error) => warnings.push(name);
+      process.on("warning", warned);
+      for (let i = 1; i <= 15; i += 1) {
+        const sms = {
+          ...message(
+            `Rs.${i}.00 debited from A/c XX1234 on 12-07-26 to ASHA STORES. Ref 600000000001`,
+          ),
+          sender: "VM-HDFCBK-T",
+        };
+        const readings = await readBothWays(safe, sms);
+        expect(readings).toEqual(await readBothWays(tool, sms));
+        expect(readings.withSender.failed).toBeUndefined();
+        expect(readings.withoutSender.failed).toBeUndefined();
+      }
+      process.off("warning", warned);
+      // Listeners that pile up on a worker make Node warn after ten.
+      expect(warnings).toEqual([]);
+    },
+  );
 });
