@@ -34,28 +34,32 @@
       "kind": "tool",
       "url": "https://github.com/saurabhgupta050890/transaction-sms-parser",
       "revision": "9626d168970dc1e5175d8e4682e8cd2cb8e198a4",
-      "licence": "MIT"
+      "licence": "MIT",
+      "packedSha256": "dade270e98cae6332781ab4ea66f1e4078d300b88de46844155123057ab1dfa3"
     },
     {
       "name": "omoi-sms-parser",
       "kind": "tool",
       "url": "https://github.com/abhirajsinha/omoi-sms-parser",
       "revision": "7a865eeae0f23abc826bdb783fc7ccc48ca95915",
-      "licence": "MIT"
+      "licence": "MIT",
+      "packedSha256": "854d926991143d3edc087b92b8b28fbdae7edbb7955d190d55c2decc29be1bab"
     },
     {
       "name": "indian-bank-sms-parser",
       "kind": "tool",
       "url": "https://github.com/harshsingh-io/indian-bank-sms-parser",
       "revision": "e5363133cb41d8bf5f0ddf2c1ab1231dade89bb3",
-      "licence": "MIT"
+      "licence": "MIT",
+      "packedSha256": "6738c42c64c098bb0519d1018d30c83ed1a1c4e39d9b2128e1bb35f8e791f3af"
     },
     {
       "name": "smsledger",
       "kind": "tool",
       "url": "https://github.com/safwanpp/smsledger",
       "revision": "4b15e490d5dac4c5f5f3535071b890b046dc74ee",
-      "licence": "MIT"
+      "licence": "MIT",
+      "packedSha256": "ffc162b43d4a535c0d6794bbf0f2487e33e853dbd2d59e00b34d3db8cbb3daee"
     },
     {
       "name": "txnparse",

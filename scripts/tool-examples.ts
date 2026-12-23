@@ -11,7 +11,7 @@
 import { rupeesToPaise } from "../src/core/normalise.ts";
 import type { ToolInput } from "../src/core/tool.ts";
 import type { Reading } from "../src/core/types.ts";
-import { HELPLINE, ID_ENDINGS, LINKS } from "../src/messages/values.ts";
+import { HELPLINE, ID_ENDINGS, INVENTED_ENDINGS, LINKS } from "../src/messages/values.ts";
 import { type Tool, tools } from "../src/tools/registry.ts";
 import { toolSource } from "./tool-source.ts";
 
@@ -166,21 +166,32 @@ const examples: Record<string, Example[]> = {
   ],
 };
 
-/** One kind of value, and what we write in its place. */
+/** One kind of value, what we write in its place, and what to compare it with if not the example itself. */
 interface Swap {
   form: string;
   pattern: RegExp;
   ours: (found: string) => string;
+  other?: (found: string) => string;
 }
 // Some alerts write "spent@" or "withdrawn@" before a place. That is no payment ID.
 const PAYMENT_ID =
   /(?<![\w.-])(?!(?:spent|withdrawn)@)[A-Za-z0-9][\w.-]*@[A-Za-z]{2,}\b(?!\.[a-z])/g;
 const MOBILE = /(?<!\d)(?:\+?91)?[6-9]\d{9}(?!\d)/g;
+const OUR_NAME = "trivenitest4821";
+const ending = (name: string) => (found: string) => `${found.split("@")[0]}@${name}`;
 const swaps: Swap[] = [
-  ...ID_ENDINGS.map((ending) => ({
-    form: `payment ID, @${ending}`,
+  // The name with the same ending in both, so that a change is the fault of our name.
+  ...ID_ENDINGS.map((name) => ({
+    form: `our name, @${name}`,
     pattern: PAYMENT_ID,
-    ours: (found: string) => `${found.split("@")[0]}@${ending}`,
+    ours: () => `${OUR_NAME}@${name}`,
+    other: ending(name),
+  })),
+  // Only the ending. The first ten are real, so a change there is the tool's own.
+  ...[...ID_ENDINGS, ...INVENTED_ENDINGS].map((name) => ({
+    form: `ending alone, @${name}`,
+    pattern: PAYMENT_ID,
+    ours: ending(name),
   })),
   {
     form: "phone number",
@@ -198,14 +209,29 @@ const swaps: Swap[] = [
 const readWith = async (tool: Tool, text: string, sender: string | null): Promise<Reading> =>
   tool.read({ sender, text } as ToolInput);
 
-/** The answer to the first text, with every value that was swapped written as in the second. */
-function swapped(reading: Reading, pairs: [string, string][]): string {
-  const name = pairs.reduce((text, [from, to]) => {
-    if (text.toLowerCase() === from.toLowerCase()) return to;
-    // Omoi gives only the part before the @, which stays.
-    return text.replace(from, to);
-  }, reading.counterparty ?? "");
-  return JSON.stringify({ ...reading, counterparty: name.toLowerCase() });
+/** The reading of a text with some values replaced. In the reading they are written as "#", to compare it. */
+async function readSwapped(
+  tool: Tool,
+  { text, sender }: Example,
+  pattern: RegExp,
+  by: (found: string) => string,
+) {
+  const values: string[] = [];
+  const swap = (part: string) =>
+    part.replace(pattern, (found) => {
+      const value = by(found);
+      values.push(value);
+      return value;
+    });
+  const reading = await readWith(tool, swap(text), sender?.startsWith("+") ? swap(sender) : sender);
+  let name = reading.counterparty?.toLowerCase() ?? null;
+  for (const value of values) {
+    // Omoi gives only the part of an ID before the "@".
+    const [local = ""] = value.split("@");
+    if (name === local.toLowerCase()) name = "# before the @";
+    name = name?.replace(value.toLowerCase(), "#") ?? null;
+  }
+  return { found: values.length, reading: JSON.stringify({ ...reading, counterparty: name }) };
 }
 
 for (const tool of tools.filter(({ id }) => id in examples)) {
@@ -222,25 +248,20 @@ for (const tool of tools.filter(({ id }) => id in examples)) {
   console.log(`${tool.label}: ${list.length - wrong.length} of ${list.length} as documented`);
   for (const name of wrong) console.log(`  differs: ${name}`);
 
-  for (const { form, pattern, ours } of swaps) {
+  let changes = 0;
+  for (const { form, pattern, ours, other = (found: string) => found } of swaps) {
     let tried = 0;
     const changed: string[] = [];
-    for (const { name, text, sender } of list) {
-      const pairs: [string, string][] = [];
-      const swap = (part: string) =>
-        part.replace(pattern, (found) => {
-          pairs.push([found, ours(found)]);
-          return ours(found);
-        });
-      const newText = swap(text);
-      const newSender = sender?.startsWith("+") ? swap(sender) : sender;
-      if (pairs.length === 0) continue;
+    for (const example of list) {
+      const before = await readSwapped(tool, example, pattern, other);
+      if (before.found === 0) continue;
       tried += 1;
-      const before = swapped(await readWith(tool, text, sender), pairs);
-      const after = swapped(await readWith(tool, newText, newSender), []);
-      if (before !== after) changed.push(name);
+      const after = await readSwapped(tool, example, pattern, ours);
+      if (before.reading !== after.reading) changed.push(example.name);
     }
+    changes += changed.length;
     const result = tried === 0 ? "no example has one" : `${changed.length} of ${tried} change`;
     console.log(`  ${form}: ${result}${changed.length > 0 ? ` (${changed.join("; ")})` : ""}`);
   }
+  if (wrong.length > 0 || changes > 0) process.exitCode = 1;
 }

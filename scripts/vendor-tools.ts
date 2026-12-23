@@ -3,6 +3,8 @@
  * revision. Nothing in them is edited: packing joins the files, removes the types, the comments and what isn't
  * used, and puts the licence at the top.
  *
+ * The SHA-256 of each packed file goes into data/sources.lock.json, and a test compares it with the file.
+ *
  * Usage: node scripts/vendor-tools.ts [--check]
  *   --check  compare the packed files with a new build instead of writing them
  */
@@ -82,15 +84,23 @@ async function pack(name: string, entry: string): Promise<string> {
 
 if (import.meta.main) {
   const check = process.argv.includes("--check");
+  const lockPath = new URL("../data/sources.lock.json", import.meta.url);
+  const lock = JSON.parse(readFileSync(lockPath, "utf8")) as {
+    sources: { name: string; packedSha256?: string }[];
+  };
   for (const [name, entry] of Object.entries(ENTRIES)) {
     const packed = await pack(name, entry);
     const path = new URL(`../src/tools/vendor/${name}.js`, import.meta.url);
-    if (!check) writeFileSync(path, packed);
-    else if (readFileSync(path, "utf8") !== packed) {
+    const hash = createHash("sha256").update(packed).digest("hex");
+    const source = lock.sources.find((item) => item.name === name);
+    if (!check) {
+      writeFileSync(path, packed);
+      if (source !== undefined) source.packedSha256 = hash;
+    } else if (source?.packedSha256 !== hash || readFileSync(path, "utf8") !== packed) {
       console.log(`${name}: differs from a new build`);
       process.exitCode = 1;
     }
-    const hash = createHash("sha256").update(packed).digest("hex");
     console.log(`${name}: ${Buffer.byteLength(packed)} bytes, sha256 ${hash}`);
   }
+  if (!check) writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
 }
