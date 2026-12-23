@@ -198,7 +198,7 @@ All choices were made before either tool saw our messages.
   we use the general rules. This code belongs to the iPhone app and not to parser-core. **Ours** to use it. Its Android app
   goes straight to the general rules. We compared the two on the
   272 payments in Indian rupees among its samples, without their senders. Looking for the bank gave the same four fields
-  as with the sender for 251, and the general rules alone for 84.
+  as with the sender for 251, and the general rules alone for 85.
 - `INCOME` is `credit`. `EXPENSE`, `CREDIT` (a purchase with a credit card) and `INVESTMENT` are `debit`, as the
   app counts them.
 - `TRANSFER` has no direction of its own. **Ours:** it is `credit` if a card receives it, which is a paid card bill, and

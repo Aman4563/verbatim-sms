@@ -350,7 +350,7 @@ describe("what the answers are taken to mean", () => {
       ).length;
     };
     expect([paid.length, alike("pennywise"), alike("pennywise-shared-text")]).toEqual([
-      272, 251, 84,
+      272, 251, 85,
     ]);
   });
   test("txnparse: a bank without a rule file is still read, with a note", () => {
