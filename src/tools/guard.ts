@@ -21,10 +21,10 @@ export interface GuardedTool extends Tool {
 }
 
 /** Loading isn't part of a tool's time. A tool that can't be loaded is our mistake, so it stops the run. */
-function start(module: string, id: string): Promise<Running> {
+function start(module: string, id: string, silent = false): Promise<Running> {
   return new Promise((resolve, reject) => {
     const running: Running = {
-      worker: new Worker(WORKER, { workerData: { module, id } }),
+      worker: new Worker(WORKER, { workerData: { module, id }, stdout: silent, stderr: silent }),
       gone: false,
       used: false,
     };
@@ -38,6 +38,10 @@ function start(module: string, id: string): Promise<Running> {
       running.gone = true;
       reject(new SetupError(`the worker for ${id} stopped before it was ready`));
     });
+    if (silent) {
+      running.worker.stdout.resume();
+      running.worker.stderr.resume();
+    }
     running.worker.once("message", () => resolve(running));
   });
 }
@@ -66,7 +70,10 @@ function ask({ worker }: Running, input: ToolInput, limitMs: number): Promise<Re
  * The same tool in a thread of its own. A pattern that never ends blocks the thread it runs in, so a timer
  * beside it would never fire. `module` is the file that lists the tool under `tools`.
  */
-export function guarded(tool: Tool, { module = REGISTRY, limitMs = LIMIT_MS } = {}): GuardedTool {
+export function guarded(
+  tool: Tool,
+  { module = REGISTRY, limitMs = LIMIT_MS, silent = false } = {},
+): GuardedTool {
   let running: Running | undefined;
   // One message at a time, so that each has the whole limit for itself.
   let turn: Promise<unknown> = Promise.resolve();
@@ -76,7 +83,7 @@ export function guarded(tool: Tool, { module = REGISTRY, limitMs = LIMIT_MS } = 
     running = undefined;
   };
   const read = async (input: ToolInput): Promise<Reading> => {
-    if (running === undefined || running.gone) running = await start(module.href, tool.id);
+    if (running === undefined || running.gone) running = await start(module.href, tool.id, silent);
     const { used } = running;
     const answer = await ask(running, input, limitMs);
     running.used = true;

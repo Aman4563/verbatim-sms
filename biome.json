@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!src/tools/vendor/*.js"]
+    "includes": ["**", "!src/tools/vendor/*.js", "!results"]
   },
   "formatter": {
     "indentStyle": "space",

@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, test } from "vitest";
 import { toolSource } from "../../scripts/tool-source.ts";
+import { ENTRIES } from "../../src/bench/tools.ts";
 import type { ToolInput } from "../../src/core/tool.ts";
 import type { Reading } from "../../src/core/types.ts";
 import { BANKS } from "../../src/messages/values.ts";
@@ -385,6 +386,12 @@ test("the method page says how many of our bank senders each tool knows", () => 
     `txnparse has rules for ${rules.length}: ${names(rules)}.`,
   ])
     expect(page).toContain(sentence);
+  // The report splits its results by these lists. Both endings are tried in a run, so the longer list counts.
+  for (const [id, banks] of [
+    ["pennywise", s],
+    ["txnparse", rules],
+  ] as const)
+    expect(ENTRIES.find(({ info }) => info.id === id)?.info.knownBanks).toEqual(banks);
 });
 
 describe("locked down", () => {

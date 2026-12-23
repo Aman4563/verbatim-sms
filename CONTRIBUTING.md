@@ -42,6 +42,26 @@ Then read the first message of the family and write its answer into `tests/readi
 looking at the built label.
 A new name also goes into `tests/names.test.ts`.
 
+The wording is closed, because tools have read it. A run refuses messages with another hash than the one in
+`data/dev.sha256`.
+
+## Running the benchmark
+
+```sh
+npm run outside-sets
+npm run jvm-image
+npm run bench
+npm run bench -- --late
+npm run report
+```
+
+The second command needs Docker. `npm run bench` saves after every message, so it can be stopped and started again.
+`--set`, `--tool` and `--limit` run a part of it. `--late` reads messages once more that failed only by the time limit, and
+refuses on a busy computer. CI repeats the report with `npm run report -- --check`.
+
+Read an answer only to compare it with the label guide. A mistake in an adapter may be fixed, and that tool then runs again
+from the start with `--fresh`. Never change a message or a label because of what a tool made of it.
+
 ## Checking the labels
 
 `npm run check -- dev` opens a page on your own computer that shows one message and its label at a time.
@@ -63,6 +83,9 @@ sender. Wrap the tool in `guarded` from `src/tools/guard.ts` first, so that a ha
 `src/tools/vendor` that ends in `.js`. `npm run tool-examples` runs the tools on the examples in their own files. Both
 download from GitHub once and keep the files in `.cache/`. If that fails, `npm run vendor-tools -- --check` and
 `npm run tool-examples` warn and leave the tool out, but a packed file with a wrong SHA-256 still fails.
+
+To measure it, add an entry to `src/bench/tools.ts`: its facts, how it starts, and the files that decide what it answers.
+That holds for a small model too. The report takes everything else from the results.
 
 **Never run a tool on our messages to try something.** Test an adapter with the tool's documented examples and small
 messages of your own. Write down in [docs/method.md](docs/method.md) what each answer is taken to mean.

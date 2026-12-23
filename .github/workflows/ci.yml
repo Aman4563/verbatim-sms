@@ -67,6 +67,7 @@ jobs:
       - run: npm test
       - run: npm run scan
       - run: npm run dev-set -- --check
+      - run: npm run report -- --check
       - run: npm run vendor-tools -- --check
       - run: npm run tool-examples
 

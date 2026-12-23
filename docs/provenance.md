@@ -96,8 +96,8 @@ reason. So 12 families were added, before any tool had been run.
 
 The wording was fixed in commit
 [`48e5287`](https://github.com/Aman4563/verbatim-sms/commit/48e528724be7ce00112300e83e38e298aeefc76b), with
-the check itself. Only then were the tools' files downloaded, on 2026-12-23. **No tool has been run on
-these messages.**
+the check itself. Only then were the tools' files downloaded, on 2026-12-23. No tool had been run on
+these messages.
 
 **Rule:** no message may share 8 or more real words in a row with a public file of a tool that we test.
 Amounts, dates, names and other values may stand between the words, but don't count. One value may stand
@@ -150,8 +150,9 @@ changed them, and still without seeing a tool's text:
 ## Corrections after the wording was fixed
 
 No wording, amount or label came from what a tool did. The present forms of payment IDs and link names did,
-see [below](#payment-ids-and-link-names-changed-later). No tool had been run on these messages. Once one has,
-the wording is closed.
+see [below](#payment-ids-and-link-names-changed-later). No tool had been run on these messages. Since
+then the JavaScript tools have, so the wording is closed: a run refuses messages with another hash than the one in
+[`data/dev.sha256`](../data/dev.sha256).
 
 **From our own second reading:**
 

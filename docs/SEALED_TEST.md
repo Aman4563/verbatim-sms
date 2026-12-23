@@ -62,3 +62,7 @@ had run:
 measure, the settings of the interval, the tool to beat and the hash of the checked labels, and only if the files
 still have the published hash. This guards against a mistake, not against somebody who has the files and wants to
 read them. Whoever has them can check them with `npm run seal -- --check`.
+
+`npm run bench` never reads this test, and refuses it by name. `npm run bench -- --open-closed-test` is the one
+command that does. It also needs the opening, exactly the tools and versions that the opening names, the labels with
+the hash in the opening, and the list of alike wordings with the hash above.

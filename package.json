@@ -26,7 +26,9 @@
     "vendor-tools": "node scripts/vendor-tools.ts",
     "tool-examples": "node scripts/tool-examples.ts",
     "outside-sets": "node scripts/outside-sets.ts",
-    "audit": "node scripts/audit.ts"
+    "audit": "node scripts/audit.ts",
+    "bench": "node scripts/bench.ts",
+    "report": "node scripts/report.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
