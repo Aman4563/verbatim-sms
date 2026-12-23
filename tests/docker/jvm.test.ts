@@ -149,6 +149,23 @@ describe("the protocol", () => {
     expect(readings[1]).toMatchObject({ direction: "none", amountPaise: null });
     await tool.close();
   });
+  test.each(jvmTools)(
+    "$label reads a payment without a sender, also if it is blank",
+    async (info) => {
+      const tool = inContainer(info);
+      const read = (sender: string | null) => tool.read({ text: PAID, sender } as ToolInput);
+      const readings = [await read(null), await read(""), await read("  ")];
+      await tool.close();
+      for (const reading of readings) {
+        expect(reading).toMatchObject({
+          direction: "debit",
+          amountPaise: 25000,
+          accountTail: "1234",
+        });
+        expect(reading).toEqual(readings[0]);
+      }
+    },
+  );
   test("a tool that doesn't exist stops the run", () => {
     const { status, stderr } = spawnSync("docker", dockerArguments("nobody"), {
       encoding: "utf8",
@@ -232,6 +249,68 @@ describe("what the answers are taken to mean", () => {
       direction: "debit",
       counterparty: null,
     });
+  });
+  test("PennyWise: which labels of its own samples aren't taken as names", () => {
+    const answers = run("pennywise", of("pennywise"));
+    const count: Record<string, number> = {};
+    for (const { reading } of answers) {
+      const note = (reading as { note?: string } | undefined)?.note ?? "";
+      const label = /its label "(.*)" isn't a name/.exec(note)?.[1];
+      if (label !== undefined && !note.includes("it took the currency"))
+        count[label] = (count[label] ?? 0) + 1;
+    }
+    expect(count).toEqual({
+      "ATM - MAIN STREET BRANCH": 1,
+      "ATM Transaction": 1,
+      "ATM Withdrawal": 1,
+      ATM: 1,
+      "Bank Transfer": 2,
+      "Card XX9239": 1,
+      "Cash Deposit": 5,
+      "Cash Withdrawal": 3,
+      "Cheque Credit": 1,
+      "Debit Card Transaction": 2,
+      "Debit Transaction": 1,
+      Debit: 1,
+      "IMPS Credit": 3,
+      "IMPS Transfer": 7,
+      IMPS: 2,
+      "Interest Credit": 1,
+      Interest: 1,
+      "Internal Transfer": 1,
+      "Loan Recovery": 1,
+      "NEFT Credit": 1,
+      "NEFT Transfer": 2,
+      "RTGS Credit": 1,
+      "RTGS Transfer": 1,
+      Refund: 1,
+      Salary: 2,
+      "Slice Credit": 1,
+      "Standing Instruction": 1,
+      "UPI Payment": 2,
+      "UPI Transaction": 4,
+      "UPI Transfer to XX0025": 1,
+      "UPI Transfer to XX1465": 1,
+      "UPI Transfer to XX9999": 1,
+      "UPI Transfer": 2,
+    });
+    expect(Object.values(count).reduce((sum, times) => sum + times)).toBe(57);
+  });
+  test("PennyWise: the name is taken out of Indian Overseas Bank's name and payment ID", () => {
+    const id = "trivenitest4821@ybl";
+    const by = (from: string) =>
+      read(
+        "pennywise",
+        `Your a/c no. XXXXX1234 is credited by Rs.250.00 on 2026-07-12 from ${from}(UPI Ref no 600000000001).-IOB`,
+        "VM-IOBCHN-S",
+      );
+    expect(by(`ASHA NAIR-${id}`)).toMatchObject({
+      direction: "credit",
+      amount: "250",
+      counterparty: "ASHA NAIR",
+    });
+    expect(by(id)?.counterparty).toBe(id);
+    expect(by("ASHA NAIR")?.counterparty).toBe("ASHA NAIR");
   });
   test("PennyWise: a government sender is read, as in its own samples", () => {
     expect(read("pennywise", PAID, "VM-HDFCBK-G")?.direction).toBe("debit");

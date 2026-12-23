@@ -56,9 +56,15 @@ private val LABELS = """
     Interest
     Interest Credit
     Salary
+    Airtel Payments Bank Transaction
+    Slice Credit
+    Money Transfer
+    LazyPay Repayment
 """.trimIndent().lines().mapTo(HashSet()) { it.lowercase() }
 
 private val LONGER_LABELS = listOf(
+    // For Union Bank. Only written like this, because its own samples have shops called "MERCHANT".
+    Regex("""Merchant"""),
     Regex("""ATM (?:at|-) .+"""),
     Regex("""YONO Cash ATM - .+"""),
     Regex("""Cash Deposit - ATM .+"""),
@@ -70,12 +76,15 @@ private val LONGER_LABELS = listOf(
 /** The rail that two parsers write before a name or a payment ID: "UPI - NAME". */
 private val RAIL = Regex("""^(?:UPI|NEFT) - (?=\S)""")
 
+/** What only the parser for Indian Overseas Bank writes: "UPI - NAME (payment ID)". Either would do, but not both. */
+private val NAME_AND_ID = Regex("""^UPI - (.+) \(\S+[@]\S+\)$""")
+
 /** The name, or null and the label that stands in its place. */
 fun nameOf(merchant: String?): Pair<String?, String?> {
     val name = merchant?.trim().orEmpty()
     return when {
         name.isEmpty() -> null to null
         name.lowercase() in LABELS || LONGER_LABELS.any { it.matches(name) } -> null to name
-        else -> name.replace(RAIL, "") to null
+        else -> (NAME_AND_ID.find(name)?.groupValues?.get(1) ?: name.replace(RAIL, "")) to null
     }
 }

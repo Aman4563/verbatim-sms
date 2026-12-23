@@ -42,6 +42,17 @@ right. The reason is recorded without any text of the message.
 If a tool hangs or crashes after it has read other messages, it gets the message once more in a fresh start, because
 something left over from an earlier one may be the cause. Only a second failure counts.
 
+The 2 seconds are measured by the clock, so a busy computer could fail a good message. **Messages that failed by this
+limit are run once more on a quiet computer** before results are published, and we publish how many there were.
+
+**If something of ours breaks, the run stops.** A tool that doesn't load, or a container that doesn't start, never counts
+as an answer.
+
+**The sender rule.** Our messages give the ending `-T` to payments that the customer starts, but we haven't checked which
+ending each bank really uses, and a tool may accept only `-S`. So every reading with a sender that ends in `-T` is
+repeated with `-S` in its place, for every tool, and **the better result counts**. This holds for our messages and for
+other people's payment messages alike. A sender without an ending stays as it is.
+
 The 2 seconds are kept by running the tool in a thread of its own, which works in Node only. **A web page has no
 protection against a hang:** a tool that never ends would block the page.
 
@@ -166,13 +177,13 @@ ending. txnparse has rules for 4: Axis Bank, HDFC Bank, ICICI Bank and State Ban
 
 - **The ending matters for two banks.** Our messages give `-T` to payments that the customer starts, as the regulator
   asks, so PennyWise refuses those from Bandhan Bank and Yes Bank. We haven't checked which endings these two banks
-  really use. If it is always `-S`, this is unfair to PennyWise. The results without a sender don't have this problem.
+  really use, so [the sender rule](#what-each-tool-gets) repeats such readings with `-S`.
 
 - **PennyWise with a sender** refuses a bank that it doesn't know, as its documentation says. Its app also makes a
   suggestion from general rules for such a message, but saves nothing until the user agrees. **Ours:** a suggestion isn't
   a reading, as with omoi. So with a sender these banks give `none`, and without one the general rules count.
 - **txnparse** never refuses. For a bank without rules it tries its rules for all banks and then general ones. Its
-  readme calls such an answer one to "treat with care", so it is counted and marked.
+  readme says of such answers to "treat those results with care", so they are counted and marked.
 
 ### What the answers are taken to mean
 
@@ -196,6 +207,7 @@ All choices were made before either tool saw our messages.
 - **Labels that aren't names are left out. Ours.** If a message names nobody, many of its parsers write "ATM Withdrawal",
   "UPI Transaction" or the like in the field for the name. Taken as names, they would be wrong on every such message.
   A note on the answer keeps the label. In "UPI - NAME" and "NEFT - NAME" only the name is taken.
+- **Indian Overseas Bank: ours.** For this bank its parser can write `UPI - NAME (payment ID)`, both in one. The label guide accepts either, but not both together, so we take the name.
 - From a payment ID, some of its parsers give only the part before the "@", as omoi does. We don't add the rest.
 - It drops "Pvt Ltd" and "Ltd" from the end of a name. We don't add them again.
 - An amount in another currency counts by its number, with a note. **Ours:** all our amounts are in rupees.
@@ -214,7 +226,9 @@ All choices were made before either tool saw our messages.
 `npm run tool-examples -- --jvm` puts them into the tools' own examples, with and without the sender. For PennyWise it
 leaves out samples in other currencies. Before that, it checks the examples as they are:
 
-- **PennyWise:** all 853 messages in its table of samples are read as the table says. For other currencies only the
+- **PennyWise:** all 853 messages in its table of samples are read as the table says. In 57 of the 272
+  payments in rupees the table has one of PennyWise's own labels as the name, and we count leaving it out as the same. A
+  test lists these labels, so that no real name can be left out unseen. For other currencies only the
   direction is compared. The table says "transfer" for ten without a direction, which a test of ours looks at.
 - **txnparse:** all 182 as documented, from its readme, its rule files and its table of messages. Nine of them are
   payments that it doesn't read, which its own test allows. The other classes in that table, such

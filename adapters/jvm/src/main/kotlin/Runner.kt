@@ -163,7 +163,9 @@ private fun work(args: List<String>, output: PrintStream) {
 private fun read(reader: Reader, message: JsonObject): JsonObject {
     val day = message.text("receivedOn")?.let(LocalDate::parse) ?: LocalDate.EPOCH
     val receivedAt = day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-    val found = reader.read(message.text("text").orEmpty(), message.text("sender"), receivedAt)
+    // PennyWise's app also takes a blank sender for none.
+    val sender = message.text("sender")?.takeIf { it.isNotBlank() }
+    val found = reader.read(message.text("text").orEmpty(), sender, receivedAt)
     return buildJsonObject {
         put(
             "reading",
