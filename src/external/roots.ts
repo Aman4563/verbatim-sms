@@ -1,14 +1,14 @@
 /**
- * Which messages of an outside set count as one in an interval. Only their texts decide it: never a label,
- * a tool's answer or the publisher's own grouping. If in doubt, messages are put together, because that
- * makes an interval wider.
+ * Which messages of an outside set count as one in an interval. The texts decide what is put together,
+ * never a tool's answer. If in doubt, messages are put together, because that makes an interval wider.
  *
  * 1. Two messages share a wording if at least 60% of the longer one's words stand in the other in the same
  *    order, after amounts, dates, links and names that we know are masked. Links chain: if A is like B and B
  *    like C, all three count as one. Our own sets count as overlapping only from 85%.
  * 2. No comparison of words can see a translation. Those were found by reading the messages side by side,
  *    and are listed in `translations.ts`.
- * 3. A root holds only payments or only other messages, because an interval draws the two apart.
+ * 3. A root holds only payments or only other messages, because an interval draws the two apart. This is the
+ *    only step that looks at a label.
  */
 import { skeleton } from "../messages/overlap.ts";
 

@@ -99,15 +99,17 @@ likely to be read as a payment, so without them the figure is lower.
 ## Independent wordings
 
 Messages with the same wording are right or wrong together, so an interval counts [roots](LABEL_GUIDE.md#how-sure-a-score-is),
-not messages. The rule looks only at the texts, never at a label or at what a tool answered:
+not messages. The texts decide what belongs together, never what a tool answered:
 
 1. **Same wording.** Two messages belong together if at least 60% of the longer one's words stand in the other in
    the same order. Amounts, dates, links and names that we know count as one blank each. Groups chain: if A is like B and B is like C, all three are one.
 2. **Translations.** No comparison of words can find them. An AI assistant read the PaisaParse messages side by side and
    put together those that say nearly the same. No person has checked this. For `paisaparse-test` it read one
-   message for each of the 84 templates, and each subject turned out to be nearly the same in all four languages.
+   message for each of the 84 templates, and each subject turned out to be nearly the same in all four languages. So there the subject in the
+   publisher's template ID stands for the group.
    [The list](../src/external/translations.ts) holds IDs only.
-3. **Payments and other messages never share a root**, because an interval draws the two apart. This split 1 group,
+3. **Payments and other messages never share a root**, because an interval draws the two apart. Only this step uses
+   a label. It split 1 group,
    in `paisaparse-test`.
 
 **How much the 60% matters.** With 50% there would be fewer roots, and all payments of `paisaparse-test` would count as
