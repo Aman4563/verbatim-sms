@@ -133,10 +133,27 @@ export interface View {
   /** Set right after a block is finished. */
   summary: { title: string; planted: number; caught: number; missed: MissedView[] } | null;
   /** Set if blocks have just been put back in the queue. */
-  again: { caught: number; planted: number; screens: number } | null;
+  again: { caught: number; planted: number; screens: number; isWeak: boolean } | null;
   /** Set if the block that was just finished ended a part of the messages short of the bar. */
-  fellShort: "English and Hinglish" | "Hindi" | null;
+  fellShort: PartStatus | null;
   finished: Finished | null;
+}
+
+/** English with Hinglish, or Hindi. Each has to reach the bar alone. */
+export interface PartStatus {
+  name: "English and Hinglish" | "Hindi";
+  finished: boolean;
+  total: number;
+  dropped: number;
+  /** Of the first round. */
+  seededCaught: number;
+  seededTotal: number;
+  caughtByUnsure: number;
+  repeat: { caught: number; total: number } | null;
+  /** So few planted mistakes that catching them shows little. */
+  isWeak: boolean;
+  /** What kept a finished part from the bar: too few caught, or too many dropped. */
+  short: ("caught" | "dropped")[];
 }
 
 export interface Finished {
@@ -144,12 +161,8 @@ export interface Finished {
   right: number;
   corrected: number;
   dropped: number;
-  /** Of the first round, which is the rate that is published. */
-  caught: number;
-  planted: number;
-  byUnsure: number;
-  repeat: { caught: number; planted: number } | null;
-  short: ("caught" | "dropped")[];
+  /** The share caught in the first round is the one that is published. */
+  parts: PartStatus[];
 }
 
 /** What the page gets while a label is edited. */

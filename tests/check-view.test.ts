@@ -36,7 +36,7 @@ function run(verdictFor: (message: ToCheck) => "right" | "unsure") {
 
 test("a reader who misses everything is told so after each repeat, and never that all is done", () => {
   const { blocks, titles, before, end } = run(() => "right");
-  expect(blocks.map(({ fellShort }) => fellShort).filter((part) => part !== null)).toEqual([
+  expect(blocks.flatMap(({ fellShort }) => fellShort?.name ?? [])).toEqual([
     "English and Hinglish",
     "Hindi",
   ]);
@@ -50,7 +50,17 @@ test("a reader who misses everything is told so after each repeat, and never tha
   }
   // An answer of "right" the first time is nothing to point out.
   expect([...before]).toEqual([null]);
-  expect(end.finished).toMatchObject({ isChecked: false, short: ["caught"], caught: 0 });
+  expect(end.finished).toMatchObject({
+    isChecked: false,
+    parts: [
+      { short: ["caught"], seededCaught: 0, isWeak: false },
+      { name: "Hindi", short: ["caught"], seededCaught: 0, isWeak: true },
+    ],
+  });
+  expect(blocks.flatMap(({ again }) => (again === null ? [] : again.isWeak))).toEqual([
+    false,
+    true,
+  ]);
 });
 
 test("a careful reader ends as checked, with no repeat", () => {
@@ -58,11 +68,24 @@ test("a careful reader ends as checked, with no repeat", () => {
   expect(blocks.every(({ again, fellShort }) => again === null && fellShort === null)).toBe(true);
   expect(titles.every((title) => /^Block \d+ of \d+$/.test(title))).toBe(true);
   expect(titles.at(-1)).toBe(`Block ${titles.length} of ${titles.length}`);
-  expect(end.finished).toMatchObject({ isChecked: true, repeat: null, short: [] });
+  expect(end.finished).toMatchObject({
+    isChecked: true,
+    parts: [
+      { repeat: null, short: [] },
+      { repeat: null, short: [] },
+    ],
+  });
+});
+
+test("what was unsure or fixed the first time is said when it comes again", () => {
+  const { before } = run((message) =>
+    message.planted ? "right" : message.id.endsWith("-2") ? "unsure" : "right",
+  );
+  expect(before).toEqual(new Set([null, "unsure"]));
 });
 
 test("Hindi alone can fall short", () => {
   const { blocks, end } = run((m) => (m.planted && !isHindi(m) ? "unsure" : "right"));
-  expect(blocks.flatMap(({ fellShort }) => fellShort ?? [])).toEqual(["Hindi"]);
+  expect(blocks.flatMap(({ fellShort }) => fellShort?.name ?? [])).toEqual(["Hindi"]);
   expect(end.finished?.isChecked).toBe(false);
 });

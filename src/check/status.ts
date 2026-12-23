@@ -6,7 +6,7 @@ import { readLines } from "./log.ts";
 import { askOf, currentChecks, isHindi, type Source } from "./queue.ts";
 import { countCaught, enoughCaught, replay, type Session } from "./session.ts";
 import { loadSplit, type Places, type Split } from "./splits.ts";
-import type { Check, Line, ToCheck } from "./types.ts";
+import type { Check, Line, PartStatus, ToCheck } from "./types.ts";
 
 export { enoughCaught };
 
@@ -16,9 +16,12 @@ export type LabelState = "generated" | "partly" | "checked";
 /** At most one message in this many may be dropped. More means that the wording needs work. */
 const ONE_IN = 20;
 
+/** With fewer planted mistakes than this, one more or less changes the share by over a tenth. */
+const FEW = 10;
+
 export interface Status {
   state: LabelState;
-  /** Nothing is left to ask. The state can still be "partly", and `short` then says why. */
+  /** Nothing is left to ask. The state can still be "partly", and the parts then say why. */
   finished: boolean;
   /** Messages with an answer. */
   checked: number;
@@ -37,8 +40,7 @@ export interface Status {
   repeated: boolean;
   repeatCaught: number;
   repeatTotal: number;
-  /** What kept a finished check from the bar: too few caught, or too many dropped. */
-  short: ("caught" | "dropped")[];
+  parts: PartStatus[];
 }
 
 /** The answer that counts for each real message: from the repeat if there is one, else from the first round. */
@@ -70,20 +72,39 @@ export function statusFrom(source: Source, lines: Line[], langs?: Lang[]): Statu
   const answered = asked
     .filter(isFirst)
     .every(({ planted, id }) => planted === undefined || current.has(id));
-  const parts = session.outcomes.filter(({ hindi }) => asked.some((m) => isHindi(m) === hindi));
-  const finished = asked.length > 0 && parts.every((part) => part.finished);
-  const dropped = count("unsure");
-  const short: Status["short"] = [];
-  if (finished && !parts.every(({ passed }) => passed)) short.push("caught");
-  if (finished && dropped * ONE_IN > total.length) short.push("dropped");
-  const isChecked = finished && short.length === 0;
+  const parts = session.outcomes.flatMap((outcome): PartStatus[] => {
+    const own = asked.filter((message) => isHindi(message) === outcome.hindi);
+    if (own.length === 0) return [];
+    const real = total.filter((message) => isHindi(message) === outcome.hindi);
+    const dropped = real.filter(({ id }) => all.get(id)?.verdict === "unsure").length;
+    const counted = countCaught(own.filter(isFirst), current);
+    const short: PartStatus["short"] = [];
+    if (outcome.finished && !outcome.passed) short.push("caught");
+    if (outcome.finished && dropped * ONE_IN > real.length) short.push("dropped");
+    return [
+      {
+        name: outcome.hindi ? "Hindi" : "English and Hinglish",
+        finished: outcome.finished,
+        total: real.length,
+        dropped,
+        seededCaught: counted.caught,
+        seededTotal: counted.total,
+        caughtByUnsure: counted.byUnsure,
+        repeat: outcome.repeat && { caught: outcome.repeat.caught, total: outcome.repeat.total },
+        isWeak: counted.total < FEW,
+        short,
+      },
+    ];
+  });
+  const finished = parts.length > 0 && parts.every((part) => part.finished);
+  const isChecked = finished && parts.every(({ short }) => short.length === 0);
   return {
     state: isChecked ? "checked" : answers.length > 0 ? "partly" : "generated",
     finished,
     checked: answers.length,
     total: total.length,
     corrected: count("fixed"),
-    dropped,
+    dropped: count("unsure"),
     seededCaught: first.caught,
     seededTotal: first.total,
     firstRoundRate: answered && first.total > 0 ? first.caught / first.total : null,
@@ -91,7 +112,7 @@ export function statusFrom(source: Source, lines: Line[], langs?: Lang[]): Statu
     repeated: parts.some((part) => part.repeat !== null),
     repeatCaught: repeat.caught,
     repeatTotal: repeat.total,
-    short,
+    parts,
   };
 }
 

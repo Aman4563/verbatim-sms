@@ -1,6 +1,6 @@
 /** The page. It shows what the server says, and sends one key at a time back. */
 import type { Direction, Lang, Span } from "../../core/types.ts";
-import type { Draft, ItemView, Mark, Part, Preview, View, Words } from "../types.ts";
+import type { Draft, ItemView, Mark, Part, PartStatus, Preview, View, Words } from "../types.ts";
 
 type Child = Node | string | null;
 type FieldName = "direction" | "amount" | "accounts" | "names";
@@ -366,6 +366,20 @@ function plantedLine({ planted, caught }: { planted: number; caught: number }): 
   return `${count} in this block ${was} wrong on purpose. You missed ${missed}.`;
 }
 
+const weak = (planted: number) =>
+  `Only ${planted} ${planted === 1 ? "mistake was" : "mistakes were"} planted here, so this is a weak test.`;
+
+const WHY = {
+  caught:
+    "fewer than 80% of the planted mistakes were caught, in the first round and in the repeat",
+  dropped:
+    "more than 5% of the messages were left out as unsure, which means that the wording needs work",
+};
+function shortOf({ name, short, isWeak, seededTotal }: PartStatus): string {
+  const why = short.map((reason) => WHY[reason]).join(", and ");
+  return `${name}: ${why}. So these labels don't count as checked.${isWeak ? ` ${weak(seededTotal)}` : ""}`;
+}
+
 function blockScreen(): HTMLElement {
   const { summary, again } = view;
   if (summary === null) return startScreen();
@@ -405,15 +419,11 @@ function blockScreen(): HTMLElement {
       : make(
           "p",
           {},
-          `You caught ${again.caught} of ${again.planted} so far, and at least 80% are needed. So the blocks where you missed one come again, once, with other mistakes. That is ${again.screens} messages. Your fixes and unsure answers are kept, and you see them there.`,
+          `You caught ${again.caught} of ${again.planted} so far, and at least 80% are needed.${again.isWeak ? ` ${weak(again.planted)}` : ""} So the blocks where you missed one come again, once, with other mistakes. That is ${again.screens} messages. Your fixes and unsure answers are kept, and you see them there.`,
         ),
     view.fellShort === null
       ? null
-      : make(
-          "p",
-          {},
-          `${view.fellShort}: fewer than 80% of the planted mistakes were caught in the repeat too, so these labels won't count as checked. Nothing is asked a third time.`,
-        ),
+      : make("p", {}, `${shortOf(view.fellShort)} Nothing is asked a third time.`),
     make(
       "div",
       { className: "keys" },
@@ -426,18 +436,25 @@ function blockScreen(): HTMLElement {
   );
 }
 
-const SHORT = {
-  caught:
-    "Fewer than 80% of the planted mistakes were caught, in the first round and in the repeat. So the labels don't count as checked.",
-  dropped:
-    "More than 5% of the messages were left out as unsure. That means the wording needs work, so the labels don't count as checked.",
-};
+function caughtIn({ name, seededCaught, seededTotal, caughtByUnsure, repeat, isWeak }: PartStatus) {
+  const says = [
+    `${name}${repeat === null ? "" : ", in the first round"}`,
+    ...(caughtByUnsure === 0 ? [] : [`${caughtByUnsure} of them by "unsure"`]),
+  ].join(", ");
+  return [
+    ...entryOf(
+      `${seededCaught} of ${seededTotal}`,
+      `${says}.${isWeak ? ` ${weak(seededTotal)}` : ""}`,
+    ),
+    ...(repeat === null
+      ? []
+      : entryOf(`${repeat.caught} of ${repeat.total}`, `${name}, in the repeat`)),
+  ];
+}
 
 function doneScreen(): HTMLElement {
   const { finished } = view;
   if (finished === null) return startScreen();
-  const { caught, planted, byUnsure, repeat } = finished;
-  const unsure = byUnsure === 0 ? "" : `, ${byUnsure} of them by "unsure"`;
   return make(
     "main",
     { className: "sheet" },
@@ -446,21 +463,18 @@ function doneScreen(): HTMLElement {
       {},
       finished.isChecked ? "All done" : "The check is finished, but it didn't reach the bar",
     ),
-    ...finished.short.map((why) => make("p", {}, SHORT[why])),
+    ...finished.parts
+      .filter(({ short }) => short.length > 0)
+      .map((part) => make("p", {}, shortOf(part))),
     make(
       "dl",
       { className: "list" },
       ...entryOf(String(finished.right), "labels were right"),
       ...entryOf(String(finished.corrected), "were fixed"),
       ...entryOf(String(finished.dropped), "were unsure and are left out"),
-      ...entryOf(
-        `${caught} of ${planted}`,
-        `planted mistakes were caught${repeat === null ? "" : " in the first round"}${unsure}`,
-      ),
-      ...(repeat === null
-        ? []
-        : entryOf(`${repeat.caught} of ${repeat.planted}`, "were caught in the repeat")),
     ),
+    make("p", {}, "Planted mistakes that were caught:"),
+    make("dl", { className: "list" }, ...finished.parts.flatMap(caughtIn)),
     make(
       "p",
       {},

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { scanPrivacy } from "../scripts/privacy-scan.ts";
 import { draftOf } from "../src/check/fix.ts";
 import { appendLines } from "../src/check/log.ts";
+import { plantedIn } from "../src/check/plant.ts";
 import {
   askOf,
   blocksOf,
@@ -15,12 +16,13 @@ import {
   repeatOf,
   screens,
 } from "../src/check/queue.ts";
-import { dueLines, giveAnswer, keyOf, replay, takeBack } from "../src/check/session.ts";
+import { dueLines, giveAnswer, isCaught, keyOf, replay, takeBack } from "../src/check/session.ts";
 import { loadSplit } from "../src/check/splits.ts";
 import {
   checkedMessages,
   enoughCaught,
   labelStatus,
+  type Status,
   severalUnsure,
   sharedFixes,
   statusFrom,
@@ -107,6 +109,16 @@ function statusOf(lines: Line[], options = {}) {
 }
 const perfect = answerAll(attentive);
 
+const untouched = {
+  finished: false,
+  dropped: 0,
+  seededCaught: 0,
+  caughtByUnsure: 0,
+  repeat: null,
+  short: [],
+};
+const shortOf = ({ parts }: Status) => parts.map(({ short }) => short);
+
 describe("status is earned", () => {
   test("generated until somebody has answered", () => {
     expect(labelStatus("dev", { folder: folder() })).toEqual({
@@ -123,7 +135,10 @@ describe("status is earned", () => {
       repeated: false,
       repeatCaught: 0,
       repeatTotal: 0,
-      short: [],
+      parts: [
+        { ...untouched, name: "English and Hinglish", total: 315, seededTotal: 16, isWeak: false },
+        { ...untouched, name: "Hindi", total: 45, seededTotal: 2, isWeak: true },
+      ],
     });
   });
 
@@ -142,6 +157,18 @@ describe("status is earned", () => {
     expect(last?.planted).toBeUndefined();
     const lines = answerAll(attentive, [], all.length - 1);
     expect(statusOf(lines)).toMatchObject({ state: "partly", checked: messages.length - 1 });
+  });
+
+  test("one planted message without an answer keeps partly, and there is no rate yet", () => {
+    for (const { id } of [planted[0], planted.at(-1)] as ToCheck[]) {
+      const lines = perfect.filter((line) => !("messageId" in line && line.messageId === id));
+      expect(statusOf(lines)).toMatchObject({
+        state: "partly",
+        finished: false,
+        checked: messages.length,
+        firstRoundRate: null,
+      });
+    }
   });
 
   test("a label that changed afterwards is unanswered again", () => {
@@ -187,6 +214,36 @@ describe("seeded errors", () => {
         : line,
     );
     expect(statusOf(lines).seededCaught).toBe(planted.length - 1);
+  });
+
+  test("a fix is a catch if it gives at least one value, and only accepted ones", () => {
+    const both = messages.find(({ family }) => family === "en-upi-credit-vpa") as ToCheck;
+    const { gold } = both;
+    const [name = "", id = ""] = gold.counterparty;
+    expect(id).toContain("@");
+    const caught = (field: "counterparty" | "accountTail", fix: string[], right = gold) =>
+      isCaught(
+        { ...both, planted: { field, right, why: "" } },
+        {
+          messageId: both.id,
+          labelHash: "",
+          verdict: "fixed",
+          fix: { ...right, [field]: fix },
+          seconds: 1,
+          at,
+        },
+      );
+    for (const fix of [[name], [id], [id, name], [name.toLowerCase()]]) {
+      expect(caught("counterparty", fix), fix.join()).toBe(true);
+    }
+    for (const fix of [[], ["Somebody Else"], [name, "Somebody Else"]]) {
+      expect(caught("counterparty", fix), fix.join()).toBe(false);
+    }
+    const two = messages.find(({ family }) => family === "en-debit-card-pos") as ToCheck;
+    const [card = "", account = ""] = two.gold.accountTail;
+    expect(caught("accountTail", [card], two.gold)).toBe(true);
+    expect(caught("accountTail", [account], two.gold)).toBe(true);
+    expect(caught("accountTail", [card, "0000"], two.gold)).toBe(false);
   });
 
   test("unsure counts as caught, because the label would not be used, and is counted apart", () => {
@@ -238,10 +295,16 @@ describe("blocks with missed mistakes come again once", () => {
   });
 
   test("the new mistakes go to families that had none, as long as there are enough", () => {
+    const seen = new Set(all.map(({ text }) => text));
+    const canHold = new Set(
+      DEV_FAMILIES.filter((family) => plantedIn(family, DEV_SEED, 1, seen) !== null).map(
+        ({ id }) => id,
+      ),
+    );
     let tried = 0;
     for (const block of blocksOf(main).slice(0, 12)) {
       const had = new Set(extra(block).map(({ family }) => family));
-      const payments = block.filter(({ gold }) => gold.direction !== "none");
+      const payments = block.filter(({ family }) => canHold.has(family));
       const fresh = new Set(
         payments.map(({ family }) => family).filter((family) => !had.has(family)),
       );
@@ -274,7 +337,7 @@ describe("blocks with missed mistakes come again once", () => {
       if (status.state === "checked") ends.checked += 1;
       else {
         expect(status.state).toBe("partly");
-        expect(status.short.length).toBeGreaterThan(0);
+        expect(shortOf(status).flat().length).toBeGreaterThan(0);
         ends.short += 1;
       }
     }
@@ -300,7 +363,8 @@ describe("blocks with missed mistakes come again once", () => {
   test("a second failure ends the check short of the bar, with nothing asked a third time", () => {
     const log = answerAll((m) => (m.planted && !isHindi(m) ? "right" : attentive(m)));
     expect(log.filter((line) => "again" in line)).toHaveLength(1);
-    expect(statusOf(log)).toMatchObject({ state: "partly", finished: true, short: ["caught"] });
+    expect(statusOf(log)).toMatchObject({ state: "partly", finished: true });
+    expect(shortOf(statusOf(log))).toEqual([["caught"], []]);
     expect(statusOf(log, { langs: ["hi"] })).toMatchObject({ state: "checked", repeated: false });
     expect(statusOf(log, { langs: ["en", "hinglish"] })).toMatchObject({
       state: "partly",
@@ -334,7 +398,6 @@ describe("blocks with missed mistakes come again once", () => {
     expect(statusOf(log, { langs: ["en", "hinglish"] })).toMatchObject({
       state: "partly",
       finished: false,
-      short: [],
     });
   });
 
@@ -408,17 +471,26 @@ describe("blocks with missed mistakes come again once", () => {
 });
 
 describe("at most 5% may be dropped", () => {
-  const unsureAbout = (count: number) => {
-    const ids = new Set(messages.slice(0, count).map(({ id }) => id));
+  const unsureAbout = (count: number, hindi: boolean) => {
+    const part = messages.filter((message) => isHindi(message) === hindi);
+    const ids = new Set(part.slice(0, count).map(({ id }) => id));
     return statusOf(answerAll((m) => (ids.has(m.id) ? "unsure" : attentive(m))));
   };
-  test("5% is allowed, one more is not", () => {
-    expect(unsureAbout(messages.length * 0.05)).toMatchObject({ state: "checked", short: [] });
-    expect(unsureAbout(messages.length * 0.05 + 1)).toMatchObject({
-      state: "partly",
-      finished: true,
-      short: ["dropped"],
-    });
+  test.each([
+    ["English and Hinglish", false, 15],
+    ["Hindi", true, 2],
+  ])("in %s alone: 5%% is allowed, one more is not", (_, hindi, allowed) => {
+    expect(unsureAbout(allowed, hindi)).toMatchObject({ state: "checked", dropped: allowed });
+    const over = unsureAbout(allowed + 1, hindi);
+    expect(over).toMatchObject({ state: "partly", finished: true });
+    expect(shortOf(over)).toEqual(hindi ? [[], ["dropped"]] : [["dropped"], []]);
+  });
+
+  test("three unsure in Hindi don't touch English and Hinglish", () => {
+    const hindi = messages.filter(isHindi).slice(0, 3);
+    const log = answerAll((m) => (hindi.some(({ id }) => id === m.id) ? "unsure" : attentive(m)));
+    expect(statusOf(log, { langs: ["en", "hinglish"] }).state).toBe("checked");
+    expect(statusOf(log).state).toBe("partly");
   });
 
   test("a family with several unsure answers is reported, because fixes may have been refused there", () => {

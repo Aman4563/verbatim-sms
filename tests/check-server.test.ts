@@ -6,7 +6,7 @@ import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { readLines } from "../src/check/log.ts";
-import { screens } from "../src/check/queue.ts";
+import { labelHash, screens } from "../src/check/queue.ts";
 import { startServer } from "../src/check/server.ts";
 import type { View } from "../src/check/types.ts";
 import { DEV_SEED } from "../src/messages/build.ts";
@@ -338,4 +338,26 @@ test("the command explains itself, and refuses an unknown set", () => {
   const status = run("dev", "--status", "--folder", folder());
   expect(status.stdout).toContain("generated");
   expect(status.stdout).not.toMatch(/caught|planted/);
+
+  // Finished, with every Hindi message unsure.
+  const path = folder();
+  const all = screens({ families: DEV_FAMILIES, seed: DEV_SEED });
+  const at = "2026-12-23T10:00:00.000Z";
+  const lines = all.map((message) => ({
+    messageId: message.id,
+    labelHash: labelHash(message),
+    verdict: message.planted || message.lang === "hi" ? "unsure" : "right",
+    seconds: 1,
+    at,
+  }));
+  writeFileSync(
+    join(path, "dev.checks.jsonl"),
+    lines.map((l) => `${JSON.stringify(l)}\n`).join(""),
+  );
+  const printed = run("dev", "--status", "--folder", path).stdout;
+  const [main = "", hindi = ""] = printed.split("  Hindi: ");
+  expect(main).toContain("16 of 16 planted mistakes caught in the first round (100%), 16 of them");
+  expect(main).not.toMatch(/more than 5%|weak/);
+  expect(hindi).toContain("only 2 were planted, so this is a weak test");
+  expect(hindi).toContain("more than 5% were dropped");
 });

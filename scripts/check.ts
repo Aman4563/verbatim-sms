@@ -21,19 +21,20 @@ function printStatus(split: Split, places: { folder?: string }): void {
   const status = statusFrom(source, lines);
   console.log(`${split}: ${status.state}, ${status.checked} of ${status.total} answered`);
   console.log(`  ${status.corrected} corrected, ${status.dropped} dropped`);
-  // Before the end this would tell somebody that they have just missed one.
-  if (status.finished && status.firstRoundRate !== null) {
-    const { seededCaught, seededTotal, caughtByUnsure, firstRoundRate } = status;
+  for (const part of status.parts) {
+    const { name, seededCaught, seededTotal, caughtByUnsure, repeat, short, isWeak } = part;
+    // Before the end this would tell somebody that they have just missed one.
+    if (!part.finished) continue;
+    const share = seededTotal === 0 ? "" : ` (${percent(seededCaught / seededTotal)})`;
     console.log(
-      `  first round: ${seededCaught} of ${seededTotal} planted mistakes caught (${percent(firstRoundRate)}), ${caughtByUnsure} of them by "unsure"`,
+      `  ${name}: ${seededCaught} of ${seededTotal} planted mistakes caught in the first round${share}, ${caughtByUnsure} of them by "unsure"`,
     );
-    if (status.repeated) {
-      console.log(`  repeat: ${status.repeatCaught} of ${status.repeatTotal} caught`);
+    if (isWeak) console.log(`    only ${seededTotal} were planted, so this is a weak test`);
+    if (repeat !== null) console.log(`    repeat: ${repeat.caught} of ${repeat.total} caught`);
+    if (short.includes("caught")) console.log("    finished, but too few mistakes were caught");
+    if (short.includes("dropped")) {
+      console.log("    finished, but more than 5% were dropped, so the wording needs work");
     }
-  }
-  if (status.short.includes("caught")) console.log("  finished, but too few mistakes were caught");
-  if (status.short.includes("dropped")) {
-    console.log("  finished, but more than 5% were dropped, so the wording needs work");
   }
   for (const { family, field, rows } of sharedFixes(source, lines)) {
     console.log(`  ${family}: ${field} was fixed in ${rows} rows, so fix the code that builds it`);

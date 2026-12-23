@@ -1,4 +1,5 @@
 /** What the lines of the file add up to, and which lines an answer adds. */
+import { nameKey } from "../core/normalise.ts";
 import type { Gold } from "../core/types.ts";
 import { fixFrom, sameLabel } from "./fix.ts";
 import {
@@ -27,7 +28,13 @@ export function isCaught({ planted }: ToCheck, check: Check | undefined): boolea
   if (planted === undefined || check === undefined || check.verdict === "right") return false;
   if (check.verdict === "unsure" || check.fix === undefined) return check.verdict === "unsure";
   const { field, right } = planted;
-  return sameLabel({ ...right, [field]: check.fix[field] }, right);
+  const { fix } = check;
+  if (field === "accountTail" || field === "counterparty") {
+    // A message can accept several, such as a name and a payment ID. One of them is enough, a wrong one not.
+    const accepted = right[field].map(nameKey);
+    return fix[field].length > 0 && fix[field].every((value) => accepted.includes(nameKey(value)));
+  }
+  return fix[field] === right[field];
 }
 
 export interface BlockResult {
@@ -97,7 +104,9 @@ function outcomeOf(messages: ToCheck[], current: Map<string, Check>, hindi: bool
   const caught = [first, repeat].map((rows) => countCaught(rows, current));
   const good = ([first, repeat] as const).map((rows, i) => {
     const count = caught[i] as Caught;
-    return rows.length > 0 && answered(rows) && enoughCaught(count.caught, count.total);
+    // A repeat without a mistake would show nothing.
+    const canTell = i === 0 || count.total > 0;
+    return rows.length > 0 && canTell && answered(rows) && enoughCaught(count.caught, count.total);
   });
   return {
     hindi,

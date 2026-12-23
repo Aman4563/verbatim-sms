@@ -187,6 +187,32 @@ test("a held key or a double press answers one message only", async ({ page, ope
   expect(opened.answers()).toHaveLength(1);
 });
 
+test("a key that stays down answers nothing more, however long", async ({ page, opened }) => {
+  await begin(page);
+  await look(page);
+  await page.keyboard.down("Enter");
+  await expect(text(page)).toHaveText(all[1]?.text ?? "");
+  for (let i = 0; i < 3; i += 1) {
+    await look(page);
+    await page.keyboard.down("Enter");
+  }
+  await page.keyboard.up("Enter");
+  await expect(text(page)).toHaveText(all[1]?.text ?? "");
+  expect(opened.answers()).toHaveLength(1);
+});
+
+test("Z at the end of a block takes the last answer back", async ({ page }) => {
+  await begin(page);
+  await goTo(page, 24);
+  await look(page);
+  await page.keyboard.press("Enter");
+  await expect(page.locator("h1")).toHaveText("Block 1 is done");
+  await look(page);
+  await page.keyboard.press("z");
+  const last = all.slice(0, 25).findLast((message) => !message.planted);
+  await expect(text(page)).toHaveText(last?.text ?? "");
+});
+
 test("Enter presses the button that has the focus", async ({ page, opened }) => {
   await begin(page);
   await look(page);
@@ -250,6 +276,12 @@ test("a balance as the amount needs a second Enter", async ({ page, opened }) =>
   for (let i = 0; i < 6; i += 1) await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await expect(page.locator(".problem")).toContainText("press Enter again");
+  expect(opened.answers()).toHaveLength(index);
+  // Another number needs a warning and a second Enter of its own.
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".problem")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".problem")).toContainText("no currency sign");
   expect(opened.answers()).toHaveLength(index);
   await page.keyboard.press("Enter");
   await expect(text(page)).toHaveText(all[index + 1]?.text ?? "");
@@ -371,5 +403,8 @@ test.describe("a check that falls short", () => {
     await expect(page.locator("h1")).toContainText("didn't reach the bar");
     await expect(page.locator("main")).not.toContainText("All done");
     await expect(page.locator("main")).toContainText("in the repeat");
+    await expect(page.locator("main")).toContainText(
+      "Only 2 mistakes were planted here, so this is a weak test.",
+    );
   });
 });

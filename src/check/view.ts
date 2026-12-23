@@ -70,14 +70,14 @@ export function viewOf(
   lines: Line[],
 ): View {
   const session = replay(source, lines);
-  const { messages, checks, summary, again, outcomes } = session;
+  const { messages, checks, summary, again } = session;
   const answers = [...currentChecks(messages, checks).values()];
   const item = nextItem(messages, checks);
   const spent = answers.reduce((sum, { seconds }) => sum + Math.min(seconds, LONGEST), 0);
   const left = messages.length - answers.length;
-  const status = item === null ? statusFrom(source, lines) : null;
+  const status = statusFrom(source, lines);
   const [row] = summary === null ? [] : messages.filter((m) => rowsShown(lines).includes(askOf(m)));
-  const ended = row && outcomes.find(({ hindi }) => hindi === isHindi(row));
+  const part = row && status.parts.find(({ name }) => (name === "Hindi") === isHindi(row));
   return {
     version: lines.length,
     split,
@@ -97,24 +97,17 @@ export function viewOf(
             caught: summary.caught,
             missed: summary.missed.map(missedView),
           },
-    again,
-    fellShort:
-      ended?.finished && !ended.passed ? (ended.hindi ? "Hindi" : "English and Hinglish") : null,
+    again: again && { ...again, isWeak: part?.isWeak === true },
+    fellShort: part !== undefined && part.short.length > 0 ? part : null,
     finished:
-      status === null
+      item !== null
         ? null
         : {
             isChecked: status.state === "checked",
             right: status.checked - status.corrected - status.dropped,
             corrected: status.corrected,
             dropped: status.dropped,
-            caught: status.seededCaught,
-            planted: status.seededTotal,
-            byUnsure: status.caughtByUnsure,
-            repeat: status.repeated
-              ? { caught: status.repeatCaught, planted: status.repeatTotal }
-              : null,
-            short: status.short,
+            parts: status.parts,
           },
   };
 }
