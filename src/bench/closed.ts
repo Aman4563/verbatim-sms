@@ -14,36 +14,46 @@ export const ALIKE_SHA256 = "87b0d2ffb1b744bbc7e11b1419955c28ae7fbc7c2b403d8a67a
 export const ALIKE_FILE = "alike.json";
 export const CORRECTED_FILE = "corrected.jsonl";
 
-/** Wordings that were found to say the same, by family. */
+/** Wordings that were found to say the same, by wording id (family). Holds no message text. */
 export interface Alike {
-  /** A sealed family and the root of the public wording that it resembles. */
-  likePublic: { family: string; publicRoot: string }[];
-  /** Pairs of sealed families. */
-  inside: [string, string][];
+  /** Sealed wordings that say the same as a public one. The 138-wording view leaves these out. */
+  sameAsPublic: string[];
+  /** Sealed wordings close to a public one. They are counted and named, but never join roots. */
+  closeToPublic: string[];
+  /** Pairs of sealed wordings that say the same as each other, so each pair shares one root. */
+  sameWithin: [string, string][];
 }
 
 const sha256 = (data: Buffer | string) => createHash("sha256").update(data).digest("hex");
 const isText = (value: unknown): value is string => typeof value === "string" && value !== "";
 
 export function parseAlike(text: string): Alike {
-  const { likePublic, inside } = (JSON.parse(text) ?? {}) as Partial<Alike>;
+  const { sameAsPublic, closeToPublic, sameWithin } = (JSON.parse(text) ?? {}) as Partial<Alike>;
+  const isList = (value: unknown): value is string[] => Array.isArray(value) && value.every(isText);
   const valid =
-    Array.isArray(likePublic) &&
-    likePublic.every((item) => isText(item?.family) && isText(item?.publicRoot)) &&
-    Array.isArray(inside) &&
-    inside.every((pair) => Array.isArray(pair) && pair.length === 2 && pair.every(isText));
+    isList(sameAsPublic) &&
+    isList(closeToPublic) &&
+    Array.isArray(sameWithin) &&
+    sameWithin.every((pair) => Array.isArray(pair) && pair.length === 2 && pair.every(isText));
   if (!valid) throw new Error("the list of alike wordings has another form than expected");
-  if (new Set(likePublic.map(({ family }) => family)).size < likePublic.length) {
+  // A wording may be in a list and in a pair, and in a chain of pairs. Only a repeat within one list,
+  // or a pair of a wording with itself, is a mistake.
+  const dup = (list: string[]) => new Set(list).size < list.length;
+  if (dup(sameAsPublic) || dup(closeToPublic) || sameWithin.some(([a, b]) => a === b)) {
     throw new Error("the list of alike wordings names a wording twice");
   }
-  return { likePublic, inside };
+  return { sameAsPublic, closeToPublic, sameWithin };
 }
 
 /**
- * The messages with one root for all wordings that say the same: sealed pairs, and wordings that resemble the same
- * public one. Payments and other messages never share a root, because an interval draws the two apart.
+ * The messages with one root for each pair of sealed wordings that say the same. Wordings like a public one, or
+ * only close to one, keep their own root. Payments and other messages never share a root, because an interval
+ * draws the two apart.
  */
-export function joinRoots(messages: Message[], { likePublic, inside }: Alike): Message[] {
+export function joinRoots(
+  messages: Message[],
+  { sameAsPublic, closeToPublic, sameWithin }: Alike,
+): Message[] {
   const rootOf = new Map(messages.map(({ family, root }) => [family, root]));
   const find = (family: string) => {
     const root = rootOf.get(family);
@@ -54,14 +64,9 @@ export function joinRoots(messages: Message[], { likePublic, inside }: Alike): M
     const [keep, drop] = [find(a), find(b)].sort() as [string, string];
     for (const [family, root] of rootOf) if (root === drop) rootOf.set(family, keep);
   };
-  const seen = new Map<string, string>();
-  for (const { family, publicRoot } of likePublic) {
-    find(family);
-    const other = seen.get(publicRoot);
-    if (other === undefined) seen.set(publicRoot, family);
-    else join(other, family);
-  }
-  for (const [a, b] of inside) join(a, b);
+  // Every named wording must exist, even those that don't join, so a wrong id is caught.
+  for (const family of [...sameAsPublic, ...closeToPublic]) find(family);
+  for (const [a, b] of sameWithin) join(a, b);
   const joined = messages.map((message) => ({ ...message, root: find(message.family) }));
   const paid = new Set(
     joined.filter(({ gold }) => gold.direction !== "none").map(({ root }) => root),
@@ -98,6 +103,7 @@ export function loadClosed(
 ): {
   messages: Message[];
   likePublic: Set<string>;
+  closeToPublic: Set<string>;
   tools: Record<string, string>;
 } {
   const sealed = openSealed({ root });
@@ -115,7 +121,8 @@ export function loadClosed(
   const alike = parseAlike(list.toString("utf8"));
   return {
     messages: joinRoots(messages, alike),
-    likePublic: new Set(alike.likePublic.map(({ family }) => family)),
+    likePublic: new Set(alike.sameAsPublic),
+    closeToPublic: new Set(alike.closeToPublic),
     tools: opening.tools,
   };
 }

@@ -14,6 +14,7 @@ import { cachedFile, loadSet, SET_NAMES, SETS, type SetName } from "../external/
 import type { OutsideMessage } from "../external/map.ts";
 import type { Outcome } from "../external/outcomes.ts";
 import { build, toJsonl } from "../messages/build.ts";
+import { OPENING_FILE } from "../messages/seal.ts";
 import { loadClosed } from "./closed.ts";
 import { type SenderShape, senderShape } from "./senders.ts";
 
@@ -40,6 +41,8 @@ export interface Indexed {
   bank?: string;
   /** Its wording, in the closed set, says the same as a public one. */
   likePublic?: true;
+  /** Its wording, in the closed set, is close to a public one, but not the same. */
+  closeToPublic?: true;
   /** The tools whose own examples informed the message. */
   informedBy?: string[];
 }
@@ -54,9 +57,11 @@ export interface BenchSet {
   leftOut: string[];
   /** The labels that a reading is compared with. */
   labels: Outcome["label"][];
+  /** For the closed set only: the hash of the opening it was read under, recorded so it isn't reread differently. */
+  opening?: string;
 }
 
-const own = (message: Message, likePublic = false): Indexed => ({
+const own = (message: Message, likePublic = false, closeToPublic = false): Indexed => ({
   id: message.id,
   root: message.root,
   payment: message.gold.direction !== "none",
@@ -66,6 +71,7 @@ const own = (message: Message, likePublic = false): Indexed => ({
   kind: message.kind,
   bank: message.bank,
   ...(likePublic ? { likePublic: true as const } : {}),
+  ...(closeToPublic ? { closeToPublic: true as const } : {}),
 });
 
 const outside = ({ id, root, gold, lang, sender, informedBy }: OutsideMessage): Indexed => ({
@@ -126,15 +132,18 @@ export function loadClosedSet({
   root?: string;
   alikeSha256?: string;
 } = {}): BenchSet & { tools: Record<string, string> } {
-  const { messages, likePublic, tools } = loadClosed(root, alikeSha256);
+  const { messages, likePublic, closeToPublic, tools } = loadClosed(root, alikeSha256);
   const { scored, unscored } = separateUnscored(messages);
   return {
     name: CLOSED,
     mark: sha256(toJsonl(scored)),
     messages: scored,
-    index: scored.map((message) => own(message, likePublic.has(message.family))),
+    index: scored.map((message) =>
+      own(message, likePublic.has(message.family), closeToPublic.has(message.family)),
+    ),
     leftOut: unscored.map(({ id }) => id),
     labels: ["guide"],
+    opening: sha256(readFileSync(join(root, OPENING_FILE), "utf8")),
     tools,
   };
 }

@@ -38,8 +38,9 @@ const families: Family[] = [
 ];
 const messages = build(families, 1);
 const alike = JSON.stringify({
-  likePublic: [{ family: owl.id, publicRoot: "otp-shop" }],
-  inside: [[pancake.id, "fixture-waffle"]],
+  sameAsPublic: [owl.id],
+  closeToPublic: ["fixture-balloon"],
+  sameWithin: [[pancake.id, "fixture-waffle"]],
 });
 
 let root: string;
@@ -156,6 +157,20 @@ describe("the closed test", () => {
     expect(new Set(index.map(({ root: name }) => name)).size).toBe(4);
   });
 
+  test("the opening it was read under is recorded, and a different one is refused", async () => {
+    commitOpening();
+    await run("--open-closed-test");
+    const path = join(root, "results", "manifest.json");
+    const manifest = JSON.parse(readFileSync(path, "utf8"));
+    expect(typeof manifest.sealedOpening).toBe("string");
+    // The same opening resumes without complaint.
+    await run("--open-closed-test");
+    // A results folder that names another opening is refused, so the test can't be reread differently.
+    manifest.sealedOpening = "0".repeat(64);
+    writeFileSync(path, JSON.stringify(manifest));
+    await expect(run("--open-closed-test")).rejects.toThrow("another opening");
+  });
+
   test("a tool in another version than the opening names stops it", async () => {
     commitOpening({ tools: { quiet: "2.0" } });
     await expect(run("--open-closed-test")).rejects.toThrow("quiet 2.0, which isn't here");
@@ -199,44 +214,51 @@ describe("the closed test", () => {
 });
 
 describe("wordings that say the same share a root", () => {
+  const none = { sameAsPublic: [], closeToPublic: [], sameWithin: [] as [string, string][] };
   const roots = (list: Message[], ...parts: Parameters<typeof joinRoots>[1][]) =>
-    joinRoots(list, parts[0] ?? { likePublic: [], inside: [] }).map((message) => message.root);
+    joinRoots(list, parts[0] ?? none).map((message) => message.root);
   const [a, b, c, d] = ["a", "b", "c", "d"].map((id) => payment(id)) as [
     Message,
     Message,
     Message,
     Message,
   ];
-  const like = (id: string, publicRoot: string) => ({ family: `${id}-family`, publicRoot });
 
-  test("a pair inside, two that resemble one public wording, and chains of both", () => {
+  test("only a pair that says the same within shares a root, in a chain too", () => {
     expect(roots([a, b, c, d])).toEqual(["a-root", "b-root", "c-root", "d-root"]);
-    const inside: [string, string][] = [["a-family", "b-family"]];
-    expect(roots([a, b, c, d], { likePublic: [], inside })).toEqual([
+    const sameWithin: [string, string][] = [["a-family", "b-family"]];
+    expect(roots([a, b, c, d], { ...none, sameWithin })).toEqual([
       "a-root",
       "a-root",
       "c-root",
       "d-root",
     ]);
-    const likePublic = [like("b", "upi"), like("c", "upi"), like("d", "atm")];
-    expect(roots([a, b, c, d], { likePublic, inside: [] })).toEqual([
-      "a-root",
-      "b-root",
-      "b-root",
-      "d-root",
-    ]);
-    expect(roots([a, b, c, d], { likePublic, inside })).toEqual([
-      "a-root",
-      "a-root",
-      "a-root",
-      "d-root",
-    ]);
+    // A chain of pairs lands on one root.
+    expect(
+      roots([a, b, c, d], {
+        ...none,
+        sameWithin: [
+          ["a-family", "b-family"],
+          ["b-family", "c-family"],
+        ],
+      }),
+    ).toEqual(["a-root", "a-root", "a-root", "d-root"]);
+  });
+
+  test("wordings like a public one, or only close to one, keep their own root", () => {
+    expect(
+      roots([a, b, c, d], {
+        sameAsPublic: ["a-family", "b-family"],
+        closeToPublic: ["c-family"],
+        sameWithin: [],
+      }),
+    ).toEqual(["a-root", "b-root", "c-root", "d-root"]);
   });
 
   test("a payment and another message never share one, so an interval can be made", () => {
     const list = [a, other("e"), b];
-    const inside: [string, string][] = [["a-family", "e-family"]];
-    const joined = joinRoots(list, { likePublic: [], inside });
+    const sameWithin: [string, string][] = [["a-family", "e-family"]];
+    const joined = joinRoots(list, { ...none, sameWithin });
     expect(joined.map((message) => message.root)).toEqual(["a-root", "a-root-other", "b-root"]);
     const rows = intervalRows(
       joined.map((message) => ({ message, value: 1 })),
@@ -246,11 +268,31 @@ describe("wordings that say the same share a root", () => {
   });
 
   test("a list with an unknown wording, a wording twice or another form is refused", () => {
-    expect(() => roots([a], { likePublic: [like("z", "upi")], inside: [] })).toThrow("unknown");
-    expect(() => roots([a], { likePublic: [], inside: [["a-family", "z"]] })).toThrow("unknown");
-    const twice = { likePublic: [like("a", "upi"), like("a", "atm")], inside: [] };
+    expect(() => roots([a], { ...none, sameAsPublic: ["z-family"] })).toThrow("unknown");
+    expect(() => roots([a], { ...none, closeToPublic: ["z-family"] })).toThrow("unknown");
+    expect(() => roots([a], { ...none, sameWithin: [["a-family", "z"]] })).toThrow("unknown");
+    // A repeat within one list, or a pair of a wording with itself, is named twice.
+    const twice = { sameAsPublic: ["a-family", "a-family"], closeToPublic: [], sameWithin: [] };
     expect(() => parseAlike(JSON.stringify(twice))).toThrow("twice");
-    for (const bad of ["null", "[]", "{}", '{"likePublic":["a"],"inside":[]}']) {
+    const pairTwice = { sameAsPublic: [], closeToPublic: [], sameWithin: [["a", "a"]] };
+    expect(() => parseAlike(JSON.stringify(pairTwice))).toThrow("twice");
+    // But a wording may be in a list and in a pair, and in a chain of pairs.
+    const chain = {
+      sameAsPublic: ["a-family"],
+      closeToPublic: [],
+      sameWithin: [
+        ["a-family", "b-family"],
+        ["b-family", "c-family"],
+      ],
+    };
+    expect(() => parseAlike(JSON.stringify(chain))).not.toThrow();
+    for (const bad of [
+      "null",
+      "[]",
+      "{}",
+      '{"likePublic":[],"inside":[]}',
+      '{"sameAsPublic":[1],"closeToPublic":[],"sameWithin":[]}',
+    ]) {
       expect(() => parseAlike(bad)).toThrow("another form");
     }
   });
@@ -292,5 +334,37 @@ describe("the command", () => {
       bench(["--set", "dev", "--late"], { root, entries: [entry], load, say: () => {} });
     await expect(late(10_000)).rejects.toThrow("the computer is busy");
     await late(0);
+  });
+  test("a fresh start leaves no stale outcomes behind", async () => {
+    // Two tools, so a shared limit of one leaves the second with nothing to write.
+    const two = [fakeEntry("quiet", () => NOTHING), fakeEntry("second", () => NOTHING)];
+    const twoRun = (...args: string[]) => bench(args, { root, entries: two, say: () => {} });
+    const file = (id: string) => join(root, "results", "outcomes", "dev", `${id}.jsonl`);
+    const ids = (id: string) =>
+      new Set(
+        readFileSync(file(id), "utf8")
+          .trimEnd()
+          .split("\n")
+          .map((line) => JSON.parse(line).id),
+      );
+    await twoRun("--set", "dev");
+    expect(ids("quiet").size).toBe(360);
+    expect(ids("second").size).toBe(360);
+    await twoRun("--set", "dev", "--fresh", "--limit", "1");
+    // The first reads the one message; the second, left nothing, keeps no stale file.
+    expect(ids("quiet").size).toBe(1);
+    expect(existsSync(file("second"))).toBe(false);
+    const manifest = JSON.parse(readFileSync(join(root, "results", "manifest.json"), "utf8"));
+    expect(manifest.runs.dev.second).toBeUndefined();
+  });
+  test("results and progress may not be written under the sealed folder", async () => {
+    await expect(run("--set", "dev", "--out", ".sealed")).rejects.toThrow("under .sealed");
+    await expect(run("--set", "dev", "--out", ".sealed/here")).rejects.toThrow("under .sealed");
+    await expect(run("--set", "dev", "--progress", ".sealed")).rejects.toThrow("under .sealed");
+  });
+  test("a fresh start and the one more try may not be asked together", async () => {
+    await expect(run("--set", "dev", "--late", "--fresh")).rejects.toThrow(
+      "--late takes no --fresh",
+    );
   });
 });

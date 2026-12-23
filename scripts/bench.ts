@@ -57,7 +57,8 @@ function closedRun(options: Options, entries: readonly Entry[]) {
     const entry = entries.find(({ info }) => info.id === id && info.version === version);
     if (entry === undefined)
       throw new Error(`the opening names ${id} ${version}, which isn't here`);
-    return entry;
+    // Silence the worker, so a tool that prints the message can't leak a sealed text to the console.
+    return { ...entry, open: () => entry.open({ silent: true }) };
   });
   return { sets: [() => set as BenchSet], picked };
 }
@@ -79,6 +80,12 @@ export async function bench(args: string[], options: Options = {}): Promise<void
   const { root = ROOT, entries = ENTRIES, say = console.log } = options;
   const out = resolve(root, values.out ?? "results");
   const places = { progress: resolve(root, values.progress ?? join(".cache", "bench")) };
+  const sealedDir = resolve(root, ".sealed");
+  for (const folder of [out, places.progress]) {
+    if (folder === sealedDir || folder.startsWith(`${sealedDir}/`)) {
+      throw new Error("results and progress may not be written under .sealed");
+    }
+  }
   let left = values.limit === undefined ? Number.POSITIVE_INFINITY : Number(values.limit);
   if (!(left > 0) || (values.limit !== undefined && !Number.isInteger(left))) {
     throw new Error("--limit must be a whole number above 0");
@@ -93,6 +100,9 @@ export async function bench(args: string[], options: Options = {}): Promise<void
   }
   if (closed && (values.set || values.tool || values.fresh)) {
     throw new Error("--open-closed-test takes no --set, --tool or --fresh: its opening decides");
+  }
+  if (values.late && values.fresh) {
+    throw new Error("--late takes no --fresh: it would let a message be read again without end");
   }
   const { sets, picked } = closed
     ? closedRun(options, entries)
@@ -109,8 +119,8 @@ export async function bench(args: string[], options: Options = {}): Promise<void
         ),
       };
 
-  const load = options.load ?? loadavg()[0] ?? 0;
-  if (values.late && !isQuiet(load, availableParallelism())) {
+  const quiet = () => isQuiet(options.load ?? loadavg()[0] ?? 0, availableParallelism());
+  if (values.late && !quiet()) {
     throw new Error("the computer is busy, so the time limit would mean little: try again later");
   }
 
@@ -119,8 +129,13 @@ export async function bench(args: string[], options: Options = {}): Promise<void
     for (const entry of picked) {
       const { id } = entry.info;
       if (values.late) {
-        const { again, stillLate } = await runLateAgain(entry, set, places);
+        const { again, stillLate, stopped } = await runLateAgain(entry, set, places, quiet);
         if (again > 0) say(`${set.name}, ${id}: ${again} read once more, ${stillLate} late again`);
+        if (stopped) {
+          say(
+            `${set.name}, ${id}: stopped because the computer got busy; run --late again when quiet`,
+          );
+        }
       } else {
         if (values.fresh) startAgain(set.name, id, places);
         if (left === 0) continue;
