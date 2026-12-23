@@ -152,8 +152,11 @@ describe("a field that a tool doesn't offer", () => {
   test("keeps the tool from being the one that others are compared with", () => {
     const results = resultsOf({ dev: messages }, [
       [noAccount, answer],
-      [info("a"), knows("p1", "o1")],
+      // Right on one message, where the tool without an account is right on four.
+      [info("a"), ({ id }) => (id === "p1" || id.startsWith("o") ? PAID : NOTHING)],
     ]);
+    expect(main(summarise(results), "a").withSender.right).toBe(1);
+    expect(main(summarise(results), "b").withSender.right).toBe(4);
     const { differences } = summarise(results).sets.dev?.groups.all ?? {};
     expect(differences?.leader).toBe("a");
     const page = reportPage(summarise(results), results.statuses);
@@ -264,6 +267,18 @@ describe("the difference to the highest tool", () => {
     // One message of 16.
     expect(one).toMatchObject({ leader: "a", tools: { b: { difference: -0.0625, clear: false } } });
     expect(page).toMatch(/\| Tool b +\| -6\.3 points +\| .* \| no clear difference +\|/);
+  });
+  test("is no clear one either if the interval ends just above 0", () => {
+    const list = names("p", 100).map((id) => payment(id));
+    const results = resultsOf({ dev: list }, [
+      [info("a"), perfect],
+      [info("b"), (message, s) => (message.id === "p1" ? NOTHING : perfect(message, s))],
+    ]);
+    const own = summarise(results).sets.dev?.groups.all?.differences?.tools.b;
+    if (own === undefined || "missing" in own) throw new Error("no interval");
+    expect(own.interval.high).toBeGreaterThan(0);
+    expect(own.interval.high).toBeLessThan(0.05);
+    expect(own.clear).toBe(false);
   });
   test("is one if it doesn't", () => {
     const { one, page } = difference(perfect, () => NOTHING);
@@ -424,6 +439,15 @@ describe("messages by other people", () => {
     expect(table).toMatch(/\| Tool a \| 12 of 12 +\| 0 of 4/);
     expect(table).not.toContain("%");
     expect(table).toContain("Fewer than 10 independent payments");
+  });
+  test.each([
+    [9, false],
+    [10, true],
+  ])("a set with %i payment wordings has an interval: %s", (n, has) => {
+    const list = paid.map((message, i) => ({ ...message, root: `r-${Math.min(i, n - 1)}` }));
+    const own = summarise(resultsOf({ "paisaparse-hard": list }, [[info("a"), perfect]]));
+    const payments = own.sets["paisaparse-hard"]?.groups.all?.tools.a?.parts.payments;
+    expect(payments?.withSender.byRoot !== null).toBe(has);
   });
   test("results by the published labels stand beside ours", () => {
     const both = resultsOf({ "payment-corpus": messages }, [[info("a"), perfect]]);
