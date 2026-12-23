@@ -365,7 +365,7 @@ const ANSWERS: Record<string, Answer> = {
     direction: "none",
   },
   "en-collect": {
-    text: "Collect request: newbharatelectricalstest9114@ibl wants INR 13,384.00 from you. Approve with your UPI PIN only if you expected this. Lapses 13 Oct, 8:02 PM. State Bank of India",
+    text: "Collect request: newbharatelectricalstest9114@exampleupi wants INR 13,384.00 from you. Approve with your UPI PIN only if you expected this. Lapses 13 Oct, 8:02 PM. State Bank of India",
     direction: "none",
   },
   "en-limit-offer": {
@@ -385,7 +385,7 @@ const ANSWERS: Record<string, Answer> = {
     direction: "none",
   },
   "en-fake-credit": {
-    text: "Your a/c is credited by Rs.6500.00 from LALITA MEHER on 05-03-26. Sir this is sent wrongly to your number pls return it on lalitamehertest6294@ybl urgent, mother is in hospital",
+    text: "Your a/c is credited by Rs.6500.00 from LALITA MEHER on 05-03-26. Sir this is sent wrongly to your number pls return it on lalitamehertest6294@examplebank urgent, mother is in hospital",
     direction: "none",
   },
   "hg-otp": {
@@ -401,7 +401,7 @@ const ANSWERS: Record<string, Answer> = {
     direction: "none",
   },
   "hg-collect": {
-    text: "Tata Power (tatapowertest6540@paytm) ne UPI par aapse Rs.1,056 maange hain. Dena hai to Union Bank app mein PIN daalein, nahi to Decline karein. 13/02 3:30 pm",
+    text: "Tata Power (tatapowertest6540@exampleupi) ne UPI par aapse Rs.1,056 maange hain. Dena hai to Union Bank app mein PIN daalein, nahi to Decline karein. 13/02 3:30 pm",
     direction: "none",
   },
   "hg-utility-bill": {

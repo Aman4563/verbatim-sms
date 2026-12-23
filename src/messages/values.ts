@@ -295,9 +295,13 @@ export const ID_ENDINGS = [
   "upi",
   "apl",
 ] as const;
+/** For an ID that a message asks the reader to pay, so that nobody can pay a stranger because of our text. */
+export const INVENTED_ENDINGS = ["examplebank", "exampleupi", "examplepay"] as const;
+/** The kinds of message that ask the reader to pay the ID they show. */
+export const ASKS_TO_PAY: readonly string[] = ["collect-request", "fake-credit"];
 export const HELPLINE = "1800 000 0000";
 /** A name must not hint at a payment, a refund or an advertisement. */
-export const LINKS = ["account-check", "gift-desk", "kyc-update"] as const;
+export const LINKS = ["account-check", "service-desk", "kyc-update"] as const;
 /**
  * The regulator keeps transactional for what the customer started within the last half hour. These kinds
  * are that whatever the direction, and the next ones only if money left the account.

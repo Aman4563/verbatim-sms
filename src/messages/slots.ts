@@ -5,6 +5,7 @@ import {
   EMPLOYERS,
   HELPLINE,
   ID_ENDINGS,
+  INVENTED_ENDINGS,
   LINKS,
   LOW_BALANCE_CHARGE,
   MONEY,
@@ -85,7 +86,13 @@ export function makeScene(
   random: Random,
   order: Random,
   index: number,
-  options: { bank: Bank | null; money: ShopGroup | MoneyKind; days: Days },
+  options: {
+    bank: Bank | null;
+    money: ShopGroup | MoneyKind;
+    days: Days;
+    /** The message asks the reader to pay the ID that it shows. */
+    asksToPay?: boolean;
+  },
 ): Scene {
   const nth = (items: readonly Named[]) => {
     const item = order.shuffle(items)[index % items.length];
@@ -140,10 +147,11 @@ export function makeScene(
     link: `https://${random.pick(LINKS)}.example/${random.digits(5)}`,
   };
   // The sender's first letters are drawn after these, so they always take 14 draws: 1, 11, 1 and 1.
-  const shopEnding = random.pick(ID_ENDINGS);
+  const endings: readonly string[] = options.asksToPay ? INVENTED_ENDINGS : ID_ENDINGS;
+  const shopEnding = random.pick(endings);
   const spare = random.digits(11);
   const personName = random.pick([first + last, last, first.slice(0, 1) + last]);
-  const personEnding = random.pick(ID_ENDINGS);
+  const personEnding = random.pick(endings);
   const shopName = shop.name.toLowerCase().replace(/[^a-z]/g, "");
   values["shop.vpa"] = `${shopName}test${spare.slice(0, 4)}@${shopEnding}`;
   values["person.vpa"] = `${personName}test${spare.slice(4, 8)}@${personEnding}`;

@@ -3,6 +3,7 @@ import type { Gold, Lang, Message } from "../core/types.ts";
 import { randomFrom } from "./random.ts";
 import { credit, type Days, fillTemplate, makeScene, type Slot } from "./slots.ts";
 import {
+  ASKS_TO_PAY,
   BANKS,
   endingFor,
   type MoneyKind,
@@ -52,7 +53,12 @@ export function fill(
   if (bank === null && name !== UNNAMED_BANK) throw new Error(`unknown bank "${name}"`);
 
   const { money, days = "any" } = family;
-  const scene = makeScene(random, order, index, { bank, money, days });
+  const scene = makeScene(random, order, index, {
+    bank,
+    money,
+    days,
+    asksToPay: ASKS_TO_PAY.includes(family.kind),
+  });
   const direction = family.gold === credit ? "credit" : "debit";
   const { text, slots } = fillTemplate(family.template, scene, direction);
   const phone = `+91${scene.values.phone}`;
