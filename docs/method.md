@@ -24,8 +24,9 @@ few small messages in [`tests/adapters.test.ts`](../tests/adapters.test.ts).
   comments and unused parts are dropped. `npm run vendor-tools -- --check` compares the result with a new build.
 - **We read their code before running it.** The parts that we use make no network calls. We never install
   their packages, so no install script runs.
-- `npm run tool-examples` runs each tool on the examples in its own files, 303 in all. Every answer is as
-  documented, with the one exception below.
+- `npm run tool-examples` runs each tool on 303 examples from the tools' own readmes and tables of test messages.
+  A few more that stand inside omoi's test code are left out. Every answer is as documented, except the amount in
+  one readme, explained below.
 
 ## What each tool gets
 
