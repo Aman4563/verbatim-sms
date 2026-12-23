@@ -18,8 +18,8 @@ import {
   type Reason,
   type ScamRow,
 } from "./map.ts";
+import { meaningOf } from "./meaning.ts";
 import { rootsOf, type ToGroup } from "./roots.ts";
-import { translationOf } from "./translations.ts";
 
 export const SET_NAMES = [
   "paisaparse-test",
@@ -37,6 +37,8 @@ interface SetInfo {
   file: string;
   /** The fields that its labels allow us to score. */
   fields: readonly Field[];
+  /** How its messages and labels differ from ours. `docs/outside-sets.md` says how often. */
+  differences: readonly string[];
   read(file: string): Mapped[];
 }
 
@@ -45,17 +47,56 @@ const jsonLines = (file: string): Mapped[] =>
     .split("\n")
     .filter((line) => line.trim() !== "")
     .map((line) => mapPaisaParse(JSON.parse(line)));
+const NO_SENDER = "The messages come without a sender.";
+const NO_BANK = "No bank is named beside a message, so there can be no interval by bank.";
 const PAISAPARSE = { source: "PaisaParse SMS", read: jsonLines };
+const PAISAPARSE_DIFFERENCES = [
+  NO_SENDER,
+  NO_BANK,
+  "A shop or person in Hindi or Tamil letters counts only as written, without a brand's Latin spelling.",
+  "The published amount and name of a payment that failed are dropped.",
+];
 
 export const SETS: Record<SetName, SetInfo> = {
-  "paisaparse-test": { ...PAISAPARSE, file: "test.jsonl", fields: FIELDS },
-  "paisaparse-hard": { ...PAISAPARSE, file: "hard_test.jsonl", fields: FIELDS },
+  "paisaparse-test": {
+    ...PAISAPARSE,
+    file: "test.jsonl",
+    fields: FIELDS,
+    differences: [
+      ...PAISAPARSE_DIFFERENCES,
+      "Some texts start with the name of a sender. It stays in the text, and isn't given as a sender.",
+    ],
+  },
+  "paisaparse-hard": {
+    ...PAISAPARSE,
+    file: "hard_test.jsonl",
+    fields: FIELDS,
+    differences: [
+      ...PAISAPARSE_DIFFERENCES,
+      "A public scheme can be the payer or payee.",
+      "A payment in US dollars is left out.",
+    ],
+  },
   // It has no payments, so there is nothing but the direction to get right.
-  "paisaparse-warning": { ...PAISAPARSE, file: "warning_test.jsonl", fields: ["direction"] },
+  "paisaparse-warning": {
+    ...PAISAPARSE,
+    file: "warning_test.jsonl",
+    fields: ["direction"],
+    differences: [NO_SENDER, NO_BANK],
+  },
   "payment-corpus": {
     source: "Indian Payment SMS Corpus",
     file: "data/indian-payment-sms-dataset.json",
     fields: FIELDS,
+    differences: [
+      "Its name for a payment ID is the part before the @. We take the whole ID.",
+      "It names somebody for cash withdrawals, card fees and card bill payments. We name nobody.",
+      'It adds "salary" to the name of an employer. We take the name alone.',
+      "A reversal that has reached the account is a credit.",
+      "A line break written as a backslash and an n becomes a line break.",
+      'A sender called "unknown" is no sender. The others have no start or ending, and some banks are invented.',
+      "Rows are left out if their label says that nothing was paid and our guide says that something was, or if our guide can't settle them.",
+    ],
     read: (file) => (JSON.parse(file) as { rows: CorpusRow[] }).rows.map(mapCorpus),
   },
   // Its labels say "scam" or "safe" and nothing about payments, so only the scam rows are used.
@@ -63,6 +104,12 @@ export const SETS: Record<SetName, SetInfo> = {
     source: "Indian Scam SMS",
     file: "data/synthetic_audited.csv",
     fields: ["direction"],
+    differences: [
+      NO_SENDER,
+      NO_BANK,
+      "Its label says scam, not whether something was paid. We take every scam as no payment.",
+      "Copies of a debit alert that show nothing but a number to call are left out, because a real alert may read the same.",
+    ],
     read: (file) =>
       csvRows(file, ["row_id", "text", "label", "scam_type", "language"])
         .filter(({ label }) => label === "scam")
@@ -121,7 +168,7 @@ export const toGroup = (name: SetName, messages: Ungrouped[]): ToGroup[] =>
   messages.map((message) => ({
     text: message.text,
     payment: message.gold.direction !== "none",
-    translation: translationOf(name, message),
+    sameMeaning: meaningOf(name, message),
   }));
 
 export function readSet(name: SetName, file: string): OutsideSet {

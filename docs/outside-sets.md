@@ -15,7 +15,7 @@ results. `npm run outside-sets` downloads the files to a folder that Git ignores
 | `paisaparse-hard`    | 152  | 1        | 151  | 65       | 151                    | 64    | 27                 |
 | `paisaparse-warning` | 60   | 0        | 60   | 0        | 60                     | 15    | 0                  |
 | `payment-corpus`     | 172  | 16       | 156  | 102      | 38                     | 38    | 20                 |
-| `scam-text`          | 797  | 7        | 790  | 0        | 775                    | 775   | 0                  |
+| `scam-text`          | 797  | 7        | 790  | 0        | 775                    | 48    | 0                  |
 
 A [root](#independent-wordings) is a group of messages that counts as one. The IDs of all rows that are left out are in
 [`data/outside-sets.json`](../data/outside-sets.json), with every other count on this page.
@@ -34,7 +34,9 @@ payment, so only the direction counts. The labels of `scam-text` say nothing abo
 **how many scam messages a tool reads as a completed payment.** That says nothing about how well a tool
 spots a scam.
 
-**None of the PaisaParse and scam messages comes with a sender.** The results with and without a sender are the same there. The
+**None of the PaisaParse and scam messages comes with a sender.** The results with and without a sender are the same
+there. In 89 messages of `paisaparse-test` the text itself starts with the name of a sender, and we leave it there. No
+bank is named beside these messages either, so there is no interval by bank. The
 payment corpus names a sender, but without the usual start and ending, and 37 of its 172 rows have an invented bank. A
 tool that trusts only banks it knows will refuse those.
 
@@ -94,7 +96,8 @@ rows. Our guide agrees, because the link gives it away.
 
 **Scam messages: 7 rows are left out.** They read like a bank's alert about a debit and show nothing odd but a mobile
 number to call. A real alert may read the same, and our guide gives no label to such a copy. They are the ones most
-likely to be read as a payment, so without them the figure is lower.
+likely to be read as a payment, so without them the figure is lower. We found them by searching for words about money
+that moved, mostly English and Hindi, and may have missed one in another language.
 
 ## Independent wordings
 
@@ -103,17 +106,20 @@ not messages. The texts decide what belongs together, never what a tool answered
 
 1. **Same wording.** Two messages belong together if at least 60% of the longer one's words stand in the other in
    the same order. Amounts, dates, links and names that we know count as one blank each. Groups chain: if A is like B and B is like C, all three are one.
-2. **Translations.** No comparison of words can find them. An AI assistant read the PaisaParse messages side by side and
+2. **The same in other words.** This step only joins groups of the first one, and never splits any. No comparison
+   of words can find a translation. An AI assistant read the PaisaParse messages side by side and
    put together those that say nearly the same. No person has checked this. For `paisaparse-test` it read one
    message for each of the 84 templates, and each subject turned out to be nearly the same in all four languages. So there the subject in the
    publisher's template ID stands for the group.
-   [The list](../src/external/translations.ts) holds IDs only.
+   [The list](../src/external/meaning.ts) holds IDs only. In `scam-text` all messages of one kind of scam in one language
+   count as one, because models wrote them in batches of one kind and language, and they say much the same. The
+   publisher's file names both.
 3. **Payments and other messages never share a root**, because an interval draws the two apart. Only this step uses
    a label. It split 1 group,
    in `paisaparse-test`.
 
 **How much the 60% matters.** With 50% there would be fewer roots, and all payments of `paisaparse-test` would count as
-one, cash withdrawals and money received alike. We took 60% before any tool had read a message. It also compares
+one, cash withdrawals and money received alike. We chose 60% after seeing these root counts, but before any tool had read a message. It also compares
 well with the publisher's own groups, which the rule doesn't see: on its own it splits 2 of the 84 templates, and none of the
 copies in the payment corpus. The translations bring those 2 together again.
 
@@ -123,11 +129,10 @@ copies in the payment corpus. The translations bring those 2 together again.
 | `paisaparse-hard`    | 64           | 27                 | 57           | 20                 |
 | `paisaparse-warning` | 15           | 0                  | 15           | 0                  |
 | `payment-corpus`     | 38           | 20                 | 25           | 11                 |
-| `scam-text`          | 775          | 0                  | 725          | 0                  |
+| `scam-text`          | 48           | 0                  | 41           | 0                  |
 
-**For `scam-text`, 775 is too many.** Language models wrote these messages in batches, for 7 kinds of scam in 7
-languages. Messages of one kind say much the same in different words, and we haven't looked for translations. The rows used
-fall into 50 groups by kind and language, so an interval by root will be too narrow.
+**For `scam-text`, 48 may still be too many.** We didn't look for translations there, so one kind of scam in seven
+languages counts as seven.
 
 **Don't add the three PaisaParse sets together.** Their roots were made for each set alone, so a wording that is in two
 of them would count twice.
@@ -169,7 +174,9 @@ Read on 2026-12-23 at the pinned revisions.
 | FinnAI SLM Data v4        | Apache-2.0 | [The dataset's card](https://huggingface.co/datasets/finndot/finnai-slm-data-v4/blob/29b2911d52d245cbae78f525964f20b0a5071f9a/README.md). It has no licence file. Used for counts only |
 
 - **The scam messages have further terms.** Their card says that they were written with models from Google and with one
-  that Groq hosts, whose terms still apply and may restrict training a competing model. We train nothing on them.
+  that Groq hosts, whose terms still apply. We read both on 2026-12-23: [Google's](https://ai.google.dev/gemini-api/terms) and
+  [Groq's](https://console.groq.com/docs/legal/services-agreement) rule out building something that competes with
+  their services. We only test tools with these messages, and train nothing on them.
 - **All four say that no message comes from a real person.** We read all of `paisaparse-hard` and `paisaparse-warning`, one
   message per template of `paisaparse-test`, the 58 originals of the payment corpus and about 110 of the scam
   messages, and saw nothing that contradicts it. We can't prove it.

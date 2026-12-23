@@ -1,7 +1,7 @@
 /**
  * What may be published about a tool's run on other people's messages: the row's ID and whether each field
- * was right. No text, no value that a tool gave, and no hash of a message, since a short text could be
- * found by trying.
+ * was right. No text, no value that a tool gave, and no hash of our own. The IDs are the publishers'. Those of
+ * the scam messages are the start of a hash of the text, which leads to a text only for somebody who has it.
  */
 import { type FieldResult, scoreMessage } from "../core/score.ts";
 import { FIELDS, type Field, type Message, type Reading } from "../core/types.ts";

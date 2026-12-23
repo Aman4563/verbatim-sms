@@ -1,10 +1,11 @@
 /**
- * Messages that say the same in another language, or nearly so. They were found by reading, by the AI
- * assistant that wrote this file, and no person has checked them. A close call is in the list. It holds IDs only.
+ * Messages that say the same in another language or in other words, or nearly so. The translations were found by
+ * reading, by the AI assistant that wrote this file, and no person has checked them. A close call is in the
+ * list. It holds IDs only.
  */
 
 /** Of the 152 messages that were written one by one: the end of each ID. */
-const HARD: string[][] = [
+export const HARD: readonly string[][] = [
   ["en-001", "hi-Latn-000", "hi-000", "ta-000"],
   ["en-010", "hi-Latn-002", "hi-001", "ta-001"],
   ["en-004", "hi-Latn-003", "hi-002", "ta-002"],
@@ -50,13 +51,16 @@ const HARD: string[][] = [
 ];
 const HARD_GROUP = new Map(HARD.flatMap((ids, i) => ids.map((id) => [`hard-${id}`, String(i)])));
 
-/** The group of a message, or null if it has no translation that we know of. */
-export function translationOf(set: string, { id, family }: { id: string; family: string }) {
+/** The group of a message, or null if we know of none that says the same. */
+export function meaningOf(set: string, { id, family }: { id: string; family: string }) {
   // One template per language and subject, such as "hi/atm/2". All 84 were read: each subject says nearly
   // the same in its four languages.
   if (set === "paisaparse-test") return family.split("/")[1] ?? null;
   // Fifteen messages, each in four languages under the same number.
   if (set === "paisaparse-warning") return /\d+$/.exec(id)?.[0] ?? null;
   if (set === "paisaparse-hard") return HARD_GROUP.get(id) ?? null;
+  // Models wrote these in batches, one kind of scam and one language at a time, so messages of one kind and
+  // language say much the same in other words. The publisher names both.
+  if (set === "scam-text") return family;
   return null;
 }

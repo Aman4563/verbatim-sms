@@ -22,6 +22,7 @@ import {
   SETS,
   type SetName,
 } from "../src/external/load.ts";
+import { HARD } from "../src/external/meaning.ts";
 import { outcomeOf, outcomesFile, readAsPayment } from "../src/external/outcomes.ts";
 import { groupByWording, sameWording } from "../src/external/roots.ts";
 import { summarise } from "../src/external/summary.ts";
@@ -248,6 +249,19 @@ describe("mapping: scam messages", () => {
   });
 });
 
+test("each set says how it differs from our own messages and labels", () => {
+  for (const name of SET_NAMES) {
+    const { differences } = SETS[name];
+    expect(new Set(differences).size).toBe(differences.length);
+    expect(differences.length).toBeGreaterThan(0);
+  }
+  const all = (name: SetName) => SETS[name].differences.join(" ");
+  expect(all("paisaparse-test")).toMatch(/without a sender.*interval by bank.*only as written/);
+  expect(all("paisaparse-hard")).toMatch(/public scheme.*US dollars/);
+  expect(all("payment-corpus")).toMatch(/payment ID.*names somebody.*reversal.*left out/);
+  expect(all("scam-text")).toContain("a real alert may read the same");
+});
+
 test("a set that lacks a label isn't scored on that field", () => {
   expect(SETS["scam-text"].fields).toEqual(["direction"]);
   expect(SETS["paisaparse-warning"].fields).toEqual(["direction"]);
@@ -300,6 +314,25 @@ describe("roots", () => {
     ]);
     expect(b).toBe(a);
     expect(c).not.toBe(a);
+  });
+
+  test("no ID is in two groups of the list of translations, and every group joins some", () => {
+    const ids = HARD.flat();
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const group of HARD) expect(group.length).toBeGreaterThan(1);
+  });
+
+  test("scams of one kind and language share a root, and others don't", () => {
+    const rows = [
+      "00000000000a,Pay the fee for your prize now,scam,scam,lottery,en,x,lottery,keep",
+      "00000000000b,Big win! Call us,scam,scam,lottery,en,x,lottery,keep",
+      "00000000000c,Your parcel waits at the border,scam,scam,courier_customs,en,x,y,keep",
+      "00000000000d,Aapki lottery lagi hai,scam,scam,lottery,hinglish,x,lottery,keep",
+    ];
+    const { messages } = readSet("scam-text", `${SCAM_HEAD}${rows.join("\n")}\n`);
+    const [a, b, c, d] = messages.map(({ root }) => root);
+    expect(b).toBe(a);
+    expect(new Set([a, c, d]).size).toBe(3);
   });
 
   test("a payment and a message without one never share a root, or no interval could be drawn", () => {
@@ -479,6 +512,38 @@ describe("the page and the committed counts", () => {
     );
   });
 
+  test.each(SET_NAMES)("%s: the table of roots gives the committed counts", (name) => {
+    const { all, payments, ifHalfWereEnough } = summary[name].roots;
+    const table = pages.sets.split("\n").filter((line) => cells(line)[0] === `\`${name}\``);
+    expect(table).toHaveLength(2);
+    expect(cells(table[1] ?? "").slice(1)).toEqual(
+      [all, payments, ifHalfWereEnough.all, ifHalfWereEnough.payments].map(String),
+    );
+  });
+
+  test("the page gives the committed counts of the payment corpus", () => {
+    const { changes, informedBy, leftOut } = summary["payment-corpus"];
+    const last = (start: string) => Number(rowOf(start).at(-1));
+    expect(last("omoi-sms-parser")).toBe(informedBy.omoi);
+    expect(last("PennyWise")).toBe(informedBy.pennywise);
+    expect(last("transaction-sms-parser")).toBe(informedBy["transaction-sms-parser"]);
+    expect(last('The part of a payment ID before the "@"')).toBe(changes["whole-payment-id"]);
+    expect(last('The employer\'s name with the word "salary"')).toBe(changes["name-inside"]);
+    expect(rowOf("`reversal`, for a reversal that has reached the account").at(-1)).toBe(
+      String(changes["reversal-is-credit"]),
+    );
+    const sum = (lines: string[]) =>
+      lines.reduce((total, line) => total + Number(cells(line).at(-1)), 0);
+    const nobody = pages.sets.split("\n").filter((line) => cells(line)[1] === "Nobody");
+    expect(sum(nobody)).toBe(changes["not-a-name"]);
+    expect(pages.sets).toContain(`In ${changes["line-breaks"]} rows a line break`);
+    const [, after = ""] = pages.sets.split("**Payment corpus, left out:**");
+    const reasons = after.split("**Payment corpus, kept")[0]?.split("\n") ?? [];
+    expect(sum(reasons.filter((line) => /\| \d+ +\|$/.test(line)))).toBe(
+      Object.values(leftOut).flat().length,
+    );
+  });
+
   test("the page gives the counts of the overlap", () => {
     for (const count of Object.values(overlapAudit.counts)) {
       expect(pages.sets).toContain(count.toLocaleString("en-US"));
@@ -534,7 +599,6 @@ describe.each(SET_NAMES)(
 
     test.skipIf(!downloaded)("no template or group of variants is split over several roots", () => {
       const { messages } = loadSet(name);
-      if (name === "scam-text") return;
       const kindOf = (direction: string) => (direction === "none" ? "other" : "payment");
       const roots = new Map<string, Set<string>>();
       for (const { family, root, gold } of messages) {
@@ -551,7 +615,21 @@ describe.each(SET_NAMES)(
         groups.set(family, (groups.get(family) ?? new Set()).add(byWording[i] ?? -1));
       });
       const split = [...groups.values()].filter(({ size }) => size > 1).length;
-      expect(split).toBe(name === "paisaparse-test" ? 2 : 0);
+      // Scams of one kind differ in wording. That is why the second step joins them.
+      if (name !== "scam-text") expect(split).toBe(name === "paisaparse-test" ? 2 : 0);
+      // The second step only joins: messages with one wording never end up in two roots of one kind.
+      const rootOf = new Map<string, Set<string>>();
+      messages.forEach(({ root, gold }, i) => {
+        const key = `${byWording[i]} ${kindOf(gold.direction)}`;
+        rootOf.set(key, (rootOf.get(key) ?? new Set()).add(root));
+      });
+      expect([...rootOf.values()].filter(({ size }) => size > 1)).toHaveLength(0);
+    });
+
+    test.skipIf(!downloaded || name !== "paisaparse-hard")("has every ID of the list", () => {
+      const { messages, leftOut } = loadSet(name);
+      const known = new Set([...messages, ...leftOut].map(({ id }) => id));
+      expect(HARD.flat().filter((id) => !known.has(`hard-${id}`))).toEqual([]);
     });
   },
 );

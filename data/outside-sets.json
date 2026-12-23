@@ -183,14 +183,14 @@
     "families": 50,
     "roots": {
       "byWordingAlone": 775,
-      "all": 775,
+      "all": 48,
       "payments": 0,
       "crossing": 0,
       "ifHalfWereEnough": {
-        "all": 725,
+        "all": 41,
         "payments": 0
       },
-      "largest": 3
+      "largest": 69
     },
     "scored": ["direction"],
     "labelled": {

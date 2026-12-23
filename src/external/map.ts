@@ -213,7 +213,8 @@ export interface ScamRow {
 
 /**
  * Alerts of a debit that show nothing but a mobile number to call. A real alert may read the same. They were
- * found by reading every scam row that speaks of a debit or of money that moved.
+ * found by searching the scam rows for words about money that moved and reading what came up. The words were
+ * mostly English and Hindi, so one in another language may be missing.
  */
 const COPIES_AN_ALERT = new Set([
   "e2866c10585a",
