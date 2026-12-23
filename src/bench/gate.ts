@@ -9,6 +9,15 @@ import type { ToolInfo } from "./tools.ts";
 
 export const LIMIT_PERCENT = 92;
 
+/**
+ * The small models we mean to measure as further tools (they are free tools we run, not models we train). Until
+ * every one of them is a measured tool in the run, the rule has no answer, because a model added later could be
+ * the highest tool and flip the verdict. Fill the ids in before the full run; an empty list means none are planned
+ * yet. Adding a model is one entry in `tools.ts` and, if it should hold the rule back until measured, one id here;
+ * the report itself needs no change.
+ */
+export const PLANNED_SMALL_MODELS: readonly string[] = [];
+
 /** A tool's result on the English and Hinglish messages with their sender. */
 export interface Candidate {
   tool: ToolInfo;
@@ -20,6 +29,10 @@ export interface Candidate {
   missing: number;
   /** Messages that were late and haven't had their one more try. */
   waiting: number;
+  /** Right with the sender exactly as sent, before the better-of-two sender rule. */
+  rightAsSent: number;
+  /** Right but for the counterparty, as sent. */
+  withoutCounterpartyAsSent: number;
   interval: Pick<Interval, "low" | "high"> | null;
 }
 
@@ -29,9 +42,13 @@ export interface Verdict {
   reason?: string;
   tool?: string;
   coreExact?: number;
+  /** The share of the same tool with the sender exactly as sent, shown beside the headline. */
+  coreExactAsSent?: number;
   interval?: Pick<Interval, "low" | "high"> | null;
   /** The answer would be the other one if names didn't count. */
   counterpartyDecides?: boolean;
+  /** As-sent and better-of-two readings give different verdicts, so a person must decide. */
+  sendersDiffer?: boolean;
 }
 
 /** Our own dozen lines are there for comparison. Whether we may host a tool doesn't matter. */
@@ -41,10 +58,24 @@ export const canDecide = ({ id, offered, phoneSized }: ToolInfo): boolean =>
 /** In whole numbers, so that 92% is never missed or reached by rounding. */
 const reaches = (right: number, total: number) => right * 100 >= LIMIT_PERCENT * total;
 
-/** `labels` is the state of the English and Hinglish part alone. */
-export function gate(candidates: Candidate[], labels: LabelState): Verdict {
+/**
+ * `labels` is the state of the English and Hinglish part alone. The answer is given only when the better-of-two
+ * reading and the as-sent reading agree; where they differ, a person decides.
+ */
+export function gate(
+  candidates: Candidate[],
+  labels: LabelState,
+  planned: readonly string[] = PLANNED_SMALL_MODELS,
+): Verdict {
   if (labels !== "checked") {
     return { state: "waiting", reason: "The rule needs labels that a person has checked." };
+  }
+  const here = new Set(candidates.map(({ tool }) => tool.id));
+  if (planned.some((id) => !here.has(id))) {
+    return {
+      state: "waiting",
+      reason: "The small models aren't measured yet, and one of them could be the highest tool.",
+    };
   }
   const deciding = candidates.filter(({ tool }) => canDecide(tool));
   const open = deciding.filter(
@@ -55,15 +86,30 @@ export function gate(candidates: Candidate[], labels: LabelState): Verdict {
     const reason = names === "" ? "No tool can decide it." : `Outcomes are missing for: ${names}.`;
     return { state: "waiting", reason };
   }
-  const share = ({ right, total }: Candidate) => right / total;
-  const highest = deciding.reduce((a, b) => (share(b) > share(a) ? b : a));
-  const isGood = reaches(highest.right, highest.total);
+  // The verdict by each reading, and the share of the tool each reading makes the highest.
+  const verdict = (right: (item: Candidate) => number) => {
+    const highest = deciding.reduce((a, b) => (right(b) / b.total > right(a) / a.total ? b : a));
+    return { good: reaches(right(highest), highest.total), highest };
+  };
+  const byRule = verdict(({ right }) => right);
+  const asSent = verdict(({ rightAsSent }) => rightAsSent);
+  const state = (good: boolean) => (good ? "do-not-train" : "train");
+  if (state(byRule.good) !== state(asSent.good)) {
+    return {
+      state: "waiting",
+      sendersDiffer: true,
+      reason:
+        "The sender rule changes the answer: with the senders as sent the rule points the other way, so a person must decide.",
+    };
+  }
+  const { highest } = byRule;
   return {
-    state: isGood ? "do-not-train" : "train",
+    state: state(byRule.good),
     tool: highest.tool.id,
-    coreExact: share(highest),
+    coreExact: highest.right / highest.total,
+    coreExactAsSent: highest.rightAsSent / highest.total,
     interval: highest.interval,
     counterpartyDecides:
-      !isGood && deciding.some((item) => reaches(item.withoutCounterparty, item.total)),
+      !byRule.good && deciding.some((item) => reaches(item.withoutCounterparty, item.total)),
   };
 }

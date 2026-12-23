@@ -18,7 +18,7 @@ import type { ToolInfo } from "../src/bench/tools.ts";
 import { clusterInterval, intervalRows, pairedInterval } from "../src/core/bootstrap.ts";
 import { FIELDS, type Message, type Reading } from "../src/core/types.ts";
 import { indexed, info, NOTHING, other, PAID, payment } from "./fixtures/bench.ts";
-import { type Answer, MARK, outcomesOf, resultsOf, statuses } from "./fixtures/results.ts";
+import { type Answer, MARK, outcomesOf, resultsOf, status, statuses } from "./fixtures/results.ts";
 
 const late: Reading = { ...NOTHING, failed: "gave no answer in 2 seconds" };
 const isPayment = ({ gold }: Message) => gold.direction !== "none";
@@ -204,6 +204,33 @@ describe("a missing outcome", () => {
     // No share of 15 or 16 messages for that tool.
     expect(page).not.toMatch(/\| Tool a +\|[^\n]*\d%/);
   });
+  test("a tool with no outcomes at all stays visible as missing in every table", () => {
+    const results = resultsOf({ dev: messages }, two());
+    const set = results.sets.dev;
+    if (set) set.outcomes.a = [];
+    const summary = summarise(results);
+    expect(summary.missing).toContainEqual({ set: "dev", tool: "a", ids: "all" });
+    const page = reportPage(summary, results.statuses);
+    // The tool is still a row in the tables, shown as missing or a dash, and never with a share.
+    const rows = page.split("\n").filter((line) => line.startsWith("| Tool a "));
+    expect(rows.length).toBeGreaterThan(1);
+    expect(rows.some((row) => row.includes("missing"))).toBe(true);
+    for (const row of rows) expect(row).not.toMatch(/\d%/);
+  });
+  test("the kind table shows a dash only for a kind that has a missing outcome", () => {
+    const list = [
+      payment("p1"),
+      other("o1", { kind: "otp" }),
+      other("o2", { kind: "fake-credit" }),
+    ];
+    const results = without(resultsOf({ dev: list }, [[info("a"), perfect]]), "o1");
+    const page = reportPage(summarise(results), results.statuses);
+    const row = (kind: string) =>
+      page.split("\n").find((line) => line.startsWith(`| ${kind} `)) ?? "";
+    // The otp kind lost its outcome, so a dash; fake-credit keeps its count.
+    expect(row("otp")).toContain("–");
+    expect(row("fake-credit")).toMatch(/\| 0 \/ 0 +\|/);
+  });
   test("keeps the tool from being the highest, and from a comparison", () => {
     const { differences } =
       summarise(without(resultsOf({ dev: messages }, two()), "p3")).sets.dev?.groups.all ?? {};
@@ -313,6 +340,21 @@ describe("senders in a second form, crashes, late answers and notes", () => {
     payment("d", { sender: "BANDHN" }),
     payment("e"),
   ];
+  test("a failure hidden by a better second reading still counts", () => {
+    const tool = info("a");
+    // "a" crashes with its -T sender as sent, but reads right with the -S second form.
+    const answer: Answer = (message, sender) =>
+      message.id === "a" && sender?.endsWith("-T")
+        ? { ...NOTHING, failed: "crashed" }
+        : perfect(message, sender);
+    const outcomes = outcomesOf(list, tool, answer);
+    const items = countAll(list.map(indexed), outcomes, { label: "guide", withSender: true });
+    const result = tally("dev", items, false);
+    // The second form made "a" right, yet its crash as sent is still counted.
+    expect(result.right).toBe(5);
+    expect(result.rescued).toBe(1);
+    expect(result.failures.crashed).toBe(1);
+  });
   test("each rule is counted: tried, changed, made right", () => {
     // Takes only -S. It then reads "a" and "d" right, and "b" with another name. It always reads "c" as sent.
     const answer: Answer = (message, sender) => {
@@ -348,7 +390,8 @@ describe("senders in a second form, crashes, late answers and notes", () => {
     expect(tally("dev", items, true)).toMatchObject({
       right: 2,
       waiting: 2,
-      failures: { late: 3 },
+      // Every late reading counts, both sender forms and the one-more-try, not only the one that counts.
+      failures: { late: 10 },
     });
     const slow: Answer = (message, s) => (message.id === "p1" ? late : perfect(message, s));
     const results = resultsOf({ dev: messages }, [[tool, slow]]);
@@ -414,8 +457,16 @@ describe("parts of the public set", () => {
     ]);
     const kinds = summarise(results).sets.dev?.groups.all?.tools.a?.falseByKind;
     expect(kinds).toEqual({
-      "fake-credit": { messages: 1, withSender: 1, withoutSender: 1 },
-      otp: { messages: 4, withSender: 4, withoutSender: 4 },
+      "fake-credit": {
+        messages: 1,
+        withSender: { count: 1, missing: 0 },
+        withoutSender: { count: 1, missing: 0 },
+      },
+      otp: {
+        messages: 4,
+        withSender: { count: 4, missing: 0 },
+        withoutSender: { count: 4, missing: 0 },
+      },
     });
   });
 });
@@ -569,6 +620,11 @@ describe("the page", () => {
     const page = reportPage(summarise(checked), checked.statuses);
     expect(page).toContain("**We don't train a model");
     expect(page).toContain("Tool a reads 100.0% right");
+    // The as-sent score sits beside the headline, and a table publishes both and the rescued count.
+    expect(page).toContain("With the senders exactly as sent");
+    expect(page).toContain("As sent");
+    expect(page).toContain("Rescued by the rule");
+    expect(page).toMatch(/have a sender ending in -T/);
     const weak = resultsOf({ dev: messages }, [[info("a"), knows("p1")]], {
       statuses: statuses({ state: "checked" }),
     });
@@ -582,6 +638,16 @@ describe("the page", () => {
       { statuses: statuses({ state: "checked" }) },
     );
     expect(summarise(results).gate).toMatchObject({ state: "do-not-train", coreExact: 1 });
+  });
+  test("it decides on the English and Hinglish labels, even while Hindi is unchecked", () => {
+    const results = resultsOf({ dev: messages }, [[info("a"), perfect]], {
+      statuses: {
+        all: status({ state: "partly" }),
+        both: status({ state: "checked" }),
+        hi: status({ state: "generated" }),
+      },
+    });
+    expect(summarise(results).gate.state).toBe("do-not-train");
   });
 });
 
@@ -608,6 +674,10 @@ describe("outcomes that don't belong are refused", () => {
     ["another tool or version", { outcomes: [{ ...first, tool: "b" }] }],
     ["isn't in the set", { outcomes: [{ ...first, id: "z" }] }],
     ["twice", { outcomes: [first as object, first as object] }],
+    // Impossible outcomes that a regenerated file could hold, each worked out rather than trusted.
+    ["fields don't bear out", { outcomes: [{ ...first, right: false }] }],
+    ["sender rule that doesn't fit", { outcomes: [{ ...first, rule: "ending" }] }],
+    ["second try for a reading that wasn't late", { outcomes: [{ ...first, again: true }] }],
   ])("%s", (reason, over) => {
     expect(() => check(over)).toThrow(reason);
   });

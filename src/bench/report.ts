@@ -2,6 +2,7 @@
  * Works out every figure of the report from what a run wrote down. It needs no tool, no model and no text, so CI can
  * repeat it. What it doesn't find is listed as missing: it never makes a set smaller.
  */
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import outsideCounts from "../../data/outside-sets.json" with { type: "json" };
@@ -23,6 +24,7 @@ import { type Candidate, gate, type Verdict } from "./gate.ts";
 import {
   type BenchOutcome,
   type Counted,
+  coreRight,
   countedOutcome,
   FAILURES,
   type Failure,
@@ -30,7 +32,7 @@ import {
   rightBut,
 } from "./outcomes.ts";
 import { indexFile, MANIFEST, type Manifest, outcomeFile, readOutcomes } from "./run.ts";
-import { RULES, type SenderRule } from "./senders.ts";
+import { RULES, type SenderRule, type SenderShape } from "./senders.ts";
 import { CLOSED, type Indexed, loadDev, OPEN_SETS } from "./sets.ts";
 import type { ToolInfo } from "./tools.ts";
 
@@ -68,6 +70,14 @@ export interface Tally {
   rightOnOffered: number;
   withoutCounterparty: number;
   lenientCounterparty: number;
+  /** Right with the sender exactly as sent, before the better-of-two sender rule. */
+  rightAsSent: number;
+  /** Right but for the counterparty, as sent. */
+  withoutCounterpartyAsSent: number;
+  /** Messages the second sender form turned from wrong to right. */
+  rescued: number;
+  /** Messages whose sender ends in -T, so the second form could apply. */
+  endingSenders: number;
   /** Payments for which the tool didn't offer a field. If there are any, it can't be complete. */
   notOffered: Partial<Record<Field, number>>;
   /** Of the payments, except for the direction, which every message has. */
@@ -83,6 +93,12 @@ export interface Tally {
 export interface Ends {
   low: number;
   high: number;
+}
+
+/** False payments of one kind, and how many of its messages have no outcome. */
+export interface KindFalse {
+  count: number;
+  missing: number;
 }
 
 /** Rounded, so that another processor's last digits don't matter. */
@@ -121,11 +137,11 @@ export function countAll(items: Indexed[], outcomes: BenchOutcome[], way: Way) {
     ),
     ({ id }) => id,
   );
-  return items.map((item): { item: Indexed; counted: Counted | null } => {
+  return items.map((item): { item: Indexed; all: BenchOutcome[]; counted: Counted | null } => {
     const own = byId.get(item.id) ?? [];
     const whole =
       !way.withSender || !isRepeated(item) || own.some(({ rule }) => rule !== undefined);
-    return { item, counted: whole ? countedOutcome(own, item.payment) : null };
+    return { item, all: own, counted: whole ? countedOutcome(own, item.payment) : null };
   });
 }
 type CountedItem = ReturnType<typeof countAll>[number];
@@ -162,7 +178,11 @@ export function tally(set: string, items: CountedItem[], intervals: boolean): Ta
   }
   const failures: Tally["failures"] = {};
   for (const failure of FAILURES) {
-    const n = count(({ outcome }) => outcome.failure === failure);
+    // Over every reading, not only the one that counts, so a failure the second form hid still counts.
+    const n = items.reduce(
+      (sum, { all }) => sum + all.filter((o) => o.failure === failure).length,
+      0,
+    );
     if (n > 0) failures[failure] = n;
   }
 
@@ -188,6 +208,10 @@ export function tally(set: string, items: CountedItem[], intervals: boolean): Ta
     rightOnOffered: count(({ item, outcome }) => isRightOnOffered(outcome, item.payment)),
     withoutCounterparty: count(({ item, outcome }) => rightBut(outcome, item.payment)),
     lenientCounterparty: count(({ item, outcome }) => lenientlyRight(outcome, item.payment)),
+    rightAsSent: count(({ asSent }) => asSent.right),
+    withoutCounterpartyAsSent: count(({ item, asSent }) => rightBut(asSent, item.payment)),
+    rescued: count(({ madeRight }) => madeRight),
+    endingSenders: index.filter(({ sender }) => sender === "-T").length,
     notOffered,
     fields,
     falsePayments: count(
@@ -226,7 +250,10 @@ export interface ToolResult {
   /** The whole set by the publisher's labels, if we changed any. */
   published?: BothTallies;
   /** Messages without a payment that were read as one, by the kind of message. */
-  falseByKind?: Record<string, { messages: number; withSender: number; withoutSender: number }>;
+  falseByKind?: Record<
+    string,
+    { messages: number; withSender: KindFalse; withoutSender: KindFalse }
+  >;
 }
 
 /** What says something about a tool's run over a whole set, not about how right it was. */
@@ -271,6 +298,8 @@ export interface SetResult {
   informedBy: Record<string, number>;
   /** "all", and for the closed set also those without a public counterpart. */
   groups: Record<string, GroupResult>;
+  /** Closed-set wordings close to a public one, which are counted but never joined to it. */
+  closeToPublic: number;
   runs: Record<string, RunFacts>;
 }
 
@@ -340,6 +369,10 @@ function toolResult(
     index.filter(({ payment }) => !payment),
     ({ kind = "" }) => kind,
   );
+  const kindFalse = ({ falsePayments, missing }: Tally): KindFalse => ({
+    count: falsePayments,
+    missing: missing.length,
+  });
   const falseByKind = Object.fromEntries(
     [...others].map(([kind, items]) => {
       const { withSender, withoutSender } = tallies(items, "guide");
@@ -347,8 +380,8 @@ function toolResult(
         kind,
         {
           messages: items.length,
-          withSender: withSender.falsePayments,
-          withoutSender: withoutSender.falsePayments,
+          withSender: kindFalse(withSender),
+          withoutSender: kindFalse(withoutSender),
         },
       ];
     }),
@@ -534,6 +567,7 @@ export function summarise({ manifest, sets, statuses }: Results): Summary {
       labels: name === "dev" ? statuses.all.state : name === CLOSED ? "sealed" : "publisher",
       senders: tallyUp(index.map(({ sender }) => sender)),
       informedBy: tallyUp(index.flatMap(({ informedBy = [] }) => informedBy)),
+      closeToPublic: new Set(index.filter((i) => i.closeToPublic).map((i) => i.family)).size,
       groups: Object.fromEntries(
         Object.entries(groups).map(([group, items]) => [
           group,
@@ -581,6 +615,8 @@ function candidates(tools: ToolInfo[], dev: SetResult | undefined): Candidate[] 
       tool,
       right: own?.right ?? 0,
       withoutCounterparty: own?.withoutCounterparty ?? 0,
+      rightAsSent: own?.rightAsSent ?? 0,
+      withoutCounterpartyAsSent: own?.withoutCounterpartyAsSent ?? 0,
       total: own?.messages ?? 0,
       missing: own?.missing.length ?? 0,
       waiting: own?.waiting ?? 0,
@@ -605,20 +641,59 @@ export function assertBelongs(
   outcomes: BenchOutcome[],
 ): void {
   const where = `the outcomes of ${tool.id} on ${name}`;
-  if (manifest.runs[name]?.[tool.id] !== manifest.sets[name]?.messages) {
+  if (manifest.runs[name]?.[tool.id]?.messages !== manifest.sets[name]?.messages) {
     throw new Error(`${where} belong to other messages or labels: run it again`);
   }
-  const ids = new Set(index.map(({ id }) => id));
+  const items = new Map(index.map((item) => [item.id, item]));
+  const wantedShape: Record<SenderRule, SenderShape> = { ending: "-T", "bank-name": "bank-name" };
   const seen = new Set<string>();
+  // The first reading of each sender form, to check that a second try really follows a late one.
+  const firsts = new Map<string, BenchOutcome>();
+  const key = ({ id, withSender, rule, label }: BenchOutcome) =>
+    JSON.stringify([id, withSender, rule, label]);
   for (const outcome of outcomes) {
-    const { id, withSender, rule, label, again } = outcome;
+    const { id, again } = outcome;
     if (outcome.tool !== tool.id || outcome.version !== tool.version) {
       throw new Error(`${where} are of another tool or version`);
     }
-    if (!ids.has(id)) throw new Error(`${where} hold ${id}, which isn't in the set`);
-    const key = JSON.stringify([id, withSender, rule, label, again]);
-    if (seen.has(key)) throw new Error(`${where} hold ${id} twice`);
-    seen.add(key);
+    const item = items.get(id);
+    if (item === undefined) throw new Error(`${where} hold a message that isn't in the set`);
+    const full = JSON.stringify([id, outcome.withSender, outcome.rule, outcome.label, again]);
+    if (seen.has(full)) throw new Error(`${where} hold a message twice`);
+    seen.add(full);
+    // Whether it was read right follows from the fields, so an edited `right` is caught. For the guide label the
+    // set's own payment settles which fields count; for the publisher's label only the direction can be checked
+    // here, because the published labels aren't in the index.
+    const rightByFields =
+      outcome.label === "guide"
+        ? coreRight(outcome.fields, item.payment)
+        : outcome.fields.direction === "right";
+    if (
+      outcome.label === "guide" ? outcome.right !== rightByFields : outcome.right && !rightByFields
+    ) {
+      throw new Error(`${where} say a reading is right that its fields don't bear out`);
+    }
+    // A field is "not-offered" exactly when the tool doesn't offer it, so an edited `offered` is caught.
+    for (const [field, result] of Object.entries(outcome.fields)) {
+      if ((result === "not-offered") !== !tool.offered.includes(field as Field)) {
+        throw new Error(`${where} don't match the fields the tool offers`);
+      }
+    }
+    // A second sender form may only be named for a sender that has it, and only with the sender.
+    if (outcome.rule !== undefined) {
+      if (!outcome.withSender || item.sender !== wantedShape[outcome.rule]) {
+        throw new Error(`${where} name a sender rule that doesn't fit the sender`);
+      }
+    }
+    if (again !== true) firsts.set(key(outcome), outcome);
+  }
+  // A one-more-try reading must follow a first reading of the same form that was late.
+  for (const outcome of outcomes) {
+    if (outcome.again !== true) continue;
+    const first = firsts.get(key(outcome));
+    if (first === undefined || first.failure !== "late") {
+      throw new Error(`${where} hold a second try for a reading that wasn't late`);
+    }
   }
 }
 
@@ -653,6 +728,8 @@ export const hasResults = (out: string): boolean => existsSync(join(out, MANIFES
 
 export function loadResults(out: string, root?: string): Results {
   const manifest = JSON.parse(readFileSync(join(out, MANIFEST), "utf8")) as Manifest;
+  const commons = new Set<string>();
+  const codeByTool = new Map<string, string>();
   const sets: Results["sets"] = {};
   for (const [name, { tools }] of Object.entries(manifest.sets)) {
     const index = readIndex(join(out, indexFile(name)));
@@ -660,11 +737,28 @@ export function loadResults(out: string, root?: string): Results {
     const outcomes: SetResults["outcomes"] = {};
     for (const tool of manifest.tools) {
       if (!tools.includes(tool.id) || !existsSync(join(out, outcomeFile(name, tool.id)))) continue;
+      const run = manifest.runs[name]?.[tool.id];
+      const path = join(out, outcomeFile(name, tool.id));
+      const digest = createHash("sha256").update(readFileSync(path)).digest("hex");
+      if (run === undefined || run.digest !== digest) {
+        throw new Error(`the outcomes of ${tool.id} on ${name} were changed after the run`);
+      }
+      commons.add(run.common);
+      const seenCode = codeByTool.get(tool.id);
+      if (seenCode !== undefined && seenCode !== run.code) {
+        throw new Error(`${tool.id} was run with different code on different sets: run them again`);
+      }
+      codeByTool.set(tool.id, run.code);
       const own = readOutcomes(out, name, tool.id);
       assertBelongs(manifest, name, tool, index, own);
       outcomes[tool.id] = own;
     }
     sets[name] = { index, outcomes };
+  }
+  if (commons.size > 1) {
+    throw new Error(
+      "the results were made with different versions of the scoring code: run them again",
+    );
   }
   const places = root === undefined ? {} : { root };
   return {

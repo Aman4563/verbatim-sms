@@ -46,6 +46,9 @@ export const CLOSED_LABELS =
   "Labels: written by AI. Further AI readers checked four of every five, and no person did.";
 
 const percent = (share: number, digits = 1) => `${(100 * share).toFixed(digits)}%`;
+/** A share as a percent, always rounded down, so that 91.96% never reads as 92.0%. */
+const shareDown = (right: number, total: number) =>
+  total === 0 ? "–" : `${(Math.floor((right / total) * 1000 + 1e-9) / 10).toFixed(1)}%`;
 const range = (ends: Ends | null, unit = "%") =>
   ends === null
     ? "–"
@@ -295,9 +298,11 @@ function kindTable(
   if (kinds.length === 0) return;
   const cell = (id: string, kind: string) => {
     const own = group.tools[id]?.falseByKind?.[kind];
-    if (own === undefined || group.tools[id]?.parts.all?.withSender.missing.length !== 0)
+    // A dash where this kind has no outcomes either way, so a missing kind can't read as zero.
+    if (own === undefined || own.withSender.missing > 0 || own.withoutSender.missing > 0) {
       return "–";
-    return `${own.withSender} / ${own.withoutSender}`;
+    }
+    return `${own.withSender.count} / ${own.withoutSender.count}`;
   };
   page.table(
     `${name}: messages without a payment that were read as one, with / without the sender`,
@@ -405,7 +410,7 @@ function runTables(page: Page, tools: ToolInfo[], result: SetResult, name: strin
         ];
       }),
     ],
-    "Every failure counts as a wrong answer. If a message failed by the time limit, the one more try on a quiet computer counts.",
+    "Every failure counts as a wrong answer, over every reading of a message, so one hidden by a better second reading still shows. If a message failed by the time limit, the one more try on a quiet computer counts.",
   );
   page.table(
     `${name}: what the code checks say, with / without the sender`,
@@ -569,12 +574,45 @@ function gateText({ gate, tools }: Summary, main: GroupResult | undefined): stri
       : "**We don't train a model, because an existing tool is good enough by this rule.**";
   // Rounded down, so that 91.96% never reads as 92.0%.
   const share = `${(Math.floor((gate.coreExact ?? 0) * 1000 + 1e-9) / 10).toFixed(1)}%`;
+  const asSent = `${(Math.floor((gate.coreExactAsSent ?? 0) * 1000 + 1e-9) / 10).toFixed(1)}%`;
   const names = gate.counterpartyDecides
     ? [
         "Without the counterparty, a tool would reach the limit. So the answer hangs on names alone.",
       ]
     : [];
-  return [rule, `${verdict} ${label} reads ${share} right${interval}.`, ...names, ...limits];
+  return [
+    rule,
+    `${verdict} ${label} reads ${share} right${interval}. With the senders exactly as sent, before the second-form rule, it reads ${asSent} right.`,
+    ...names,
+    ...limits,
+  ];
+}
+
+/** Per tool, what the sender rule changed on the messages the rule looks at. */
+function gateTable(page: Page, tools: ToolInfo[], group: GroupResult, labels: string): void {
+  const of = (id: string) => group.tools[id]?.parts[MAIN_PART]?.withSender;
+  const facts = tools.flatMap((tool) => {
+    const own = of(tool.id);
+    return own ? [{ tool, own }] : [];
+  });
+  const first = facts[0]?.own;
+  if (first === undefined) return;
+  const cell = (own: NonNullable<ReturnType<typeof of>>, right: number) =>
+    own.missing.length > 0 ? "–" : shareDown(right, own.messages);
+  page.table(
+    "What each tool reads of the English and Hinglish public messages, as sent and with the sender rule",
+    labels,
+    [
+      ["Tool", "As sent", "With the sender rule", "Rescued by the rule"],
+      ...facts.map(({ tool, own }) => [
+        tool.label,
+        cell(own, own.rightAsSent),
+        cell(own, own.right),
+        own.missing.length > 0 ? "–" : String(own.rescued),
+      ]),
+    ],
+    `Of these ${first.messages} messages, ${first.endingSenders} have a sender ending in -T, where the second form can apply. The rule weighs the share with the sender rule; the as-sent share shows what the rule changed.`,
+  );
 }
 
 export function reportPage(summary: Summary, statuses: Statuses): string {
@@ -591,6 +629,8 @@ export function reportPage(summary: Summary, statuses: Statuses): string {
   );
   if (dev?.groups.all) {
     page.text("## Our public messages");
+    // The same per-tool shares the main tables already show, so it is no earlier hint at who leads.
+    gateTable(page, tools, dev.groups.all, labelsOf("both"));
     ownSet(page, tools, dev, dev.groups.all, "Public messages", labelsOf);
     if (dev.leftOut > 0) page.text(`Left out for want of a sure label: ${dev.leftOut}.`);
   }
@@ -604,9 +644,13 @@ export function reportPage(summary: Summary, statuses: Statuses): string {
   }
   const closed = sets[CLOSED];
   if (closed) {
+    const close =
+      closed.closeToPublic > 0
+        ? ` ${closed.closeToPublic} more wordings are close to a public one without saying the same; they are counted with the rest and never joined to it.`
+        : "";
     page.text(
       "## The closed test",
-      "Results are given for all wordings and for those that no public one resembles. For a system that was tuned on the public messages, the second are the ones that count. [Why](../docs/SEALED_TEST.md#wordings-that-resemble-the-public-set).",
+      `Results are given for all wordings and for those that no public one resembles. For a system that was tuned on the public messages, the second are the ones that count.${close} [Why](../docs/SEALED_TEST.md#wordings-that-resemble-the-public-set).`,
     );
     const own = tools.filter(({ id }) => closed.runs[id]);
     for (const [name, group] of Object.entries(closed.groups)) {

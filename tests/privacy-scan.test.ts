@@ -247,4 +247,10 @@ describe("the row IDs of the scam messages", () => {
     for (const text of [`{"id":"${MOBILE}"}`, `{"id":"a1","x":"${id}"}`, ` ${line}`])
       expect(problemsIn({ path, text })).toEqual([`${path}:1: mobile`]);
   });
+  test("an ID longer than twelve hex is not taken as one, so a number in it is still found", () => {
+    const path = "results/outcomes/scam-text/naive.jsonl";
+    // Thirteen hex characters: the exception only covers an ID of exactly twelve.
+    const long = `{"id":"${join("a", MOBILE, "ff")}","tool":"naive"}`;
+    expect(problemsIn({ path, text: long })).toEqual([`${path}:1: mobile`]);
+  });
 });

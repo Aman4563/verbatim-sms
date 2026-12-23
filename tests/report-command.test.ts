@@ -37,9 +37,9 @@ test("the check passes for what was written, and fails after any change", async 
   change("report.md", (text) => text.replace("# Results", "# Great results"));
   expect(command("--check")).toContain("report.md");
   expect(command()).toBeNull();
-  // One outcome more or less shows.
+  // A changed outcome file is refused outright: its bytes no longer match the hash kept for the run.
   change("outcomes/dev/quiet.jsonl", (text) => text.replace('"right":false', '"right":true'));
-  expect(command("--check")).toContain("summary.json");
+  expect(() => command("--check")).toThrow("changed after the run");
 });
 
 test("without results there is nothing to check, but a report alone is refused", async () => {

@@ -8,9 +8,14 @@ import { info } from "./fixtures/bench.ts";
 type Over = Partial<Omit<Candidate, "tool">> & { tool?: Partial<ToolInfo> };
 const candidate = (id: string, over: Over = {}): Candidate => {
   const { tool, ...rest } = over;
+  const right = rest.right ?? 500;
+  const withoutCounterparty = rest.withoutCounterparty ?? 500;
   return {
-    right: 500,
-    withoutCounterparty: 500,
+    right,
+    withoutCounterparty,
+    // As sent, the same as the better-of-two reading unless a test says otherwise.
+    rightAsSent: rest.rightAsSent ?? right,
+    withoutCounterpartyAsSent: rest.withoutCounterpartyAsSent ?? withoutCounterparty,
     total: 1000,
     missing: 0,
     waiting: 0,
@@ -113,5 +118,39 @@ describe("whether the counterparty alone decides", () => {
   test("yes, also if another tool than the highest does", () => {
     const other = candidate("b", { right: 100, withoutCounterparty: 950 });
     expect(gate([at(900), other], "checked").counterpartyDecides).toBe(true);
+  });
+});
+
+describe("the sender rule beside the gate", () => {
+  test("the as-sent share is given beside the headline", () => {
+    const verdict = gate([at(950, { rightAsSent: 930 })], "checked");
+    expect(verdict).toMatchObject({
+      state: "do-not-train",
+      coreExact: 0.95,
+      coreExactAsSent: 0.93,
+    });
+  });
+  test("it waits for a person where the two readings give different verdicts", () => {
+    // With the rule it reaches the limit; as sent it doesn't.
+    const verdict = gate([at(930, { rightAsSent: 910 })], "checked");
+    expect(verdict.state).toBe("waiting");
+    expect(verdict.sendersDiffer).toBe(true);
+    expect(Object.keys(verdict).sort()).toEqual(["reason", "sendersDiffer", "state"]);
+  });
+  test("it decides where both readings agree, even if the rule rescued some", () => {
+    expect(gate([at(950, { rightAsSent: 930 })], "checked").state).toBe("do-not-train");
+    expect(gate([at(900, { rightAsSent: 880 })], "checked").state).toBe("train");
+  });
+});
+
+describe("the small models", () => {
+  test("it waits until every planned model is a measured tool", () => {
+    const verdict = gate([at(1000)], "checked", ["tiny"]);
+    expect(verdict.state).toBe("waiting");
+    expect(Object.keys(verdict).sort()).toEqual(["reason", "state"]);
+  });
+  test("it decides once they are there", () => {
+    const list = [at(1000), candidate("tiny", { right: 100 })];
+    expect(gate(list, "checked", ["tiny"]).state).toBe("do-not-train");
   });
 });
