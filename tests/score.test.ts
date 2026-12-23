@@ -203,6 +203,7 @@ describe("counterparty forms", () => {
     ["Swiggy@ExampleBank.", "right"],
     ["Swiggy Instamart", "wrong"],
     ["Swigg", "wrong"],
+    ["and", "wrong"],
     ["none", "wrong"],
     ["swiggy@exampleshop", "wrong"],
   ])("%s is %s", (counterparty, result) => {
@@ -213,6 +214,24 @@ describe("counterparty forms", () => {
     const named = gold({ counterparty: ["Swiggy"] });
     const score = scoreMessage(named, reading({ counterparty: "swiggy@examplebank" }));
     expect(score.fields.counterparty).toBe("wrong");
+  });
+
+  test.each([
+    ["Anand Medical & General", "right"],
+    ["ANAND MEDICAL AND GENERAL", "right"],
+    ["Anand Medical", "wrong"],
+    ["Anand Medical General", "wrong"],
+    ["An&Medical and General", "wrong"],
+  ])('"and" and "&" are the same: %s is %s', (counterparty, result) => {
+    const shop = gold({ counterparty: ["Anand Medical and General"] });
+    expect(scoreMessage(shop, reading({ counterparty })).fields.counterparty).toBe(result);
+  });
+
+  test('"and" and "&" are the same in the looser figures too', () => {
+    const shop = gold({ counterparty: ["Anand Medical and General"] });
+    const longer = reading({ counterparty: "Anand Medical & General Store" });
+    expect(lenientCounterparty(shop, longer)).toBe("right");
+    expect(counterpartyOverlap(shop.counterparty, "Anand Medical & General")).toBe(1);
   });
 
   test("overlap is measured apart from the score", () => {
