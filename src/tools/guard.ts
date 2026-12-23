@@ -1,6 +1,6 @@
 /** Run a tool so that a crash or a hang is recorded and the run goes on. For Node only. */
 import { Worker } from "node:worker_threads";
-import { failedReading, type Tool, type ToolInput } from "../core/tool.ts";
+import { failedReading, SetupError, type Tool, type ToolInput } from "../core/tool.ts";
 import type { Reading } from "../core/types.ts";
 
 export const LIMIT_MS = 2000;
@@ -31,11 +31,12 @@ function start(module: string, id: string): Promise<Running> {
     // These two stay as long as the worker does. After it is ready, rejecting does nothing.
     running.worker.on("error", (error) => {
       running.gone = true;
-      reject(error);
+      const reason = error instanceof Error ? error.message : String(error);
+      reject(new SetupError(`the worker for ${id} didn't load: ${reason}`));
     });
     running.worker.on("exit", () => {
       running.gone = true;
-      reject(new Error(`the worker for ${id} stopped before it was ready`));
+      reject(new SetupError(`the worker for ${id} stopped before it was ready`));
     });
     running.worker.once("message", () => resolve(running));
   });

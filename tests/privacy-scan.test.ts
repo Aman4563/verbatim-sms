@@ -192,6 +192,15 @@ describe("privacy scan", () => {
     expect(patterns(`${"ab".repeat(7)}c${MOBILE}${"d".repeat(15)}`)).toEqual([]);
   });
 
+  test("the digest of a container image is no payment ID, but only with a whole hash", () => {
+    const image = join("jdk21", "@sha256:");
+    expect(patterns(`FROM gradle:9-${image}${"8f".repeat(32)} AS sources`)).toEqual([]);
+    expect(patterns(`${image}${"8f".repeat(31)}`)).toEqual(["payment-id"]);
+    expect(patterns(join("jdk21", "@sha256"))).toEqual(["payment-id"]);
+    // Only the digest itself is skipped, not what stands before it.
+    expect(patterns(`${MOBILE}@sha256:${"8f".repeat(32)}`)).toEqual(["mobile"]);
+  });
+
   test("findings give the line and never the value", () => {
     const text = `one\r\ntwo ${MOBILE}\n\n${join("name", "@okbank")} ${CARD}`;
     const found = scanPrivacy(text);

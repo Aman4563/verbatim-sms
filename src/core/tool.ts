@@ -47,12 +47,21 @@ export function failedReading({ offered }: Pick<Tool, "offered">, reason: string
 export const threw = (error: unknown): string =>
   `threw ${error instanceof Error ? error.name : typeof error}`;
 
-/** Read, and record it as a failure if the tool throws or returns nothing. */
+/**
+ * Something of ours is broken: a tool doesn't load, or its container doesn't start. That must stop the run and
+ * never count against the tool.
+ */
+export class SetupError extends Error {
+  override name = "SetupError";
+}
+
+/** Read, and record it as a failure if the tool throws or returns nothing. A SetupError is passed on. */
 export async function readOrFail(tool: Tool, input: ToolInput): Promise<Reading> {
   try {
     const reading: Reading | null | undefined = await tool.read(input);
     return reading ?? failedReading(tool, "gave no reading");
   } catch (error) {
+    if (error instanceof SetupError) throw error;
     return failedReading(tool, threw(error));
   }
 }
@@ -71,7 +80,7 @@ export function toolInput(message: Message, { withSender = true } = {}): ToolInp
 
 /**
  * The only way that a runner should call a tool, so that neither reading is left out. A tool that throws
- * doesn't stop the run. To stop one that hangs, pass it through `guarded` first.
+ * doesn't stop the run, but a SetupError does. For one that hangs, pass it through `guarded` first.
  */
 export async function readBothWays(tool: Tool, message: Message): Promise<BothReadings> {
   return {

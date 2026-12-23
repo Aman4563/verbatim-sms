@@ -2,7 +2,7 @@
 import { Worker } from "node:worker_threads";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { lenientCounterparty, scoreMessage } from "../src/core/score.ts";
-import { readBothWays, toolInput } from "../src/core/tool.ts";
+import { readBothWays, SetupError, toolInput } from "../src/core/tool.ts";
 import type { Gold, Message, Reading } from "../src/core/types.ts";
 import { type GuardedTool, guarded, LIMIT_MS } from "../src/tools/guard.ts";
 import { tools } from "../src/tools/registry.ts";
@@ -152,7 +152,9 @@ test("a tool that can't be loaded stops the run, because that is our mistake", a
   const [tool] = tools;
   if (tool === undefined) throw new Error("no tools");
   const lost = guarded(tool, { module });
-  await expect(lost.read(toolInput(message("")))).rejects.toThrow("no tool is called");
+  const reading = readBothWays(lost, message(""));
+  await expect(reading).rejects.toThrow("no tool is called");
+  await expect(reading).rejects.toBeInstanceOf(SetupError);
   await lost.close();
 });
 

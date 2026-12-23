@@ -4,7 +4,7 @@ How each tool is connected, what we take its answers to mean, and what the code 
 answer are in the [label guide](LABEL_GUIDE.md).
 
 **No tool has been run on the public messages.** Everything here was tested with the tools' own examples and a
-few small messages in [`tests/adapters.test.ts`](../tests/adapters.test.ts).
+few small messages in [`tests`](../tests).
 
 ## The JavaScript tools
 
@@ -41,6 +41,17 @@ right. The reason is recorded without any text of the message.
 
 If a tool hangs or crashes after it has read other messages, it gets the message once more in a fresh start, because
 something left over from an earlier one may be the cause. Only a second failure counts.
+
+The 2 seconds are measured by the clock, so a busy computer could fail a good message. **Messages that failed by this
+limit are run once more on a quiet computer** before results are published, and we publish how many there were.
+
+**If something of ours breaks, the run stops.** A tool that doesn't load, or a container that doesn't start, never counts
+as an answer.
+
+**The sender rule.** Our messages give the ending `-T` to payments that the customer starts, but we haven't checked which
+ending each bank really uses, and a tool may accept only `-S`. So every reading with a sender that ends in `-T` is
+repeated with `-S` in its place, for every tool, and **the better result counts**. This holds for our messages and for
+other people's payment messages alike. A sender without an ending stays as it is.
 
 The 2 seconds are kept by running the tool in a thread of its own, which works in Node only. **A web page has no
 protection against a hang:** a tool that never ends would block the page.
@@ -139,6 +150,113 @@ small ones of ours in [`tests/adapters.test.ts`](../tests/adapters.test.ts), as 
 
 An earlier form of our values wasn't fair.
 [What was changed](provenance.md#payment-ids-and-link-names-changed-later) is on record.
+
+## The Kotlin tools
+
+| Tool                                                          | Version                       | Licence  | Fields   | Takes the sender |
+| ------------------------------------------------------------- | ----------------------------- | -------- | -------- | ---------------- |
+| [PennyWise](https://github.com/sarim2000/pennywiseai-tracker) | parser-core 0.1.0, `158fa6ff` | AGPL-3.0 | All four | Yes              |
+| [txnparse](https://github.com/akshar2324/txnparse)            | 0.2.1, `0f23d666`             | MIT      | All four | Yes              |
+
+Both run in a container that is built from [`adapters/jvm`](../adapters/jvm), each with its author's own build file. The
+container has no network, can't write to its disk and has 2 GB of memory. PennyWise's licence covers the small program
+that calls it, so that folder is under AGPL-3.0. Neither tool is in the web page. Neither says that it reads Hindi.
+
+They get the sender and the text, once with the sender and once without, like the others. PennyWise also asks for the
+time of arrival. A test shows that no answer in our four fields depends on it.
+
+**Crashes and hangs** count as for the JavaScript tools: 2 seconds for a message, and one more try in a fresh start if the
+tool had read other messages before. After any failure the tool is started anew. Tests compare a long run in one
+container with one container for each message, also with crashes and hangs in between. The answers are the same.
+
+### Banks
+
+Of our 30 bank sender names, PennyWise knows 26 with the ending `-S` and 24 with `-T`. It doesn't know Bank of
+Maharashtra, DCB Bank, Karur Vysya Bank and RBL Bank. It knows Bandhan Bank and Yes Bank only with `-S` or without an
+ending. txnparse has rules for 4: Axis Bank, HDFC Bank, ICICI Bank and State Bank of India.
+
+- **The ending matters for two banks.** Our messages give `-T` to payments that the customer starts, as the regulator
+  asks, so PennyWise refuses those from Bandhan Bank and Yes Bank. We haven't checked which endings these two banks
+  really use, so [the sender rule](#what-each-tool-gets) repeats such readings with `-S`.
+
+- **PennyWise with a sender** refuses a bank that it doesn't know, as its documentation says. Its app also makes a
+  suggestion from general rules for such a message, but saves nothing until the user agrees. **Ours:** a suggestion isn't
+  a reading, as with omoi. So with a sender these banks give `none`, and without one the general rules count.
+- **txnparse** never refuses. For a bank without rules it tries its rules for all banks and then general ones. Its
+  readme says of such answers to "treat those results with care", so they are counted and marked.
+
+### What the answers are taken to mean
+
+All choices were made before either tool saw our messages.
+
+**PennyWise**
+
+- **Sender given:** `BankParserFactory.parse`, which tries every parser that claims the sender, as documented. Senders
+  that end in `-P`, for advertising, give `none`. **Ours:** the app's scan of the inbox does that, not parser-core. The
+  scan drops `-G` too, but parser-core has samples from such senders, so we read them.
+- **No sender:** the author's app looks for the bank in the text and then uses that bank's parser. If that gives nothing,
+  we use the general rules. This code belongs to the iPhone app and not to parser-core. **Ours** to use it. Its Android app
+  goes straight to the general rules. We compared the two on the
+  272 payments in Indian rupees among its samples, without their senders. Looking for the bank gave the same four fields
+  as with the sender for 251, and the general rules alone for 85.
+- `INCOME` is `credit`. `EXPENSE`, `CREDIT` (a purchase with a credit card) and `INVESTMENT` are `debit`, as the
+  app counts them.
+- `TRANSFER` has no direction of its own. **Ours:** it is `credit` if a card receives it, which is a paid card bill, and
+  otherwise `debit`. That fits all ten Indian samples in its tests.
+- `BALANCE_UPDATE` is `none`.
+- **Labels that aren't names are left out. Ours.** If a message names nobody, many of its parsers write "ATM Withdrawal",
+  "UPI Transaction" or the like in the field for the name. Taken as names, they would be wrong on every such message.
+  A note on the answer keeps the label. In "UPI - NAME" and "NEFT - NAME" only the name is taken.
+- **Indian Overseas Bank: ours.** For this bank its parser can write `UPI - NAME (payment ID)`, both in one. The label guide accepts either, but not both together, so we take the name.
+- From a payment ID, some of its parsers give only the part before the "@", as omoi does. We don't add the rest.
+- It drops "Pvt Ltd" and "Ltd" from the end of a name. We don't add them again.
+- An amount in another currency counts by its number, with a note. **Ours:** all our amounts are in rupees.
+
+**txnparse**
+
+- The default options, as in its readme: the general rules stay on, and so does the filter for other messages.
+- `Ignored` and `NotATransaction` are `none`.
+- **It ignores payments of a card bill on purpose**, so that they aren't counted twice. In the label guide a bill payment
+  that has reached the card is a `credit`, so these count as wrong. That is a difference of aim, not a mistake in reading.
+- An answer from its general rules, which it marks with low confidence, counts like any other and has a note.
+- The name is `merchant` and the account is `accountTail`.
+
+### Are our invented values fair to them?
+
+`npm run tool-examples -- --jvm` puts them into the tools' own examples, with and without the sender. For PennyWise it
+leaves out samples in other currencies. Before that, it checks the examples as they are:
+
+- **PennyWise:** all 853 messages in its table of samples are read as the table says. In 57 of the 272
+  payments in rupees the table has one of PennyWise's own labels as the name, and we count leaving it out as the same. A
+  test lists these labels, so that no real name can be left out unseen. For other currencies only the
+  direction is compared. The table says "transfer" for ten without a direction, which a test of ours looks at.
+- **txnparse:** all 182 as documented, from its readme, its rule files and its table of messages. Nine of them are
+  payments that it doesn't read, which its own test allows. The other classes in that table, such
+  as refunds and pending payments, are left out, because nothing says what the tool should answer.
+
+| Value                                                  | PennyWise                          | txnparse |
+| ------------------------------------------------------ | ---------------------------------- | -------- |
+| A name such as `trivenitest4821`, with any ending      | Same, or it now names the ID       | Same     |
+| Ten real endings of payment IDs                        | **Other name** for 2 QR code IDs   | Same     |
+| Invented endings, in messages that say "send money to" | Same, or it now names the ID       | Same     |
+| Phone numbers that start with 5                        | Same                               | Same     |
+| Helpline `1800 000 0000`                               | Same                               | Same     |
+| Links `account-check`, `service-desk`, `kyc-update`    | **Misses 1 of 50**, without sender | Same     |
+
+- **Our names.** For six IDs (two shops, two QR codes, a phone number and a hidden name) PennyWise gives a shop, an app
+  or only a label. With our name it gives the ID itself: all of it for two, and only the part before the "@" for four. Under the
+  label guide that short form is wrong unless it is also an accepted name.
+- **Two real endings point to a bank.** Without a sender, `@oksbi` and `@okicici` make PennyWise try the rules of those
+  banks for four messages that it otherwise reads with its general rules. Three
+  answers stay the same. In the fourth it takes the account for the name, as it does with the sender.
+- **The endings** change the name for two IDs of QR codes, `paytmqr…` and `phonepeqr…`. There it names the payment app after
+  the ending. Our IDs have no such names.
+- **The link:** without a sender, one message of SBI Card is only recognised by the bank's address in its link, because the
+  rest is in unusual letters. With any other link PennyWise reads nothing. In our public messages a link stands only in
+  fake credits, where no payment was made.
+
+txnparse's examples hold only two payment IDs and one link, each tried with and without the sender, so for those the
+table says little about it.
 
 ## The code checks
 

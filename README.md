@@ -72,6 +72,9 @@ Four open JavaScript tools are connected:
 [smsledger](https://github.com/safwanpp/smsledger). All run in a browser. They have been tried on their own
 examples and on small messages in our tests. No tool has been run on the messages in `data/dev.jsonl`.
 
+Two Kotlin tools, [PennyWise](https://github.com/sarim2000/pennywiseai-tracker) and
+[txnparse](https://github.com/akshar2324/txnparse), run in [a locked-down container](adapters/jvm) and not in the page.
+
 [How the tools are run](docs/method.md) says what each answer is taken to mean, which banks a tool knows, and
 whether our invented values are fair to it. A message that a tool can't read counts as "no payment".
 
@@ -135,7 +138,8 @@ Nobody's real messages are collected, asked for or stored.
 
 ## Licence
 
-The code is under the [Apache License 2.0](LICENSE). Our messages, in `data/dev.jsonl` and
+The code is under the [Apache License 2.0](LICENSE). The one exception is
+[`adapters/jvm`](adapters/jvm), which is under [AGPL-3.0](adapters/jvm/LICENSE), because it links to PennyWise. Our messages, in `data/dev.jsonl` and
 `src/messages/families`, are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Other
 datasets and tools keep their own licences,
 listed in [data and tool terms](docs/DATA_TERMS.md).
