@@ -38,6 +38,9 @@ score. It gets a fixed one.
 A crash, or no answer within 2 seconds, is **a wrong answer**, also where "nothing was paid" would have been
 right. The reason is recorded without any text of the message.
 
+If a tool hangs or crashes after it has read other messages, it gets the message once more in a fresh start, because
+something left over from an earlier one may be the cause. Only a second failure counts.
+
 The 2 seconds are kept by running the tool in a thread of its own, which works in Node only. **A web page has no
 protection against a hang:** a tool that never ends would block the page.
 
@@ -63,8 +66,8 @@ made before any tool saw our messages.
   it if it finds no verb of payment.
 - It is meant to answer only if it finds two of three values: the balance, the amount and the account. But a value
   that is missing counts as found. So "Thank you for the payment" is a debit without an amount.
-- **It removes every "x" and every "is " from a message** before it reads it, probably to clean masked account
-  numbers. So a name that contains one comes back changed or not at all.
+- **It removes every "x" and every "is " from a message** before it reads it. So a name that
+  contains one comes back changed or not at all.
 - **It throws an error on a text that ends in "Rs."**, which counts as a crash.
 - The account is `account.number` and the counterparty is `transaction.merchant`.
 - The readme gives the balance, 2343.23, as the amount of its example. Its table of test cases gives 2000 for the
@@ -124,9 +127,14 @@ small ones of ours in [`tests/adapters.test.ts`](../tests/adapters.test.ts), as 
 | Helpline `1800 000 0000`                               | Same                   | Same            | Same                   | Same      |
 | Links `account-check`, `service-desk`, `kyc-update`    | Same                   | Same            | Same                   | Same      |
 
-**Nothing that we invented changes an answer.** transaction-sms-parser reads `@okaxis` and `@axl` wrong, because it
-removes every "x". Without the word "VPA" it also misses `@apl`, which isn't on its list. These are real endings, and
-it does the same with any name before them. So that counts against the tool.
+**Nothing that we invented changes whether a message counts as right.**
+
+- **Real endings that fail.** transaction-sms-parser reads `@okaxis` and `@axl` wrong, because it removes every "x".
+  Without the word "VPA" it also misses `@apl`, which isn't on its list. It does the same with any name before
+  them, so that counts against the tool.
+- **One detail differs with an invented ending.** After `@exampleupi`, transaction-sms-parser can take the next word
+  for a name, as it does after the real `@upi` and not after `@ybl`. In our test the message was already wrong,
+  because the tool took it for a payment.
 
 An earlier form of our values wasn't fair.
 [What was changed](provenance.md#payment-ids-and-link-names-changed-later) is on record.
@@ -152,7 +160,8 @@ An earlier form of our values wasn't fair.
 
 They were tried on 70 messages written for them, in
 [`tests/fixtures/check-messages.ts`](../tests/fixtures/check-messages.ts). The second group was run once, after the
-lists were closed. The same author wrote messages and checks, so expect worse on real alerts.
+lists were closed. One ending was added after that, for "will be withdrawn", which another test had missed. The
+figures stayed the same. The same author wrote messages and checks, so expect worse on real alerts.
 
 | Messages                  | Right answers doubted | Wrong answers missed |
 | ------------------------- | --------------------- | -------------------- |

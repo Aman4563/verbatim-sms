@@ -3,6 +3,7 @@
  * checks were changed to handle them, and none was taken from our test messages.
  *
  * `seen` was used while changing the word lists. `unseen` was run once, after they were closed.
+ * One verb ending was added later, for a gap that another test found, and the results stayed the same.
  */
 import type { Check } from "../../src/core/checks.ts";
 import type { Direction } from "../../src/core/types.ts";

@@ -6,8 +6,9 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import lock from "../data/sources.lock.json" with { type: "json" };
+import { scoreMessage } from "../src/core/score.ts";
 import type { ToolInput } from "../src/core/tool.ts";
-import { FIELDS, type Reading } from "../src/core/types.ts";
+import { FIELDS, type Gold, type Reading } from "../src/core/types.ts";
 import { BANKS, ID_ENDINGS, INVENTED_ENDINGS, LINKS } from "../src/messages/values.ts";
 import { type Tool, tools } from "../src/tools/registry.ts";
 import { ONLY_IN_REPOSITORY } from "../src/tools/smsledger.ts";
@@ -176,6 +177,27 @@ describe("what each answer is taken to mean", () => {
     expect(values(reading)).toEqual(["credit", null, null, null]);
     expect(reading.offered).toEqual(["direction"]);
   });
+  test("omoi: a credit isn't fully right, because the amount isn't offered", async () => {
+    const reading = await read(
+      "omoi",
+      "Your A/c XX1234 is credited with Rs.5,000.00 by ASHA STORES.",
+    );
+    const gold: Gold = {
+      direction: "credit",
+      amountPaise: 500000,
+      accountTail: ["1234"],
+      counterparty: ["ASHA STORES"],
+      spans: {},
+    };
+    const score = scoreMessage(gold, reading);
+    expect(score.coreExact).toBe(false);
+    expect(score.fields).toEqual({
+      direction: "right",
+      amountPaise: "not-offered",
+      accountTail: "not-offered",
+      counterparty: "not-offered",
+    });
+  });
   test("omoi: a reversal is money that came back", async () => {
     const text = "Rs.500.00 debited from A/c XX1234 at ASHA STORES on 10-Jul has been REVERSED.";
     const reading = await read("omoi", text);
@@ -293,12 +315,28 @@ describe("invented values are fair", () => {
     expect(await failsOn("lines")).toEqual(["okaxis", "axl", "apl"]);
   });
 
-  test("invented endings: a message that says to send money has the same direction with either", async () => {
-    for (const tool of tools)
-      for (const ending of INVENTED_ENDINGS)
-        expect((await shape(tool.id, "send", "trivenitest4821", ending)).direction).toBe(
-          (await shape(tool.id, "send", "trivenitest4821", "ybl")).direction,
-        );
+  test("invented endings: a message that says to send money is as right or wrong with either", async () => {
+    const none: Gold = {
+      direction: "none",
+      amountPaise: null,
+      accountTail: [],
+      counterparty: [],
+      spans: {},
+    };
+    const score = async (tool: string, ending: string) =>
+      scoreMessage(none, await read(tool, SENTENCES.send(id("trivenitest4821", ending))));
+    const differ: string[] = [];
+    for (const { id: tool } of tools)
+      for (const ending of INVENTED_ENDINGS) {
+        const [ours, real] = [await score(tool, ending), await score(tool, "ybl")];
+        expect([ours.coreExact, ours.blockedBy]).toEqual([real.coreExact, real.blockedBy]);
+        for (const field of FIELDS)
+          if (ours.fields[field] !== real.fields[field]) differ.push(`${tool} ${ending} ${field}`);
+      }
+    // It takes the next word for a name here, and does the same after the real "@upi".
+    expect(differ).toEqual(["transaction-sms-parser exampleupi counterparty"]);
+    const parser = "transaction-sms-parser";
+    expect((await score(parser, "exampleupi")).fields).toEqual((await score(parser, "upi")).fields);
   });
 
   const REAL_PHONES = [["98765", "01234"].join(""), `+91${["98765", "01234"].join("")}`];
