@@ -55,6 +55,8 @@ export interface Message {
   /** An ISO date, such as "2026-12-22". Blank if the source of the message gives none. */
   receivedOn: string;
   gold: Gold;
+  /** Its set has too few independent payments for an interval, so payments get counts only. */
+  tooFewPayments?: true;
   /** Where the message came from. */
   origin: string;
 }

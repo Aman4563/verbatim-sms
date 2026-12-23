@@ -8,6 +8,7 @@ import { basename, join } from "node:path";
 import lock from "../../data/sources.lock.json" with { type: "json" };
 import { FIELDS, type Field } from "../core/types.ts";
 import {
+  assertInText,
   type CorpusRow,
   csvRows,
   type Mapped,
@@ -161,12 +162,16 @@ export interface OutsideSet {
   crossing: number;
 }
 
-type Ungrouped = Pick<OutsideMessage, "id" | "family" | "text" | "gold">;
+type Ungrouped = Pick<OutsideMessage, "id" | "family" | "kind" | "text" | "gold" | "published">;
+
+/** Payments of a set with fewer roots than this get counts and no interval. */
+export const FEWEST_PAYMENT_ROOTS = 10;
 
 /** What decides the roots of a set. */
 export const toGroup = (name: SetName, messages: Ungrouped[]): ToGroup[] =>
   messages.map((message) => ({
     text: message.text,
+    names: message.published.counterparty,
     payment: message.gold.direction !== "none",
     sameMeaning: meaningOf(name, message),
   }));
@@ -175,7 +180,11 @@ export function readSet(name: SetName, file: string): OutsideSet {
   const { source, read } = SETS[name];
   const mapped = read(file);
   const kept = mapped.flatMap((row) => ("message" in row ? [row.message] : []));
+  for (const message of kept) assertInText(message);
   const { roots, crossing } = rootsOf(name, toGroup(name, kept));
+  const isPayment = (i: number) => kept[i]?.gold.direction !== "none";
+  const paymentRoots = new Set(roots.filter((_, i) => isPayment(i))).size;
+  const tooFew = paymentRoots < FEWEST_PAYMENT_ROOTS;
   return {
     name,
     rows: mapped.length,
@@ -184,6 +193,7 @@ export function readSet(name: SetName, file: string): OutsideSet {
       split: name,
       root: roots[i] ?? "",
       origin: source,
+      ...(tooFew && isPayment(i) ? { tooFewPayments: true as const } : {}),
     })),
     leftOut: mapped.flatMap((row) => ("message" in row ? [] : [row])),
     crossing,

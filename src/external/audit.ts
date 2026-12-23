@@ -9,7 +9,9 @@ export const AUDITED = { source: "FinnAI SLM Data v4", files: ["train.jsonl", "t
 interface Row {
   task: string;
   template_id: string;
+  /** The dataset's own mark for its split: the bank and the template, and for some rows the shop too. */
   split_key: string;
+  bank: string;
   sms?: string;
   gold?: { amount?: string | null } | null;
 }
@@ -25,6 +27,15 @@ export function countOverlap(trainRows: Row[], testRows: Row[]) {
   const train = trainRows.filter(({ task }) => task === "sms");
   const test = testRows.filter(({ task }) => task === "sms");
   const wording = ({ sms = "" }: Row) => skeleton(sms, []);
+  // A template is used for many banks, so the second count also masks every bank that the dataset names.
+  const names = [...new Set([...train, ...test].map(({ bank }) => bank))]
+    .sort((a, b) => b.length - a.length)
+    .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const anyBank = new RegExp(`(?<![\\p{L}\\p{N}])(?:${names.join("|")})(?![\\p{L}\\p{N}])`, "giu");
+  // A number is masked by the comparison of wordings.
+  const withoutBanks = ({ sms = "" }: Row) => skeleton(sms.replace(anyBank, " 1 "), []);
+  const unit = ({ bank, template_id }: Row) => `${bank}|${template_id}`;
+  const byUnit = () => shared(unit);
   const shared = (of: (row: Row) => string | undefined) => {
     const known = new Set(train.map(of));
     return test.filter((row) => known.has(of(row)));
@@ -39,9 +50,12 @@ export function countOverlap(trainRows: Row[], testRows: Row[]) {
     testMessagesWithTemplateInTrain: byTemplate.length,
     testTemplates: templates(test),
     testTemplatesInTrain: templates(byTemplate),
+    testMessagesWithBankAndTemplateInTrain: byUnit().length,
+    pairsOfBankAndTemplateInBoth: new Set(byUnit().map(unit)).size,
     testMessagesWithSplitKeyInTrain: shared(({ split_key }) => split_key).length,
     testMessagesWithSameTextInTrain: shared(({ sms }) => sms).length,
     testMessagesWithSameWordingInTrain: shared(wording).length,
+    testMessagesWithSameWordingButForBanksInTrain: shared(withoutBanks).length,
     testMessagesWithAmount: withAmount.length,
     testMessagesWithRupeeAmount: inRupees.length,
     testMessagesWithRupeesSpelledOut: withAmount.filter(

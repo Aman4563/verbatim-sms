@@ -6,16 +6,18 @@
     "payments": 227,
     "families": 84,
     "roots": {
-      "byWordingAlone": 84,
-      "all": 20,
-      "payments": 7,
+      "byWordingAlone": 75,
+      "all": 16,
+      "payments": 3,
       "crossing": 1,
       "ifHalfWereEnough": {
         "all": 13,
         "payments": 1
       },
-      "largest": 55
+      "paymentInterval": false,
+      "largest": 175
     },
+    "meaningList": null,
     "scored": ["direction", "amountPaise", "accountTail", "counterparty"],
     "labelled": {
       "direction": 227,
@@ -42,16 +44,18 @@
     "payments": 65,
     "families": 151,
     "roots": {
-      "byWordingAlone": 151,
-      "all": 64,
-      "payments": 27,
+      "byWordingAlone": 149,
+      "all": 51,
+      "payments": 16,
       "crossing": 0,
       "ifHalfWereEnough": {
-        "all": 57,
-        "payments": 20
+        "all": 41,
+        "payments": 6
       },
-      "largest": 4
+      "paymentInterval": true,
+      "largest": 8
     },
+    "meaningList": "4a811dd40ce4e72eedf269c5f4af6b1cce52c0dd6b96f69fccb759c4bd3f817a",
     "scored": ["direction", "amountPaise", "accountTail", "counterparty"],
     "labelled": {
       "direction": 65,
@@ -84,8 +88,10 @@
         "all": 15,
         "payments": 0
       },
+      "paymentInterval": false,
       "largest": 4
     },
+    "meaningList": null,
     "scored": ["direction"],
     "labelled": {
       "direction": 0,
@@ -131,16 +137,18 @@
     "payments": 102,
     "families": 52,
     "roots": {
-      "byWordingAlone": 38,
-      "all": 38,
-      "payments": 20,
-      "crossing": 0,
+      "byWordingAlone": 33,
+      "all": 17,
+      "payments": 6,
+      "crossing": 1,
       "ifHalfWereEnough": {
-        "all": 25,
-        "payments": 11
+        "all": 15,
+        "payments": 6
       },
-      "largest": 39
+      "paymentInterval": false,
+      "largest": 84
     },
+    "meaningList": "ff684f071bb22ff23512ac4ae9e804d72576434bc5ea04af445b66bd4bb402d1",
     "scored": ["direction", "amountPaise", "accountTail", "counterparty"],
     "labelled": {
       "direction": 102,
@@ -153,11 +161,55 @@
     },
     "withSender": 153,
     "changes": {
-      "whole-payment-id": 18,
-      "name-inside": 3,
-      "not-a-name": 9,
-      "reversal-is-credit": 6,
-      "line-breaks": 3
+      "whole-payment-id": [
+        "upi-hdfc-vpa-002",
+        "upi-kotak-vpa-006",
+        "upi-federal-vpa-007",
+        "card-rupay-upi-018",
+        "upi-paid-vpa-022",
+        "upi-credit-vpa-027",
+        "upi-hdfc-vpa-002-v1",
+        "upi-hdfc-vpa-002-v2",
+        "upi-kotak-vpa-006-v1",
+        "upi-kotak-vpa-006-v2",
+        "upi-federal-vpa-007-v1",
+        "upi-federal-vpa-007-v2",
+        "card-rupay-upi-018-v1",
+        "card-rupay-upi-018-v2",
+        "upi-paid-vpa-022-v1",
+        "upi-paid-vpa-022-v2",
+        "upi-credit-vpa-027-v1",
+        "upi-credit-vpa-027-v2"
+      ],
+      "name-inside": [
+        "salary-neft-credit-028",
+        "salary-neft-credit-028-v1",
+        "salary-neft-credit-028-v2"
+      ],
+      "not-a-name": [
+        "atm-withdrawal-019",
+        "card-annual-fee-025",
+        "card-payment-credit-029",
+        "atm-withdrawal-019-v1",
+        "atm-withdrawal-019-v2",
+        "card-annual-fee-025-v1",
+        "card-annual-fee-025-v2",
+        "card-payment-credit-029-v1",
+        "card-payment-credit-029-v2"
+      ],
+      "reversal-is-credit": [
+        "upi-reversal-034",
+        "card-reversal-035",
+        "upi-reversal-034-v1",
+        "upi-reversal-034-v2",
+        "card-reversal-035-v1",
+        "card-reversal-035-v2"
+      ],
+      "line-breaks": [
+        "upi-hdfc-multiline-001",
+        "upi-hdfc-multiline-001-v1",
+        "upi-hdfc-multiline-001-v2"
+      ]
     },
     "informedBy": {
       "omoi": 141,
@@ -183,15 +235,17 @@
     "families": 50,
     "roots": {
       "byWordingAlone": 775,
-      "all": 48,
+      "all": 8,
       "payments": 0,
       "crossing": 0,
       "ifHalfWereEnough": {
-        "all": 41,
+        "all": 3,
         "payments": 0
       },
-      "largest": 69
+      "paymentInterval": false,
+      "largest": 119
     },
+    "meaningList": null,
     "scored": ["direction"],
     "labelled": {
       "direction": 0,

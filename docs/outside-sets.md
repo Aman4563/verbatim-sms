@@ -11,11 +11,15 @@ results. `npm run outside-sets` downloads the files to a folder that Git ignores
 
 | Set                  | Rows | Left out | Used | Payments | Roots by wording alone | Roots | Of these, payments |
 | -------------------- | ---- | -------- | ---- | -------- | ---------------------- | ----- | ------------------ |
-| `paisaparse-test`    | 600  | 0        | 600  | 227      | 84                     | 20    | 7                  |
-| `paisaparse-hard`    | 152  | 1        | 151  | 65       | 151                    | 64    | 27                 |
+| `paisaparse-test`    | 600  | 0        | 600  | 227      | 75                     | 16    | 3                  |
+| `paisaparse-hard`    | 152  | 1        | 151  | 65       | 149                    | 51    | 16                 |
 | `paisaparse-warning` | 60   | 0        | 60   | 0        | 60                     | 15    | 0                  |
-| `payment-corpus`     | 172  | 16       | 156  | 102      | 38                     | 38    | 20                 |
-| `scam-text`          | 797  | 7        | 790  | 0        | 775                    | 48    | 0                  |
+| `payment-corpus`     | 172  | 16       | 156  | 102      | 33                     | 17    | 6                  |
+| `scam-text`          | 797  | 7        | 790  | 0        | 775                    | 8     | 0                  |
+
+**Only `paisaparse-hard` gets an interval for its payments.** The payments of the others have fewer than 10 roots, so we
+give counts for them and no interval. The code refuses to make one. No conclusion rests on `paisaparse-test` alone: its
+227 payments have 3 roots.
 
 A [root](#independent-wordings) is a group of messages that counts as one. The IDs of all rows that are left out are in
 [`data/outside-sets.json`](../data/outside-sets.json), with every other count on this page.
@@ -55,7 +59,9 @@ One message may name several projects.
 
 ## Where the labels differ from our guide
 
-Nobody's label is changed without a note here. Each message carries the name of its change in our code.
+Nobody's label is changed without a note here. The IDs of all changed rows are in
+[`data/outside-sets.json`](../data/outside-sets.json), under `changes`, by reason. Each message also keeps its published
+label, so results on the payment corpus can be given both ways: by our guide and as published.
 
 **Payment corpus, changed to follow our guide:**
 
@@ -69,6 +75,7 @@ Nobody's label is changed without a note here. Each message carries the name of 
 | `reversal`, for a reversal that has reached the account         | `credit`                   | 6    |
 
 In 3 rows a line break is written as a backslash and an "n". We turn it into a line break.
+A tool can answer only debit, credit or none, so a `reversal` counts as a credit in results by the published label too.
 Payments to come are labelled `future`, which is `none` here. Failed payments are `none` in all sets.
 
 **Payment corpus, left out:**
@@ -81,6 +88,8 @@ Payments to come are labelled `future`, which is `none` here. Failed payments ar
 | Money between two accounts of the same customer: a debit for one, a credit for the other | 3    |
 | A recharge that succeeded, without saying whose money paid for it                        | 3    |
 | A private message from somebody who says they paid                                       | 3    |
+
+The money between two accounts, `wallet-topup-033` and its two variants, was published as `credit`.
 
 **Payment corpus, kept as published:** a false alert of a debit with a link to follow is labelled as no payment, in 3
 rows. Our guide agrees, because the link gives it away.
@@ -105,34 +114,32 @@ Messages with the same wording are right or wrong together, so an interval count
 not messages. The texts decide what belongs together, never what a tool answered:
 
 1. **Same wording.** Two messages belong together if at least 60% of the longer one's words stand in the other in
-   the same order. Amounts, dates, links and names that we know count as one blank each. Groups chain: if A is like B and B is like C, all three are one.
-2. **The same in other words.** This step only joins groups of the first one, and never splits any. No comparison
-   of words can find a translation. An AI assistant read the PaisaParse messages side by side and
-   put together those that say nearly the same. No person has checked this. For `paisaparse-test` it read one
-   message for each of the 84 templates, and each subject turned out to be nearly the same in all four languages. So there the subject in the
-   publisher's template ID stands for the group.
-   [The list](../src/external/meaning.ts) holds IDs only. In `scam-text` all messages of one kind of scam in one language
-   count as one, because models wrote them in batches of one kind and language, and they say much the same. The
-   publisher's file names both.
+   the same order. Amounts, dates, links and names count as one blank each, and so does the name that the publisher's
+   label gives. Groups chain: if A is like B and B is like C, all three are one.
+2. **The same in other words.** Messages that give the same facts in other words, or in another language, belong
+   together too. No comparison of words can find those. This step only joins groups of the first one, and never splits any.
+   - **`paisaparse-hard` and `payment-corpus`:** an AI assistant read them side by side. A second one named groups that
+     the first had missed. A close call was joined. No person has checked this.
+     [The list](../src/external/meaning.ts) holds IDs only.
+   - **`paisaparse-test`:** the assistant read one message for each of the 84 templates. Each subject says nearly the
+     same in its four languages, so the subject in the publisher's template ID stands for the group.
+   - **`paisaparse-warning`:** 15 messages, each in four languages under one number.
+   - **`scam-text`:** all messages of one kind of scam count as one, in every language. Models wrote them in batches by
+     kind and language, and the publisher's file names the kind.
 3. **Payments and other messages never share a root**, because an interval draws the two apart. Only this step uses
-   a label. It split 1 group,
-   in `paisaparse-test`.
+   the direction of a label. It split 1 group in `paisaparse-test` and 1 in `payment-corpus`.
 
-**How much the 60% matters.** With 50% there would be fewer roots, and all payments of `paisaparse-test` would count as
-one, cash withdrawals and money received alike. We chose 60% after seeing these root counts, but before any tool had read a message. It also compares
-well with the publisher's own groups, which the rule doesn't see: on its own it splits 2 of the 84 templates, and none of the
-copies in the payment corpus. The translations bring those 2 together again.
+**How much the 60% matters.** We chose it after seeing root counts, but before any tool had read a message. On its own
+the first step splits none of the 84 templates and none of the copies in the payment corpus, though it doesn't see
+which belong together. With 50% there would be fewer roots, and no set would have 10 for its payments:
 
 | Set                  | Roots at 60% | Of these, payments | Roots at 50% | Of these, payments |
 | -------------------- | ------------ | ------------------ | ------------ | ------------------ |
-| `paisaparse-test`    | 20           | 7                  | 13           | 1                  |
-| `paisaparse-hard`    | 64           | 27                 | 57           | 20                 |
+| `paisaparse-test`    | 16           | 3                  | 13           | 1                  |
+| `paisaparse-hard`    | 51           | 16                 | 41           | 6                  |
 | `paisaparse-warning` | 15           | 0                  | 15           | 0                  |
-| `payment-corpus`     | 38           | 20                 | 25           | 11                 |
-| `scam-text`          | 48           | 0                  | 41           | 0                  |
-
-**For `scam-text`, 48 may still be too many.** We didn't look for translations there, so one kind of scam in seven
-languages counts as seven.
+| `payment-corpus`     | 17           | 6                  | 15           | 6                  |
+| `scam-text`          | 8            | 0                  | 3            | 0                  |
 
 **Don't add the three PaisaParse sets together.** Their roots were made for each set alone, so a wording that is in two
 of them would count twice.
@@ -140,22 +147,30 @@ of them would count twice.
 ## Does a public test set repeat its training set?
 
 [FinnAI SLM Data v4](https://huggingface.co/datasets/finndot/finnai-slm-data-v4) is a public dataset for training models
-to read bank messages. Its guide says that training and test data are split by bank and template, so that the test
-holds no paraphrases of the training data. We counted the bank messages in its training file and in its test file.
-`npm run audit` repeats this and writes [`data/overlap-audit.json`](../data/overlap-audit.json).
+to read bank messages. We compared the bank messages in two of its files: 20,000 in `train.jsonl` and 2,028 in
+`test_sms.jsonl`. `npm run audit` repeats this and writes [`data/overlap-audit.json`](../data/overlap-audit.json).
 
-| Of the 2,028 test messages, beside 20,000 for training          | Messages | Share |
+| What a test message shares with a training message              | Messages | Share |
 | --------------------------------------------------------------- | -------- | ----- |
-| Same template ID as a training message                          | 1,486    | 73.3% |
-| Same wording as a training message, with the values masked      | 651      | 32.1% |
-| Same text as a training message                                 | 5        | 0.2%  |
-| Same bank and template ID together, which is the dataset's rule | 0        | 0%    |
+| The template ID                                                 | 1,486    | 73.3% |
+| The wording, with values and every bank name masked             | 1,494    | 73.7% |
+| The wording, with values and only the bank names we know masked | 651      | 32.1% |
+| The bank and the template ID                                    | 34       | 1.7%  |
+| The dataset's own split key                                     | 0        | 0%    |
+| The whole text                                                  | 5        | 0.2%  |
 
-- **The dataset keeps its own rule.** The template is often the same, only with another bank. So its test shows how a
-  model reads a known wording for a new bank more than how it reads new wording.
+- **What the split keeps apart.** The dataset's
+  [guide](https://huggingface.co/datasets/finndot/finnai-slm-data-v4/blob/29b2911d52d245cbae78f525964f20b0a5071f9a/FINETUNE_GUIDE.md)
+  names bank and template together as the unit of the split. By those two columns, 34 test messages with 22 such pairs
+  share theirs with training. The split key in the files also holds the shop for these templates, and by that key
+  nothing is shared. The guide describes version 2 of the data, so version 4 may follow a finer rule.
+- **What that means for a score.** Most test messages have a wording that is also in training, usually with another
+  bank. So the test mostly shows how a model reads a known wording from another bank, and less how it reads
+  unfamiliar wording.
 - 19 of the 53 template IDs in the test file are also in the training file.
-- "Same wording" counts only exact matches after masking. It misses messages with a name that we don't know, so it is a lower limit.
-- **The amount is easy to find in most test messages.** 1,632 of them have a labelled amount. In 1,234 a number
+- The two counts of wording need an exact match after masking. They miss messages with a name that we don't know, so
+  they are lower limits.
+- **One line of code finds most amounts.** 1,632 test messages have a labelled amount. In 1,234 a number
   follows "Rs", "INR" or "₹", and one line of code that takes the first such number is right in 1,233.
   Another 125 write "Rupees", which that line doesn't know. The rest are mostly in other currencies.
 

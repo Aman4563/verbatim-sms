@@ -1,4 +1,6 @@
 /** Turns the rows of each outside file into our messages. Errors name a row and never quote it. */
+import { plainDigits } from "../core/digits.ts";
+import { rupeesToPaise } from "../core/normalise.ts";
 import type { Direction, Gold, Lang, Message } from "../core/types.ts";
 
 /** How a row differs from what its publisher wrote. `docs/outside-sets.md` gives the reason for each. */
@@ -20,14 +22,24 @@ export const REASONS = [
 ] as const;
 export type Reason = (typeof REASONS)[number];
 
+/** What the publisher says, in our units. The direction is the publisher's own word, or null for none. */
+export interface Published {
+  direction: string | null;
+  amountPaise: number | null;
+  accountTail: string[];
+  counterparty: string[];
+}
+
 export interface OutsideMessage extends Message {
+  published: Published;
   /** The tools under test whose own examples informed this message, so they may do better on it. */
   informedBy: string[];
   changes: Change[];
 }
 
 export type Mapped =
-  { message: Omit<OutsideMessage, "split" | "root" | "origin"> } | { id: string; reason: Reason };
+  | { message: Omit<OutsideMessage, "split" | "root" | "origin" | "tooFewPayments"> }
+  | { id: string; reason: Reason };
 
 const NOTHING: Gold = {
   direction: "none",
@@ -84,18 +96,16 @@ export function mapPaisaParse(row: PaisaParseRow): Mapped {
   if (direction !== "none" && label.currency !== null && label.currency !== "INR") {
     return { id, reason: "other-currency" };
   }
-  const gold: Gold =
-    direction === "none"
-      ? NOTHING
-      : {
-          direction,
-          amountPaise: label.amount === null ? null : Math.round(label.amount * 100),
-          accountTail: label.account_last4 === null ? [] : [label.account_last4],
-          counterparty: label.merchant === null ? [] : [label.merchant],
-          spans: {},
-        };
+  const values = {
+    amountPaise: label.amount === null ? null : Math.round(label.amount * 100),
+    accountTail: label.account_last4 === null ? [] : [label.account_last4],
+    counterparty: label.merchant === null ? [] : [label.merchant],
+  };
+  const gold: Gold = direction === "none" ? NOTHING : { direction, ...values, spans: {} };
+  const published = { direction: label.direction, ...values };
   const family = row.template_id ?? id;
-  return { message: { ...UNKNOWN, id, family, lang, kind: row.category, text: row.sms, gold } };
+  const kind = row.category;
+  return { message: { ...UNKNOWN, id, family, lang, kind, text: row.sms, gold, published } };
 }
 
 export interface CorpusRow {
@@ -125,12 +135,13 @@ const INFORMED_BY = new Map([
 ]);
 
 /** Rows that are left out, by the row that they are variants of. */
-const CORPUS_LEFT_OUT = new Map<string, Reason>([
+export const CORPUS_LEFT_OUT: ReadonlyMap<string, Reason> = new Map<string, Reason>([
   // Money that has arrived, and two payments that were made, are labelled "none".
   ["wallet-cashback-032", "label-against-guide"],
   ["no-amount-055", "label-against-guide"],
   ["amount-over-cap-057", "label-against-guide"],
-  // Money between two accounts of the same customer, which is a debit for one and a credit for the other.
+  // Money between two accounts of the same customer: a debit for one and a credit for the other. The publisher
+  // calls it a credit.
   ["wallet-topup-033", "guide-cannot-settle"],
   // A finished recharge that doesn't say whose money paid for it.
   ["mobile-recharge-052", "guide-cannot-settle"],
@@ -172,11 +183,17 @@ export function mapCorpus(row: CorpusRow): Mapped {
   const text = row.raw_sms.replaceAll("\\n", "\n");
   if (text !== row.raw_sms) changes.push("line-breaks");
   if (expected.direction === "reversal") changes.push("reversal-is-credit");
+  const digits = [expected.account_last4, expected.card_last4].filter((tail) => tail !== null);
+  const published: Published = {
+    direction: expected.direction,
+    amountPaise: expected.transaction_amount_paise,
+    accountTail: digits,
+    counterparty: expected.merchant === null ? [] : [expected.merchant],
+  };
   let gold = NOTHING;
   if (direction !== "none") {
     const { names, change } = corpusName(row, text);
     if (change !== undefined) changes.push(change);
-    const digits = [expected.account_last4, expected.card_last4].filter((tail) => tail !== null);
     gold = {
       direction,
       amountPaise: expected.transaction_amount_paise,
@@ -197,6 +214,7 @@ export function mapCorpus(row: CorpusRow): Mapped {
       sender: row.sender_header.startsWith("UNKNOWN") ? "" : row.sender_header,
       text,
       gold,
+      published,
       informedBy: row.source_ids.flatMap((source) => INFORMED_BY.get(source) ?? []),
       changes,
     },
@@ -216,7 +234,7 @@ export interface ScamRow {
  * found by searching the scam rows for words about money that moved and reading what came up. The words were
  * mostly English and Hindi, so one in another language may be missing.
  */
-const COPIES_AN_ALERT = new Set([
+export const COPIES_AN_ALERT: ReadonlySet<string> = new Set([
   "e2866c10585a",
   "745c6feeb761",
   "c45b14ac1cce",
@@ -240,9 +258,41 @@ export function mapScam(row: ScamRow): Mapped {
   };
   const lang = pick(languages, row.language, id, "language");
   const family = `${row.scam_type}-${lang}`;
+  // The file says nothing about payments.
+  const published = { direction: null, amountPaise: null, accountTail: [], counterparty: [] };
+  const kind = row.scam_type;
   return {
-    message: { ...UNKNOWN, id, family, lang, kind: row.scam_type, text: row.text, gold: NOTHING },
+    message: { ...UNKNOWN, id, family, lang, kind, text: row.text, gold: NOTHING, published },
   };
+}
+
+/**
+ * The label as published, for a second score beside the one by our guide. A tool can only answer debit,
+ * credit or none, so the publisher's "reversal" is a credit here and "future" is none.
+ */
+export function publishedGold({ gold, published }: OutsideMessage): Gold {
+  if (gold.direction === "none") return NOTHING;
+  const { amountPaise, accountTail, counterparty } = published;
+  return { direction: gold.direction, amountPaise, accountTail, counterparty, spans: {} };
+}
+
+/** Fail if a value of the label doesn't stand in the text. The error names the row and the field only. */
+export function assertInText({
+  id,
+  text,
+  gold,
+}: Pick<OutsideMessage, "id" | "text" | "gold">): void {
+  const plain = plainDigits(text);
+  const numbers = plain.match(/\d(?:[\d,]*\d)?(?:\.\d+)?/g) ?? [];
+  if (gold.amountPaise !== null && !numbers.some((n) => rupeesToPaise(n) === gold.amountPaise)) {
+    throw new Error(`${id}: the amount isn't in the text`);
+  }
+  if (!gold.accountTail.every((tail) => new RegExp(`${tail}(?!\\d)`).test(plain))) {
+    throw new Error(`${id}: the account isn't in the text`);
+  }
+  if (!gold.counterparty.every((name) => text.toLowerCase().includes(name.toLowerCase()))) {
+    throw new Error(`${id}: the name isn't in the text`);
+  }
 }
 
 /** The rows of a CSV file, by the names in its first line. */

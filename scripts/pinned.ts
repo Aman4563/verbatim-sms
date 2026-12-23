@@ -16,12 +16,16 @@ const ROOT = join(import.meta.dirname, "..");
 const LEAST_FREE = 12e9;
 
 /** Download a file unless it is there. A file with another hash than the pinned one is never kept. */
-export async function fetchPinned(source: string, file: string): Promise<void> {
-  const { path, address, sha256 } = cachedFile(source, file);
+export async function fetchPinned(
+  source: string,
+  file: string,
+  { cache, get = download }: { cache?: string; get?: (address: string) => Promise<Buffer> } = {},
+): Promise<void> {
+  const { path, address, sha256 } = cachedFile(source, file, cache);
   if (!existsSync(path)) {
     const { bavail, bsize } = statfsSync(ROOT);
     if (bavail * bsize < LEAST_FREE) throw new Error("less than 12 GB of disk space is free");
-    const data = await download(address);
+    const data = await get(address);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(`${path}.part`, data);
     try {
@@ -36,13 +40,17 @@ export async function fetchPinned(source: string, file: string): Promise<void> {
 }
 
 /** Write counts to `data/`, or with `--check` only compare them. */
-export function writeCounts(name: string, counts: unknown): void {
-  const path = join(ROOT, "data", name);
+export function writeCounts(
+  name: string,
+  counts: unknown,
+  { folder = join(ROOT, "data"), check = process.argv.includes("--check") } = {},
+): void {
+  const path = join(folder, name);
   // The formatter may lay the file out in another way, so its content is compared, not its text.
   const same =
     existsSync(path) &&
     JSON.stringify(JSON.parse(readFileSync(path, "utf8"))) === JSON.stringify(counts);
-  if (process.argv.includes("--check")) {
+  if (check) {
     console.log(`data/${name} ${same ? "is up to date" : "differs from the downloaded files"}`);
     if (!same) process.exitCode = 1;
     return;

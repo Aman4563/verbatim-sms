@@ -3,19 +3,32 @@
  * never a tool's answer. If in doubt, messages are put together, because that makes an interval wider.
  *
  * 1. Two messages share a wording if at least 60% of the longer one's words stand in the other in the same
- *    order, after amounts, dates, links and names that we know are masked. Links chain: if A is like B and B
+ *    order, after amounts, dates, links and names that we know are masked, and so is the name that the publisher gives. Links chain: if A is like B and B
  *    like C, all three count as one. Our own sets count as overlapping only from 85%.
  * 2. No comparison of words can see a translation, or one message told in other words. `meaning.ts` says which
  *    messages are joined for that. This step only ever joins groups of the first one, and never splits any.
  * 3. A root holds only payments or only other messages, because an interval draws the two apart. This is the
  *    only step that looks at a label.
  */
+import type { Span } from "../core/types.ts";
 import { skeleton } from "../messages/overlap.ts";
 
 /** The share of the longer message's words that must stand in the other one, in order. */
 const SHARED = 0.6;
 
-const wordsOf = (text: string) => skeleton(text, []).split(" ");
+/** The words of a text, with a blank for each value. A payment ID that starts with a name goes with it. */
+function wordsOf(text: string, names: string[] = []): string[] {
+  const places: Span[] = [];
+  const lower = text.toLowerCase();
+  for (const name of names.map((item) => item.toLowerCase()).filter((item) => item !== "")) {
+    for (let start = lower.indexOf(name); start >= 0; start = lower.indexOf(name, start + 1)) {
+      const end = start + name.length;
+      const rest = /^@[a-z0-9.-]*[a-z0-9]/.exec(lower.slice(end))?.[0].length ?? 0;
+      places.push({ start, end: end + rest });
+    }
+  }
+  return skeleton(text, places).split(" ");
+}
 
 /** The length of the longest run of words, with gaps, that both have in the same order. */
 function inOrder(a: string[], b: string[]): number {
@@ -55,9 +68,15 @@ function groups(size: number) {
   return { find, join };
 }
 
-function joinByWording(texts: string[], share: number) {
-  const words = texts.map(wordsOf);
-  const { find, join } = groups(texts.length);
+export interface Worded {
+  text: string;
+  /** The names that the publisher's label gives, which are values and not wording. */
+  names: string[];
+}
+
+function joinByWording(rows: Worded[], share: number) {
+  const words = rows.map(({ text, names }) => wordsOf(text, names));
+  const { find, join } = groups(rows.length);
   words.forEach((mine, i) => {
     for (let j = 0; j < i; j += 1) {
       if (find(i) !== find(j) && alike(mine, words[j] ?? [], share)) join(i, j);
@@ -67,13 +86,12 @@ function joinByWording(texts: string[], share: number) {
 }
 
 /** The group of each text by the first rule alone: the place of its earliest member. */
-export function groupByWording(texts: string[]): number[] {
-  const { find } = joinByWording(texts, SHARED);
-  return texts.map((_, i) => find(i));
+export function groupByWording(rows: Worded[]): number[] {
+  const { find } = joinByWording(rows, SHARED);
+  return rows.map((_, i) => find(i));
 }
 
-export interface ToGroup {
-  text: string;
+export interface ToGroup extends Worded {
   payment: boolean;
   /** Messages with the same one say the same, in other words or another language. */
   sameMeaning: string | null;
@@ -85,10 +103,7 @@ export function rootsOf(
   rows: ToGroup[],
   share = SHARED,
 ): { roots: string[]; crossing: number } {
-  const { find, join } = joinByWording(
-    rows.map(({ text }) => text),
-    share,
-  );
+  const { find, join } = joinByWording(rows, share);
   const seen = new Map<string, number>();
   rows.forEach(({ sameMeaning }, i) => {
     if (sameMeaning === null) return;
