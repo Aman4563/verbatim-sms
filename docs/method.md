@@ -77,7 +77,12 @@ those files, without any tool.
 - **Only outcomes are written:** the ID of a message and whether each field was right. No text, and no value that a tool
   gave. For each message there is also its root, its language and whether something was paid.
 - **It saves after every message** and goes on from there, with the same files at the end. If the messages, a tool's
-  version or the code have changed since, it refuses to go on.
+  version or the code have changed since, it refuses to go on. Each run records a hash of the code it used and of the
+  file it wrote, so results from different code are never mixed and an edited file is caught.
+- **The report trusts nothing it can work out.** Whether a reading was right is derived from the fields, not read from
+  the file; a second sender form must fit the sender, and a one-more-try must follow a reading that was really late.
+  A report built on impossible figures is refused. Against a forgery that is consistent throughout, the git history of
+  `results/` is the last guard.
 - **The public messages must have the hash** in [`data/dev.sha256`](../data/dev.sha256).
 - **A missing outcome is listed.** The tool then gets counts and no share, because a share would be one of fewer messages.
 - **A tool that doesn't offer a field** isn't wrong there. But it can't be right in all four, and the tables say how many
@@ -90,9 +95,14 @@ The rule was fixed before any tool ran. It looks at the English and Hinglish pub
 the tools that report all four fields and need at most 65 MB. If the highest of them reads **under 92%** right in all four
 fields, we train a model. Otherwise we don't.
 
-- **It gives no answer until a person has checked the labels** of these messages, or while an outcome is missing.
+- **It gives no answer until a person has checked the labels** of these messages, or while an outcome is missing, or
+  until every small model we mean to measure is itself a tool in the run (we measure such models as free tools; the
+  rule only decides whether to train one of our own).
 - **The share decides, not its interval.** No tool can prove 92% here: even one that reads everything right gets an
   interval that starts lower.
+- **The sender rule is per message, but both readings are shown.** Beside the share with the rule, the report gives
+  the share with the senders exactly as sent, and, per tool, how many messages the rule rescued and how many of the
+  messages end in `-T`. If the two readings would give different answers, the rule waits for a person to decide.
 - If the answer hangs on names alone, the report says so.
 
 ## Which banks they know

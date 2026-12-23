@@ -20,7 +20,7 @@ export interface ToolInfo extends Omit<Tool, "read"> {
 export interface Entry {
   info: ToolInfo;
   /** Must be safe against a crash and a hang, such as from `guarded`. */
-  open(): GuardedTool;
+  open(opts?: { silent?: boolean }): GuardedTool;
   /** Files and folders whose change makes earlier answers useless. */
   files: string[];
 }
@@ -89,7 +89,7 @@ function filesOf(id: string): string[] {
 export const ENTRIES: readonly Entry[] = [
   ...tools.map((tool) => ({
     info: infoOf(tool),
-    open: () => guarded(tool),
+    open: (opts?: { silent?: boolean }) => guarded(tool, opts),
     files: filesOf(tool.id),
   })),
   ...jvmTools.map((info) => ({
