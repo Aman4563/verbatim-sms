@@ -33,7 +33,9 @@ function decodeAddress(part: string): string {
 const readable = (text: string): string =>
   text
     .replace(/(?:%[0-9a-f]{2})+/gi, decodeAddress)
-    .replace(/\\+u\{?([0-9a-f]{4,6})\}?/gi, (all, code) => letter(Number.parseInt(code, 16), all))
+    .replace(/\\+u(?:\{([0-9a-f]{1,6})\}|([0-9a-f]{4}))/gi, (all, long, four) =>
+      letter(Number.parseInt(long ?? four, 16), all),
+    )
     .replace(/\\+x([0-9a-f]{2})/gi, (all, code) => letter(Number.parseInt(code, 16), all))
     .replace(/&#x([0-9a-f]{1,6});/gi, (all, code) => letter(Number.parseInt(code, 16), all))
     .replace(/&#(\d{1,7});/g, (all, code) => letter(Number(code), all))

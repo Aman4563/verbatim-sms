@@ -7,6 +7,7 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
   writeSync,
@@ -102,27 +103,49 @@ function isRunning(id: number): boolean {
   }
 }
 
+/** Whose lock it is, and in which folder it was made. */
+function readLock(lock: string): { id: number; folder: string } | null {
+  try {
+    const [id = "", ...folder] = readFileSync(lock, "utf8").split("\n");
+    return { id: Number(id), folder: folder.join("\n") };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
 /**
- * Keep a second program away from the file. Returns what gives it free again. A lock that a crash left
- * behind is replaced.
+ * Keep a second program away from the file. Returns what gives it free again. A lock is replaced if a crash
+ * left it behind, or if it came along when the folder was copied.
  */
 export function lockFile(file: string): () => void {
   const lock = `${file}.lock`;
   mkdirSync(dirname(lock), { recursive: true });
+  const folder = realpathSync(dirname(lock));
+  const isOwn = () => {
+    const now = readLock(lock);
+    return now?.id === process.pid && now.folder === folder;
+  };
+  const release = () => {
+    if (isOwn()) rmSync(lock, { force: true });
+  };
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      writeFileSync(lock, String(process.pid), { flag: "wx" });
-      return () => rmSync(lock, { force: true });
+      writeFileSync(lock, `${process.pid}\n${folder}`, { flag: "wx" });
+      // Two programs that find the same old lock can each replace it. Only the later one has it then.
+      if (isOwn()) return release;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      const id = Number(readFileSync(lock, "utf8"));
-      if (Number.isInteger(id) && id > 0 && isRunning(id)) {
-        throw new Error(
-          `the page is already open in another program (process ${id}). Use that one, or stop it first. If no such program runs, delete ${lock}`,
-        );
-      }
-      rmSync(lock, { force: true });
     }
+    const other = readLock(lock);
+    if (other === null) continue;
+    const { id } = other;
+    if (other.folder === folder && Number.isInteger(id) && id > 0 && isRunning(id)) {
+      throw new Error(
+        `the page is already open in another program (process ${id}). Use that one, or stop it first. If no such program runs, delete ${lock}`,
+      );
+    }
+    rmSync(lock, { force: true });
   }
   throw new Error(`${lock} can't be made`);
 }

@@ -56,12 +56,14 @@ function namesOf(text: string, places: Span[]): string[] {
 
 /** A balance or a limit, from the words right before a number. */
 const NOT_THE_AMOUNT =
-  /(?:\b(?:bal|balance|limit|lmt|due|shesh)|शेष|सीमा)(?:\s+(?:is|now|at|hai))*[\s.:]*(?:rs\.?|inr|₹|रु\.?)?[\s:]*$/iu;
+  /(?:\b(?:bal|balance|limit|lmt|due|shesh)|\b(?:now|stands)\s+at|\bmein\s+ab|शेष|सीमा)(?:\s+(?:is|now|at|hai))*[\s.:]*(?:rs\.?|inr|₹|रु\.?)?[\s:]*$/iu;
 const SIGN_BEFORE = /(?:\b(?:rs|inr|re)\.?|₹|रु\.?|रुपये)\s*$/iu;
 const SIGN_AFTER = /^\s*(?:\/-|rs\b|inr\b|rupees\b|₹|रु|रुपये)/iu;
 
-function warningFor(text: string, { direction, amount }: Draft): string | null {
+/** Only about an amount that was changed. A fix of another field says nothing about it. */
+function warningFor(text: string, shown: Gold, { direction, amount }: Draft): string | null {
   if (direction === "none" || amount === null) return null;
+  if (toPaise(text.slice(amount.start, amount.end)) === shown.amountPaise) return null;
   const [before, after] = [text.slice(0, amount.start), text.slice(amount.end)];
   const anyway = "If it is what was paid, press Enter again.";
   if (NOT_THE_AMOUNT.test(before)) {
@@ -147,6 +149,6 @@ export function fixFrom(message: Message, shown: Gold, draft: Draft): Fix {
   return {
     gold,
     problem: problemWith(message, shown, draft, gold),
-    warning: warningFor(text, draft),
+    warning: warningFor(text, shown, draft),
   };
 }

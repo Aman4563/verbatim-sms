@@ -2,11 +2,13 @@
 import { spawnSync } from "node:child_process";
 import {
   appendFileSync,
+  copyFileSync,
   existsSync,
   fsyncSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
   writeSync,
@@ -18,7 +20,7 @@ import type { Line } from "../src/check/types.ts";
 
 vi.mock("node:fs", async (original) => {
   const fs = await original<typeof import("node:fs")>();
-  return { ...fs, fsyncSync: vi.fn(fs.fsyncSync) };
+  return { ...fs, fsyncSync: vi.fn(fs.fsyncSync), writeFileSync: vi.fn(fs.writeFileSync) };
 });
 
 const CACHE = join(import.meta.dirname, "..", ".cache");
@@ -101,12 +103,37 @@ describe("the file", () => {
     lockFile(file)();
     // The process of this lock is gone, as after a crash.
     const gone = spawnSync("true").pid;
-    writeFileSync(`${file}.lock`, String(gone));
+    writeFileSync(`${file}.lock`, `${gone}\n${realpathSync(join(file, ".."))}`);
     lockFile(file)();
     expect(existsSync(`${file}.lock`)).toBe(false);
     // Half a lock file, from a crash while it was made.
     writeFileSync(`${file}.lock`, "");
     lockFile(file)();
+  });
+
+  test("a copied folder opens, although the first one is still in use", () => {
+    const [here, there] = [folder(), folder()];
+    const release = lockFile(join(here, "a.jsonl"));
+    copyFileSync(join(here, "a.jsonl.lock"), join(there, "a.jsonl.lock"));
+    lockFile(join(there, "a.jsonl"))();
+    expect(() => lockFile(join(here, "a.jsonl"))).toThrow(/already open/);
+    release();
+  });
+
+  test("a program whose lock was replaced at the same moment gives way, and leaves the other's", () => {
+    const file = join(folder(), "a.jsonl");
+    const lock = `${file}.lock`;
+    // Another running program writes its own number right after this one did.
+    vi.mocked(writeFileSync).mockImplementationOnce(() => {
+      writeFileSync(lock, `${process.ppid}\n${realpathSync(join(file, ".."))}`);
+    });
+    expect(() => lockFile(file)).toThrow(`process ${process.ppid}`);
+    expect(existsSync(lock)).toBe(true);
+    rmSync(lock);
+    const release = lockFile(file);
+    writeFileSync(lock, `${process.ppid}\n/elsewhere`);
+    release();
+    expect(existsSync(lock)).toBe(true);
   });
 
   test("damage in the middle stops everything instead of losing an answer", () => {

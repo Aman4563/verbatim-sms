@@ -12,7 +12,7 @@ import {
   NOT_A_PAYMENT,
 } from "../src/check/words.ts";
 import type { Message, Span } from "../src/core/types.ts";
-import { build, DEV_SEED } from "../src/messages/build.ts";
+import { build, DEV_SEED, fill } from "../src/messages/build.ts";
 import { DEV_FAMILIES } from "../src/messages/families/dev/index.ts";
 
 const messages = build(DEV_FAMILIES, DEV_SEED);
@@ -193,6 +193,29 @@ describe("fixing a label", () => {
     });
     expect(fix.problem).toBeNull();
     expect(fix.warning).toMatch(warning);
+  });
+
+  test("warns about every balance and limit", () => {
+    let tried = 0;
+    for (const family of DEV_FAMILIES) {
+      const { message, slots } = fill(family, DEV_SEED, 0);
+      const slot = slots.find(({ name }) => name === "balance" || name === "available");
+      if (slot === undefined || message.gold.direction === "none") continue;
+      tried += 1;
+      const { start, end } = slot;
+      const draft = { ...draftOf(message.gold, message.text), amount: { start, end } };
+      const { warning } = fixFrom(message, message.gold, draft);
+      expect(warning, message.text).toMatch(/balance or a limit/);
+    }
+    expect(tried).toBeGreaterThan(15);
+  });
+
+  test("an amount that stays brings no warning, whatever stands beside it", () => {
+    for (const id of ["en-nach-emi-1", "en-upi-qr-1"]) {
+      const { gold, text, ...rest } = get(id);
+      const draft = { ...draftOf(gold, text), names: [] };
+      expect(fixFrom({ ...rest, gold, text }, gold, draft).warning).toBeNull();
+    }
   });
 
   test("the right amount brings a warning only where the message has no currency sign", () => {
