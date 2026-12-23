@@ -1,8 +1,11 @@
 /** Whether money left the account, arrived in it, or neither. */
 export type Direction = "debit" | "credit" | "none";
 
-/** English, Hindi in Latin letters mixed with English, or Hindi in Devanagari. */
-export type Lang = "en" | "hinglish" | "hi";
+/**
+ * English, Hindi in Latin letters mixed with English, or Hindi in Devanagari. The others are only in
+ * messages by other people: Tamil, and Tamil, Telugu, Bengali or Marathi in Latin letters mixed with English.
+ */
+export type Lang = "en" | "hinglish" | "hi" | "ta" | "ta-en" | "te-en" | "bn-en" | "mr-en";
 
 /** The four fields that decide whether a message was read right. */
 export const FIELDS = ["direction", "amountPaise", "accountTail", "counterparty"] as const;
@@ -46,11 +49,14 @@ export interface Message {
   lang: Lang;
   /** What sort of message it is, such as a payment or a one-time password. */
   kind: string;
+  /** Blank if the source of the message gives none. */
   sender: string;
   text: string;
-  /** An ISO date, such as "2026-12-22". */
+  /** An ISO date, such as "2026-12-22". Blank if the source of the message gives none. */
   receivedOn: string;
   gold: Gold;
+  /** Its set has too few independent payments for an interval, so payments get counts only. */
+  tooFewPayments?: true;
   /** Where the message came from. */
   origin: string;
 }

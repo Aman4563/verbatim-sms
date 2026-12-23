@@ -308,6 +308,10 @@ export function intervalRows(
   by: "root" | "bank",
 ): IntervalRow[] {
   if (by !== "root" && by !== "bank") throw new Error('rows are made by "root" or "bank" only');
+  const onlyPayments = items.every(({ message }) => message.gold.direction !== "none");
+  if (onlyPayments && items.some(({ message }) => message.tooFewPayments)) {
+    throw new Error("this set has too few independent payments for an interval");
+  }
   const splitOf = new Map<string, string>();
   const call: Call = { by, splits: new Set(items.map(({ message }) => message.split)) };
   return items.map(({ message, value }) => {

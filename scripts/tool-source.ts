@@ -25,7 +25,7 @@ export async function orWarn<T>(leftOut: string, work: () => Promise<T>): Promis
   }
 }
 
-async function download(address: string): Promise<Buffer> {
+export async function download(address: string): Promise<Buffer> {
   try {
     const response = await fetch(address, { signal: AbortSignal.timeout(300_000) });
     if (!response.ok) throw new Error(`status ${response.status}`);

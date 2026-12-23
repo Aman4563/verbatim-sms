@@ -6,28 +6,64 @@
       "kind": "data",
       "url": "https://huggingface.co/datasets/Tokyo0412/paisaparse-sms",
       "revision": "6c0394a403cda7798a7309e6e3731ab56ac7a0a2",
-      "licence": "CC-BY-4.0"
+      "licence": "CC-BY-4.0",
+      "files": [
+        {
+          "path": "test.jsonl",
+          "sha256": "85f34b530f70b5e1d8c55ad7d6304ac7a8aec10148b0b40e4e2a7c45d5f58fd3"
+        },
+        {
+          "path": "hard_test.jsonl",
+          "sha256": "8e84418cd048c2f6620664eaa85b6446804024e1356bc7d84a8459c0bcec6c9a"
+        },
+        {
+          "path": "warning_test.jsonl",
+          "sha256": "15f41dd155620054742744996b8cb3ac8b2ee2ca290c659b5ffe08c37bacccc7"
+        }
+      ]
     },
     {
       "name": "Indian Payment SMS Corpus",
       "kind": "data",
       "url": "https://github.com/skyaara/indian-payment-sms-dataset",
       "revision": "ef81c756ddd8c8f5ba09f1b00820700108f9c84c",
-      "licence": "CC-BY-4.0"
+      "licence": "CC-BY-4.0",
+      "files": [
+        {
+          "path": "data/indian-payment-sms-dataset.json",
+          "sha256": "15ad367803331d0666ad6aac1846ec8355cf71689193d066447e33c26043e8dc"
+        }
+      ]
     },
     {
       "name": "Indian Scam SMS",
       "kind": "data",
       "url": "https://huggingface.co/datasets/Ridham115/indian-scam-sms-synthetic-audited",
       "revision": "45e92c38ba20e973ef3ff5d1893a0a710f622018",
-      "licence": "CC-BY-4.0"
+      "licence": "CC-BY-4.0",
+      "files": [
+        {
+          "path": "data/synthetic_audited.csv",
+          "sha256": "45bde5f156a1a42698bab209e32bcd41b3639013d772f644cc3208ed39fb61e2"
+        }
+      ]
     },
     {
       "name": "FinnAI SLM Data v4",
       "kind": "data",
       "url": "https://huggingface.co/datasets/finndot/finnai-slm-data-v4",
       "revision": "29b2911d52d245cbae78f525964f20b0a5071f9a",
-      "licence": "Apache-2.0"
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "path": "train.jsonl",
+          "sha256": "e1118d0c08ab5e192c3512e9c68dcaa279be66c6c51992d07d6e5e91782fef0e"
+        },
+        {
+          "path": "test_sms.jsonl",
+          "sha256": "8fe22a69c477b027bc779459893fe3c071bd44ab7398d975a9793a25c8536db0"
+        }
+      ]
     },
     {
       "name": "transaction-sms-parser",
