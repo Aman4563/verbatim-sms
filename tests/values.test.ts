@@ -3,13 +3,16 @@ import { scanPrivacy } from "../scripts/privacy-scan.ts";
 import { plainDigits } from "../src/core/digits.ts";
 import { DEV_SEED, fill } from "../src/messages/build.ts";
 import { DEV_FAMILIES } from "../src/messages/families/dev/index.ts";
-import type { Slot } from "../src/messages/slots.ts";
+import { randomFrom } from "../src/messages/random.ts";
+import { makeScene, type Slot } from "../src/messages/slots.ts";
 import {
   BANKS,
   bankNames,
   drawReserved,
   EMPLOYERS,
   endingFor,
+  ID_ENDINGS,
+  LINKS,
   PEOPLE,
   PLACES,
   SHOPS,
@@ -62,8 +65,10 @@ const RULES: Record<string, RegExp> = {
   link: /^https:\/\/[a-z-]+\.example\/[a-z0-9]+$/,
 };
 
+const OUR_ID = /^[a-z]+test\d{4}@(?:ybl|okaxis|okhdfcbank|oksbi|okicici|paytm|ibl|axl|upi|apl)$/;
+
 function isInvented({ name, text }: Slot): boolean {
-  if (name.endsWith(".vpa")) return /^[a-z0-9.]+@example(?:bank|upi|pay)$/.test(text);
+  if (name.endsWith(".vpa")) return OUR_ID.test(text);
   const [base = ""] = name.split(".");
   return LISTS[base]?.has(text.toLowerCase()) ?? RULES[base]?.test(plainDigits(text)) ?? false;
 }
@@ -82,7 +87,40 @@ describe("values are invented", () => {
     expect(isInvented(slot("person", "Someone Else"))).toBe(false);
     expect(isInvented(slot("phone", `9${"0".repeat(9)}`))).toBe(false);
     expect(isInvented(slot("shop.vpa", `swiggy${"@"}elsewhere`))).toBe(false);
+    expect(isInvented(slot("shop.vpa", `swiggy${"@"}ybl`))).toBe(false);
     expect(isInvented(slot("unknown", "1"))).toBe(false);
+  });
+
+  test("a payment ID has the letters of its payee, then test, four digits and a listed ending", () => {
+    const list = "ybl okaxis okhdfcbank oksbi okicici paytm ibl axl upi apl";
+    expect(ID_ENDINGS.join(" ")).toBe(list);
+    const lettersOf = (name = "") => name.toLowerCase().replace(/[^a-z]/g, "");
+    const endings = new Set<string>();
+    for (const money of Object.keys(SHOPS) as (keyof typeof SHOPS)[]) {
+      for (let i = 0; i < 40; i += 1) {
+        const [own, order] = [randomFrom(`${money} ${i}`), randomFrom(money)];
+        const { values } = makeScene(own, order, i, { bank: null, money, days: "any" });
+        const [shop = "", person = ""] = [values["shop.vpa"], values["person.vpa"]];
+        for (const id of [shop, person]) {
+          expect(id).toMatch(OUR_ID);
+          endings.add(id.split("@")[1] ?? "");
+        }
+        expect(shop.split("test")[0]).toBe(lettersOf(values.shop));
+        // A person may use the surname alone, or with the first name or its first letter.
+        const [first = "", last = ""] = (values.person ?? "").toLowerCase().split(" ");
+        expect([last, first + last, first.slice(0, 1) + last]).toContain(person.split("test")[0]);
+      }
+    }
+    expect([...endings].sort()).toEqual([...ID_ENDINGS].sort());
+  });
+
+  test("the name of a link hints at no payment, refund or advertisement", () => {
+    expect(LINKS).toEqual(["account-check", "gift-desk", "kyc-update"]);
+    for (const name of LINKS) {
+      expect(name).not.toMatch(
+        /pay|refund|cash|credit|debit|money|claim|reward|offer|win|prize|deal/,
+      );
+    }
   });
 
   test("no digit, link or payment ID is typed into the wording by hand", () => {
@@ -288,8 +326,13 @@ describe("fraud names nobody", () => {
     ...shops.flatMap((shop) => [shop.name, ...(shop.hi ? [shop.hi] : [])]),
     ...apps,
   ].map((name) => name.toLowerCase());
+  // The ending of an invented payment ID may be a company's. Everything else in a message counts.
+  const ending = new RegExp(`(?<=test\\d{4})@(?:${ID_ENDINGS.join("|")})(?![\\p{L}\\p{N}])`, "gu");
   const namesSomeone = (text: string) => {
-    const padded = ` ${text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")} `;
+    const padded = ` ${text
+      .replace(ending, " ")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")} `;
     return names.some((name) => padded.includes(` ${name.replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")} `));
   };
   const fraud = rows.filter(({ message }) =>
@@ -308,6 +351,8 @@ describe("fraud names nobody", () => {
     expect(namesSomeone("VM-HDFCBK hello")).toBe(true);
     expect(namesSomeone("Pay swiggy, now")).toBe(true);
     expect(namesSomeone("Open MobiKwik now")).toBe(true);
+    expect(namesSomeone("Open Paytm now")).toBe(true);
+    expect(namesSomeone("Send it to swiggytest4821@paytm")).toBe(false);
     expect(namesSomeone("पेटीएम खोलें")).toBe(true);
     expect(namesSomeone("भारतीय स्टेट बैंक से")).toBe(true);
   });
