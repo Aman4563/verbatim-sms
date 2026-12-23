@@ -1,0 +1,70 @@
+{
+  "families": 188,
+  "messages": 940,
+  "roots": 188,
+  "rootsInEnglishAndHinglish": 160,
+  "languages": {
+    "en": {
+      "families": 106,
+      "roots": 106,
+      "messages": 530,
+      "payments": 350,
+      "others": 180,
+      "onlyUnseenBanks": {
+        "payments": 35,
+        "others": 18
+      }
+    },
+    "hinglish": {
+      "families": 54,
+      "roots": 54,
+      "messages": 270,
+      "payments": 180,
+      "others": 90,
+      "onlyUnseenBanks": {
+        "payments": 18,
+        "others": 9
+      }
+    },
+    "hi": {
+      "families": 28,
+      "roots": 28,
+      "messages": 140,
+      "payments": 90,
+      "others": 50,
+      "onlyUnseenBanks": {
+        "payments": 9,
+        "others": 5
+      }
+    }
+  },
+  "familiesByKind": {
+    "atm": 11,
+    "autopay": 10,
+    "balance": 3,
+    "bill-due": 7,
+    "bill-payment": 3,
+    "card": 18,
+    "card-bill-payment": 3,
+    "cash-deposit": 4,
+    "charge": 3,
+    "cheque": 3,
+    "collect-request": 6,
+    "declined": 8,
+    "fake-credit": 5,
+    "fraud-warning": 5,
+    "interest": 2,
+    "limit": 5,
+    "low-balance": 2,
+    "offer": 3,
+    "otp": 10,
+    "refund": 8,
+    "reversal-pending": 4,
+    "salary": 5,
+    "standing-instruction": 2,
+    "transfer": 14,
+    "upcoming": 6,
+    "upi": 38
+  },
+  "familiesThatShareWordingWithThePublicSet": 0
+}

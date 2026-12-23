@@ -57,6 +57,12 @@ The 72 wordings count as 46 independent ones. English and Hinglish together have
 
 Some wordings say the same in two or three languages, or nearly so, and intervals count those once.
 
+## The sealed test
+
+A second set of 940 invented messages stays closed until the tools have run on it once. Its
+[hash and counts](docs/SEALED_TEST.md) are public now. An AI wrote these messages too, and no person has checked
+their labels.
+
 ## The tools
 
 Four open JavaScript tools are connected:
