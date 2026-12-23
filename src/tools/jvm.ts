@@ -3,9 +3,9 @@
  * a licence of its own. Only JSON goes in and out, one line per message. For Node only.
  */
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
-import { createInterface } from "node:readline";
+import type { Readable } from "node:stream";
 import { rupeesToPaise } from "../core/normalise.ts";
-import { failedReading, type Tool, type ToolInput } from "../core/tool.ts";
+import { failedReading, SetupError, type Tool, type ToolInput } from "../core/tool.ts";
 import { type Direction, FIELDS, type Reading } from "../core/types.ts";
 import type { GuardedTool } from "./guard.ts";
 
@@ -71,6 +71,17 @@ interface Running {
   used: boolean;
 }
 
+/** Calls back with every line. Only "\n" ends one: Node's readline also splits at U+2028, which JSON allows. */
+function onLine(stream: Readable, listener: (line: string) => void): void {
+  let rest = "";
+  stream.setEncoding("utf8");
+  stream.on("data", (part: string) => {
+    const lines = (rest + part).split("\n");
+    rest = lines.pop() ?? "";
+    for (const line of lines) listener(line);
+  });
+}
+
 /** Resolves once the tool is loaded. A container that doesn't get there is our mistake, so it stops the run. */
 function start(command: string[]): Promise<Running> {
   return new Promise((resolve, reject) => {
@@ -79,15 +90,15 @@ function start(command: string[]): Promise<Running> {
     const running: Running = { process: child, listener: undefined, gone: false, used: false };
     // The container never repeats a message in its errors.
     const errors: string[] = [];
-    createInterface({ input: child.stderr }).on("line", (line) => {
+    onLine(child.stderr, (line) => {
       if (line === "ready") resolve(running);
       else errors.push(line);
     });
-    createInterface({ input: child.stdout }).on("line", (line) => running.listener?.(line));
+    onLine(child.stdout, (line) => running.listener?.(line));
     const ended = (reason: string) => {
       running.gone = true;
       running.listener?.(null);
-      reject(new Error(`the container didn't start: ${[reason, ...errors].join("\n")}`));
+      reject(new SetupError(`the container didn't start: ${[reason, ...errors].join("\n")}`));
     };
     child.on("error", ({ message }) => ended(message));
     child.on("close", (code) => ended(`it stopped with ${code}`));
@@ -106,6 +117,15 @@ async function stop({ process, gone }: Running): Promise<void> {
   clearTimeout(timer);
 }
 
+/** A line that is no JSON is our mistake, like an answer to another message: it has no ID. */
+function answerIn(line: string): Answer {
+  try {
+    return JSON.parse(line) as Answer;
+  } catch {
+    return { id: "" };
+  }
+}
+
 /** The answer, or why there is none. In that case the container is of no more use. */
 function ask(running: Running, line: string, limitMs: number): Promise<Answer | string> {
   return new Promise((resolve) => {
@@ -115,7 +135,7 @@ function ask(running: Running, line: string, limitMs: number): Promise<Answer | 
       resolve(answer);
     };
     const timer = setTimeout(() => done(`gave no answer in ${limitMs / 1000} seconds`), limitMs);
-    running.listener = (text) => done(text === null ? "crashed" : (JSON.parse(text) as Answer));
+    running.listener = (text) => done(text === null ? "crashed" : answerIn(text));
     running.process.stdin.write(`${line}\n`);
   });
 }
@@ -144,7 +164,8 @@ export function inContainer(
       // As with the guard: an earlier message may be the cause, and only a new container can tell.
       return used ? read(input) : failedReading(info, answer);
     }
-    if (answer.id !== id) throw new Error("the container answered another message");
+    if (answer.id !== id)
+      throw new SetupError("the container answered another message, or not in JSON");
     if (answer.reading === undefined) return failedReading(info, answer.error ?? "gave no reading");
     const { direction, amount, accountTail, counterparty, note } = answer.reading;
     return {

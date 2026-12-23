@@ -7,8 +7,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import lock from "../data/sources.lock.json" with { type: "json" };
-import type { ToolInput } from "../src/core/tool.ts";
-import { FIELDS } from "../src/core/types.ts";
+import { readBothWays, SetupError, type ToolInput } from "../src/core/tool.ts";
+import { FIELDS, type Message } from "../src/core/types.ts";
 import { dockerArguments, inContainer, jvmTools } from "../src/tools/jvm.ts";
 import { tools } from "../src/tools/registry.ts";
 
@@ -33,6 +33,8 @@ function fake({ limitMs = 5000, extra = [] as string[] } = {}) {
   return {
     tool,
     read: (text: string) => tool.read({ sender: null, text } as ToolInput),
+    /** From now on no container starts any more. */
+    broken: () => command.push("broken"),
     starts: () => readFileSync(log, "utf8").trim().split("\n").length,
   };
 }
@@ -84,12 +86,36 @@ describe("one container and many messages", () => {
   });
 });
 
-test("a container that doesn't start stops the run, because that is our mistake", async () => {
-  await expect(fake({ extra: ["broken"] }).read("a")).rejects.toThrow("the image is missing");
+describe("our own mistakes stop the run and never count against the tool", () => {
+  const both = (tool: ReturnType<typeof inContainer>, text: string) =>
+    readBothWays(tool, { sender: "VM-HDFCBK-T", text } as Message);
+  test.each([
+    ["a container that doesn't start", ["broken"], "a", "the image is missing"],
+    ["an answer to another message", [], "wrong id", "another message"],
+    ["an answer that isn't JSON", [], "no json", "not in JSON"],
+  ])("%s", async (_, extra, text, reason) => {
+    const reading = both(fake({ extra }).tool, text);
+    await expect(reading).rejects.toThrow(reason);
+    await expect(reading).rejects.toBeInstanceOf(SetupError);
+  });
+  test("Docker isn't there", async () => {
+    const [info] = jvmTools;
+    if (info === undefined) throw new Error("no tools");
+    const tool = inContainer(info, { command: [join(cache, "no-such-program")] });
+    await expect(both(tool, "a")).rejects.toBeInstanceOf(SetupError);
+  });
+  test("Docker stops in the middle of a run", async () => {
+    const { tool, broken } = fake();
+    expect((await both(tool, "a")).withSender.failed).toBeUndefined();
+    broken();
+    await expect(both(tool, "die")).rejects.toBeInstanceOf(SetupError);
+  });
 });
 
-test("an answer to another message stops the run too", async () => {
-  await expect(fake().read("wrong id")).rejects.toThrow("another message");
+test("an unusual line break in an answer doesn't end the line", async () => {
+  const { read } = fake();
+  for (const text of ["a\u2028b", "a\u2029b", "a\u0085b", "a\nb"])
+    expect((await read(text)).counterparty).toBe(text);
 });
 
 test("amounts come as text, and are never rounded", async () => {
@@ -101,8 +127,14 @@ test("amounts come as text, and are never rounded", async () => {
   for (const odd of ["-5", "0.001", "1E+3"]) expect(await amount(odd)).toBeNaN();
 });
 
-test("a note is passed on", async () => {
-  expect((await fake().read("note")).note).toBe("a note");
+test("the container gets no sender as null, and nothing but the sender and the text", async () => {
+  const { withSender, withoutSender } = await readBothWays(fake().tool, {
+    sender: "VM-HDFCBK-T",
+    text: "note",
+  } as Message);
+  // The stand-in sends back what else it got, as a note.
+  expect(withSender.note).toBe('{"sender":"VM-HDFCBK-T"}');
+  expect(withoutSender.note).toBe('{"sender":null}');
 });
 
 test("the container is locked down", () => {
@@ -115,7 +147,8 @@ test("the container is locked down", () => {
     "--cap-drop ALL",
     "--security-opt no-new-privileges",
     "--user 65532:65532",
-    "--pids-limit",
+    "--pids-limit 256",
+    "--ipc none",
     // Without this Docker would keep a copy of every answer on disk.
     "--log-driver none",
     "--label verbatim-sms",
@@ -144,9 +177,31 @@ describe("what is pinned", () => {
       if (image !== "scratch" && !stages.includes(image))
         expect(image).toMatch(/@sha256:[0-9a-f]{64}$/);
   });
+  test("the build compares the revision and the hash of the source, and stops if one is wrong", () => {
+    const script = file("adapters/jvm/fetch.sh");
+    expect(script).toMatch(/^set -eu$/m);
+    expect(script).toMatch(/^\[ "\$\(git rev-parse HEAD\)" = "\$revision" \]$/m);
+    expect(script).toMatch(/^\[ "\$actual" = "\$expected" \] \|\| \{ .*; exit 1; \}$/m);
+  });
+  test("the image holds the three licences", () => {
+    const image = dockerfile.slice(dockerfile.lastIndexOf("\nFROM "));
+    expect(image).toMatch(/^COPY --from=sources \/pennywise\/LICENSE \/licences\/PennyWise$/m);
+    expect(image).toMatch(/^COPY --from=sources \/txnparse\/LICENSE \/licences\/txnparse$/m);
+    expect(image).toMatch(/^COPY LICENSE \/licences\/runner$/m);
+  });
   test("every package that a build downloads is compared with a SHA-256", () => {
     for (const name of ["parser-core", "txnparse", "runner"]) {
       const list = file(`adapters/jvm/verification/${name}.xml`);
+      // Without the file in its place Gradle compares nothing.
+      const stage = dockerfile
+        .split(/^(?=FROM )/m)
+        .find((part) => / AS (\S+)/.exec(part)?.[1] === name);
+      expect(stage).toMatch(
+        new RegExp(
+          `^COPY verification/${name}\\.xml gradle/verification-metadata\\.xml$[^]*^RUN gradle `,
+          "m",
+        ),
+      );
       expect(list).toContain("<verify-metadata>true</verify-metadata>");
       expect(list).toMatch(/<sha256 value="[0-9a-f]{64}"/);
       expect(list).not.toMatch(/<trust |<ignored-key|<sha1|<md5/);
