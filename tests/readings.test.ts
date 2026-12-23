@@ -33,28 +33,28 @@ const ANSWERS: Record<string, Answer> = {
     counterparty: ["ANNAPURNA TIFFIN CENTRE"],
   },
   "en-upi-lines": {
-    text: "Money sent\nRs.2,190 to Joseph Lobo\nUPI ID: lobo00@examplebank\nFrom: Federal Bank *1455\n25 Jan, 8:06 am\nUPI txn 602560388888",
+    text: "Money sent\nRs.2,190 to Joseph Lobo\nUPI ID: lobotest5477@okaxis\nFrom: Federal Bank *1455\n25 Jan, 8:06 am\nUPI txn 602560388888",
     direction: "debit",
     says: ["sent"],
     amount: ["2,190", 219000],
     account: ["1455"],
-    counterparty: ["Joseph Lobo", "lobo00@examplebank"],
+    counterparty: ["Joseph Lobo", "lobotest5477@okaxis"],
   },
   "en-upi-string": {
-    text: "Dr. INR 1825.00 A/c ..221 03Mar26 11:18:55. UPI/DR/606272545891/DMART/dmart@examplepay/order. Bal INR 21,950.07CR. Bank of Baroda",
+    text: "Dr. INR 1825.00 A/c ..221 03Mar26 11:18:55. UPI/DR/606272545891/DMART/dmarttest0778@axl/order. Bal INR 21,950.07CR. Bank of Baroda",
     direction: "debit",
     says: ["Dr."],
     amount: ["1825.00", 182500],
     account: ["221"],
-    counterparty: ["DMART", "dmart@examplepay"],
+    counterparty: ["DMART", "dmarttest0778@axl"],
   },
   "en-upi-qr": {
-    text: "A/C X13 DEBITED 2903.50 ON 10/07 FOR UPI QR PYMT TO zepto@exampleupi. REPORT MISUSE AT 5346274594. UNION BANK",
+    text: "A/C X13 DEBITED 2903.50 ON 10/07 FOR UPI QR PYMT TO zeptotest1895@okicici. REPORT MISUSE AT 5346274594. UNION BANK",
     direction: "debit",
     says: ["DEBITED"],
     amount: ["2903.50", 290350],
     account: ["13"],
-    counterparty: ["zepto@exampleupi"],
+    counterparty: ["zeptotest1895@okicici"],
   },
   "en-upi-received": {
     text: "Tarun Beniwal sent you Rs 6,900.00 by UPI, credited to your Canara Bank account ending 2429. 6 May 2026, ref 612675335656",
@@ -65,12 +65,12 @@ const ANSWERS: Record<string, Answer> = {
     counterparty: ["Tarun Beniwal"],
   },
   "en-upi-received-terse": {
-    text: "Ac XX012 CR INR 5250.00 16/01/26 14:02 BY UPI FRM 5816403100@examplepay REF:601682261232 CLR BAL:INR 52650.55 HDFC BANK",
+    text: "Ac XX012 CR INR 5250.00 16/01/26 14:02 BY UPI FRM mdabgartest6403@axl REF:601682261232 CLR BAL:INR 52650.55 HDFC BANK",
     direction: "credit",
     says: ["CR"],
     amount: ["5250.00", 525000],
     account: ["012"],
-    counterparty: ["5816403100@examplepay"],
+    counterparty: ["mdabgartest6403@axl"],
   },
   "en-credit-card": {
     text: "Your HDFC Bank Credit Card (9494) was charged Rs. 9,427.00 by FLIPKART on 28/09/2026 09:00 hrs. Avl limit: Rs. 18,410.46. Something wrong? SMS HOTLIST 9494 to 5908931211",
@@ -217,12 +217,12 @@ const ANSWERS: Record<string, Answer> = {
     counterparty: ["Haldiram's"],
   },
   "hg-upi-lines": {
-    text: "Payment ho gaya!\n₹5,280 Pallavi Tamhane ko diye\n2 Feb, 6:51 pm\nCanara Bank a/c 8748\nUPI ID pallavi.tamhane@examplebank",
+    text: "Payment ho gaya!\n₹5,280 Pallavi Tamhane ko diye\n2 Feb, 6:51 pm\nCanara Bank a/c 8748\nUPI ID pallavitamhanetest9641@ybl",
     direction: "debit",
     says: ["diye"],
     amount: ["5,280", 528000],
     account: ["8748"],
-    counterparty: ["Pallavi Tamhane", "pallavi.tamhane@examplebank"],
+    counterparty: ["Pallavi Tamhane", "pallavitamhanetest9641@ybl"],
   },
   "hg-upi-received": {
     text: "Rekha Dhanuka ne aapko ₹2,830 bheje hain. Paisa aapke UCO Bank khate (..9918) mein aa chuka hai. 25 Apr 2026 | UPI 611500243968",
@@ -233,12 +233,12 @@ const ANSWERS: Record<string, Answer> = {
     counterparty: ["Rekha Dhanuka"],
   },
   "hg-credit-plain": {
-    text: "Priya grahak, 28/01/2026 ko aapke khata sankhya XXXX8734 mein parveen.siddiqa@examplebank se UPI dwara Rs 69,750.00 jama hue. Kul shesh Rs 1,05,390.50. Punjab & Sind Bank",
+    text: "Priya grahak, 28/01/2026 ko aapke khata sankhya XXXX8734 mein parveensiddiqatest0679@okhdfcbank se UPI dwara Rs 69,750.00 jama hue. Kul shesh Rs 1,05,390.50. Punjab & Sind Bank",
     direction: "credit",
     says: ["jama"],
     amount: ["69,750.00", 6975000],
     account: ["8734"],
-    counterparty: ["parveen.siddiqa@examplebank"],
+    counterparty: ["parveensiddiqatest0679@okhdfcbank"],
   },
   "hg-credit-card": {
     text: "FLIPKART par Rs 10,194.00 kharch kiye gaye, IndusInd Bank Credit Card xx9288 se, 27-May-26 10:10. Bachi hui limit Rs 1,30,005.51. Aap nahi the? Card abhi block karein: 1800 000 0000",
@@ -365,7 +365,7 @@ const ANSWERS: Record<string, Answer> = {
     direction: "none",
   },
   "en-collect": {
-    text: "Collect request: newbharatelectricals@exampleupi wants INR 13,384.00 from you. Approve with your UPI PIN only if you expected this. Lapses 13 Oct, 8:02 PM. State Bank of India",
+    text: "Collect request: newbharatelectricalstest9114@ibl wants INR 13,384.00 from you. Approve with your UPI PIN only if you expected this. Lapses 13 Oct, 8:02 PM. State Bank of India",
     direction: "none",
   },
   "en-limit-offer": {
@@ -385,7 +385,7 @@ const ANSWERS: Record<string, Answer> = {
     direction: "none",
   },
   "en-fake-credit": {
-    text: "Your a/c is credited by Rs.6500.00 from LALITA MEHER on 05-03-26. Sir this is sent wrongly to your number pls return it on lalita.meher@examplebank urgent, mother is in hospital",
+    text: "Your a/c is credited by Rs.6500.00 from LALITA MEHER on 05-03-26. Sir this is sent wrongly to your number pls return it on lalitamehertest6294@ybl urgent, mother is in hospital",
     direction: "none",
   },
   "hg-otp": {
@@ -401,7 +401,7 @@ const ANSWERS: Record<string, Answer> = {
     direction: "none",
   },
   "hg-collect": {
-    text: "Tata Power (tatapower@exampleupi) ne UPI par aapse Rs.1,056 maange hain. Dena hai to Union Bank app mein PIN daalein, nahi to Decline karein. 13/02 3:30 pm",
+    text: "Tata Power (tatapowertest6540@paytm) ne UPI par aapse Rs.1,056 maange hain. Dena hai to Union Bank app mein PIN daalein, nahi to Decline karein. 13/02 3:30 pm",
     direction: "none",
   },
   "hg-utility-bill": {
@@ -409,7 +409,7 @@ const ANSWERS: Record<string, Answer> = {
     direction: "none",
   },
   "hg-fake-cashback": {
-    text: "Mubarak ho! Aapke khate mein Rs 9,450 ka cashback credit hua hai. Paisa lene ke liye link kholkar apna UPI PIN daalein: https://claim-reward.example/93660 Offer sirf aaj tak",
+    text: "Mubarak ho! Aapke khate mein Rs 9,450 ka cashback credit hua hai. Paisa lene ke liye link kholkar apna UPI PIN daalein: https://account-check.example/93660 Offer sirf aaj tak",
     direction: "none",
   },
   "hi-reversal-pending": {
@@ -433,20 +433,20 @@ const ANSWERS: Record<string, Answer> = {
     counterparty: ["PVR INOX"],
   },
   "en-upi-trf-vpa": {
-    text: "Rs.429.50 debited on 08-Oct-26 14:08 from A/c XX5112, trf to VPA shreeganeshkirana@examplebank (SHREE GANESH KIRANA). Avl Bal Rs.46,851.92. UPI Ref No 628117471919. Not you? Call 1800 000 0000 -HDFC Bank",
+    text: "Rs.429.50 debited on 08-Oct-26 14:08 from A/c XX5112, trf to VPA shreeganeshkiranatest8135@okaxis (SHREE GANESH KIRANA). Avl Bal Rs.46,851.92. UPI Ref No 628117471919. Not you? Call 1800 000 0000 -HDFC Bank",
     direction: "debit",
     says: ["debited"],
     amount: ["429.50", 42950],
     account: ["5112"],
-    counterparty: ["shreeganeshkirana@examplebank", "SHREE GANESH KIRANA"],
+    counterparty: ["shreeganeshkiranatest8135@okaxis", "SHREE GANESH KIRANA"],
   },
   "en-upi-credit-vpa": {
-    text: "Dear Customer, your A/c X9256 was credited on 21-Jul-26 with INR 2,750.00 from SHALINI BARVE (VPA 5091305772@examplebank). UPI Ref No 620213559371. -UCO Bank",
+    text: "Dear Customer, your A/c X9256 was credited on 21-Jul-26 with INR 2,750.00 from SHALINI BARVE (VPA sbarvetest1305@ybl). UPI Ref No 620213559371. -UCO Bank",
     direction: "credit",
     says: ["credited"],
     amount: ["2,750.00", 275000],
     account: ["9256"],
-    counterparty: ["SHALINI BARVE", "5091305772@examplebank"],
+    counterparty: ["SHALINI BARVE", "sbarvetest1305@ybl"],
   },
   "en-card-spent-limit": {
     text: "INR 11,886.00 spent on 22-Feb-26 at CROMA using your Punjab National Bank Credit Card XX4975. Avl Lmt: INR 2,12,395.40. Not you? Call 1800 000 0000",
@@ -497,12 +497,12 @@ const ANSWERS: Record<string, Answer> = {
     counterparty: ["GREEN CHILLI RESTAURANT"],
   },
   "hg-upi-credit-mile": {
-    text: "Dear Customer, aapko UPI se Rs.2,430.00 mile hain. Bhejne wale: Shalini Barve (VPA 5658616150@exampleupi), 16-May-26 16:23. Paise aapke A/c XX0076 mein credit ho gaye hain. Avl Bal Rs.35,579.57. -HDFC Bank",
+    text: "Dear Customer, aapko UPI se Rs.2,430.00 mile hain. Bhejne wale: Shalini Barve (VPA sbarvetest8616@oksbi), 16-May-26 16:23. Paise aapke A/c XX0076 mein credit ho gaye hain. Avl Bal Rs.35,579.57. -HDFC Bank",
     direction: "credit",
     says: ["mile hain", "credit ho gaye"],
     amount: ["2,430.00", 243000],
     account: ["0076"],
-    counterparty: ["Shalini Barve", "5658616150@exampleupi"],
+    counterparty: ["Shalini Barve", "sbarvetest8616@oksbi"],
   },
   "en-balance-only": {
     text: "Dear Customer, your A/c X3000: Avl Bal INR 67,050.22 as on 07-Jul-26, 16:38. Cheques in clearing are not included. -DCB Bank",

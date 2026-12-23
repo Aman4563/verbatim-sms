@@ -35,7 +35,7 @@ export interface Family {
 }
 
 /** Goes up whenever a published family and seed would give another message. */
-const VERSION = 3;
+const VERSION = 4;
 export const DEV_SEED = 20261223;
 export const PER_FAMILY = 5;
 

@@ -279,10 +279,25 @@ export const PLACES: readonly Named[] = named(
   ["Boring Road", "बोरिंग रोड"],
 );
 
-/** Endings for invented payment IDs. No payment service uses them. */
-export const ID_ENDINGS = ["examplebank", "exampleupi", "examplepay"] as const;
+/**
+ * Common real endings of payment IDs. The name in front is invented: letters, "test" and four digits. No ID
+ * is meant to belong to anyone. The privacy scan allows exactly this form.
+ */
+export const ID_ENDINGS = [
+  "ybl",
+  "okaxis",
+  "okhdfcbank",
+  "oksbi",
+  "okicici",
+  "paytm",
+  "ibl",
+  "axl",
+  "upi",
+  "apl",
+] as const;
 export const HELPLINE = "1800 000 0000";
-export const LINKS = ["claim-reward", "cashback-desk", "kyc-refund"] as const;
+/** A name must not hint at a payment, a refund or an advertisement. */
+export const LINKS = ["account-check", "gift-desk", "kyc-update"] as const;
 /**
  * The regulator keeps transactional for what the customer started within the last half hour. These kinds
  * are that whatever the direction, and the next ones only if money left the account.

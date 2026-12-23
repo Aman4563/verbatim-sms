@@ -56,7 +56,7 @@ describe("rebuild is identical", () => {
   });
 
   test("each row says how it was made", () => {
-    for (const { origin } of messages) expect(origin).toBe(`generator 3, seed ${DEV_SEED}`);
+    for (const { origin } of messages) expect(origin).toBe(`generator 4, seed ${DEV_SEED}`);
   });
 });
 

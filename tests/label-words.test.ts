@@ -34,7 +34,7 @@ const place = (text: string, part: string): Span => {
 describe("a label in plain words", () => {
   test.each([
     ["en-upi-terse-1", "Rs 493 left account or card ending 5261, paid to ANNAPURNA TIFFIN CENTRE"],
-    ["en-upi-qr-1", "Rs 2,903.50 left account or card ending 13, paid to zepto@exampleupi"],
+    ["en-upi-qr-1", "Rs 2,903.50 left account or card ending 13, paid to zeptotest1895@okicici"],
     ["en-salary-1", "Rs 1,14,710 arrived in account or card ending 6951, from Bluepeak Logistics"],
     ["en-autopay-done-1", "Rs 599 left the account or card (no number shown), paid to Spotify"],
     ["en-upi-trf-vpa-1", "Rs 429.50 left account or card ending 5112, paid to SHREE GANESH KIRANA"],
@@ -45,7 +45,7 @@ describe("a label in plain words", () => {
   });
 
   test("other accepted answers are listed", () => {
-    expect(inWords(get("en-upi-lines-1").gold, "upi").also).toEqual(["lobo00@examplebank"]);
+    expect(inWords(get("en-upi-lines-1").gold, "upi").also).toEqual(["lobotest5477@okaxis"]);
     expect(inWords(get("en-debit-card-pos-1").gold, "card").also).toEqual([
       "account or card ending 4434",
     ]);

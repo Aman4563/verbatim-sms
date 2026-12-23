@@ -5,10 +5,12 @@
  * Usage: node scripts/privacy-scan.ts
  *
  * Invented values have forms that pass: phone numbers that start with 5, payment IDs that end in
- * "@examplebank", and addresses under ".example". It cannot recognise names, account numbers or
+ * "@examplebank" or have the form of those in our messages (letters, "test", four digits and a listed
+ * ending), and addresses under ".example". It cannot recognise names, account numbers or
  * landline numbers, and it reads files, not commit messages.
  */
 import { plainDigits } from "../src/core/digits.ts";
+import { ID_ENDINGS } from "../src/messages/values.ts";
 import { OWNER_EMAILS } from "./authors.ts";
 import { lineOf, publicFiles, report } from "./files.ts";
 
@@ -45,6 +47,12 @@ const FILE_HASH = /\b(?=\d*[a-f])[\da-f]{32,}\b/gi;
 const SAFE_DOMAIN =
   /(^|\.)(example(\.(com|net|org))?|test|invalid)$|^(users\.noreply\.)?github\.com$/;
 const INVENTED_BANK = /^example[a-z]*$/;
+// The payment IDs of our messages, whole. Anything before or after that could belong to an ID or an
+// address makes it another one, which is flagged.
+const OUR_ID = new RegExp(
+  String.raw`(?<![\p{L}\p{M}\p{N}._%+-])[a-z]{3,}test\d{4}@(?:${ID_ENDINGS.join("|")})(?![\p{L}\p{M}\p{N}_@-]|\.[\p{L}\p{N}])`,
+  "gu",
+);
 // After a space, "@" also starts package names and code tags, so only known bank endings count.
 const KNOWN_BANK =
   /^ok|bank$|^(?:ybl|ibl|axl|yapl|apl|upi|paytm|pt(?:axis|hdfc|sbi|yes)|sbi|icici|hdfc|axis|kotak|barodampay|pnb|cnrb|jio|airtel|freecharge|ikwik|wa(?:axis|hdfcbank|icici|sbi))$/;
@@ -112,7 +120,9 @@ export function scanPrivacy(text: string): Finding[] {
     if (!harmless) found.push({ pattern: "card", index });
   }
   for (const index of mobiles(plain)) found.push({ pattern: "mobile", index });
-  for (const match of plain.matchAll(ADDRESS)) {
+  // Covered up in the same length, so that places stay the same.
+  const others = plain.replace(OUR_ID, (id) => "#".repeat(id.length));
+  for (const match of others.matchAll(ADDRESS)) {
     const spaced = match[1] === " ";
     const domain = (match[2] ?? "").toLowerCase().replace(/[.-]+$/, "");
     // "install @scope/name" is a package.
