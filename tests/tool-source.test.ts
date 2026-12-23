@@ -1,6 +1,6 @@
 /** What a failed download does: a warning that everybody sees, and no failed build. */
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { NotDownloaded, orWarn, toolSource } from "../scripts/tool-source.ts";
@@ -48,9 +48,11 @@ describe("a tool's files", () => {
     await expect(toolSource("smsledger", emptyFolder())).rejects.toThrow(NotDownloaded);
   });
 
-  test("a file that arrives but is no archive is another error", async () => {
+  test("a file that arrives but is no archive is another error, and isn't kept", async () => {
     vi.stubGlobal("fetch", async () => new Response("not an archive"));
-    const error = await toolSource("smsledger", emptyFolder()).catch((e: unknown) => e);
+    const folder = emptyFolder();
+    const error = await toolSource("smsledger", folder).catch((e: unknown) => e);
+    expect(readdirSync(folder)).toEqual([]);
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(NotDownloaded);
   });

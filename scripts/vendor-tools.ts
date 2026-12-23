@@ -6,14 +6,15 @@
  * The SHA-256 of each packed file goes into data/sources.lock.json, and a test compares it with the file.
  *
  * Usage: node scripts/vendor-tools.ts [--check]
- *   --check  compare the packed files with a new build instead of writing them
+ *   --check  compare the packed files with their SHA-256 and with a new build instead of writing them. If a
+ *            tool can't be downloaded, only the SHA-256 is compared, with a warning.
  */
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path/posix";
 import { rolldown } from "rolldown";
 import { parse } from "yaml";
-import { toolSource } from "./tool-source.ts";
+import { orWarn, toolSource } from "./tool-source.ts";
 
 const ENTRY = "our-entry.ts";
 
@@ -82,6 +83,22 @@ async function pack(name: string, entry: string): Promise<string> {
   return `/*!\n${top}\n*/\n${code.trim()}\n`;
 }
 
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+
+/** Whether a packed file is the recorded one, and what a new build gives. */
+export async function comparePacked(
+  name: string,
+  file: string,
+  recorded: string | undefined,
+  build: () => Promise<string>,
+): Promise<"same" | "differs" | "not compared"> {
+  if (sha256(file) !== recorded) return "differs";
+  const left = `${name}: the packed file has the right SHA-256, but wasn't compared with a new build`;
+  const packed = await orWarn(left, build);
+  if (packed === null) return "not compared";
+  return packed === file ? "same" : "differs";
+}
+
 if (import.meta.main) {
   const check = process.argv.includes("--check");
   const lockPath = new URL("../data/sources.lock.json", import.meta.url);
@@ -89,18 +106,19 @@ if (import.meta.main) {
     sources: { name: string; packedSha256?: string }[];
   };
   for (const [name, entry] of Object.entries(ENTRIES)) {
-    const packed = await pack(name, entry);
     const path = new URL(`../src/tools/vendor/${name}.js`, import.meta.url);
-    const hash = createHash("sha256").update(packed).digest("hex");
     const source = lock.sources.find((item) => item.name === name);
-    if (!check) {
+    if (check) {
+      const file = readFileSync(path, "utf8");
+      const result = await comparePacked(name, file, source?.packedSha256, () => pack(name, entry));
+      console.log(`${name}: ${result}, sha256 ${sha256(file)}`);
+      if (result === "differs") process.exitCode = 1;
+    } else {
+      const packed = await pack(name, entry);
       writeFileSync(path, packed);
-      if (source !== undefined) source.packedSha256 = hash;
-    } else if (source?.packedSha256 !== hash || readFileSync(path, "utf8") !== packed) {
-      console.log(`${name}: differs from a new build`);
-      process.exitCode = 1;
+      if (source !== undefined) source.packedSha256 = sha256(packed);
+      console.log(`${name}: ${Buffer.byteLength(packed)} bytes, sha256 ${sha256(packed)}`);
     }
-    console.log(`${name}: ${Buffer.byteLength(packed)} bytes, sha256 ${hash}`);
   }
   if (!check) writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
 }
