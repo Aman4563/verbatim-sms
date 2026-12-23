@@ -13,6 +13,9 @@ How each message is labelled, and what counts as reading it right. The same rule
 
 If the message also shows the other person's account, that is no answer for the account field.
 
+Payment IDs in our messages use real endings with invented names, such as `trivenitest4821@ybl`: they are not
+meant to belong to anyone, and have real endings because made-up ones look unlike those in real messages.
+
 A field that the message doesn't give is left empty. The right answer is then to give nothing.
 
 If the direction is `none`, there is no payment to describe, so the other fields are left empty.
@@ -85,7 +88,8 @@ Two looser figures are reported beside the score and never change it:
 - **Lenient counterparty:** also right if one name contains the other as whole words, with at most three
   words more. The shorter name needs at least 3 characters and a word that isn't generic, so "Pvt Ltd"
   or "Bank" alone matches nothing. The part of a payment ID after "@" is ignored. "Swiggy Instamart"
-  passes for "Swiggy", and so does "Swiggy" for `swiggy@examplebank`. "Ola" doesn't pass for
+  passes for "Swiggy", and so does "Swiggy" for `swiggy@examplebank`. In our own messages the ID has more
+  letters and digits after the name, so there the name alone doesn't pass for the ID. "Ola" doesn't pass for
   "Coca-Cola". **Known weakness:** it doesn't understand the words. "not Swiggy but Zomato" passes for
   "Swiggy".
 - **Word overlap:** how many words the two names share, from 0 to 1.

@@ -4,7 +4,8 @@
 invented one with the same shape instead. Use values that belong to nobody:
 
 - phone numbers that start with 5, which Indian mobiles don't use;
-- payment IDs that end in `@examplebank`;
+- payment IDs that end in `@examplebank`. The ones in our messages use real endings with invented names, such
+  as `trivenitest4821@ybl`. They are not meant to belong to anyone, and look more like those in real messages;
 - links and email addresses under `.example`.
 
 ## Running the checks

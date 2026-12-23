@@ -35,10 +35,14 @@ version and the seed, and CI rebuilds the file byte for byte.
 
 - **Real:** names of banks, well-known shops, billers and places.
 - **Invented:** people, employers and small shops. A real person or business may happen to share a name.
-- **Recognisably invented:** phone numbers start with 5, the helpline is `1800 000 0000`, payment IDs end
-  in `@examplebank`, `@exampleupi` or `@examplepay`, and links are under `.example`.
+- **Recognisably invented:** phone numbers start with 5, the helpline is `1800 000 0000`, and links are
+  under `.example`, with a name that hints at no payment, refund or advertisement.
+- **Payment IDs use real endings with invented names.** One is the payee's letters, "test", four random digits
+  and a random one of ten common endings, such as `trivenitest4821@ybl`. They are not meant to belong to
+  anyone. The endings are real because made-up ones look unlike those in real messages.
 - **Messages about fraud name no real bank or shop**, not even as the sender. Their bank is "Unnamed
-  bank", so all of them count as one bank in an interval by bank.
+  bank", so all of them count as one bank in an interval by bank. The one exception is the ending of a payment
+  ID, which can hold a company's name, such as `@paytm`. It is drawn as in every other message.
 
 **Senders.** One looks like `VM-HDFCBK-T`: two letters for the phone network and region, the bank's
 name, and the kind of message.
@@ -186,6 +190,16 @@ None of these came from what a tool did, because no tool had been run. Once one 
 | `en-atm`                | "within 5 days" removed: we can't confirm such a deadline                                                                                                                            |
 | `en-min-balance-notice` | Two messages named Indian Bank and Canara Bank, which stopped this charge in 2025. All five now name banks that still charge, see [below](#banks-that-charge-for-a-low-balance)      |
 | Roots                   | Nine families joined another root, see [below](#independent-wordings)                                                                                                                |
+
+## Payment IDs and link names, changed later
+
+These changed 65 of the 360 messages, and raised the generator version in every row from 3 to 4. Wording,
+amounts, accounts, dates, senders and order stayed the same.
+
+| Where                      | Change and reason                                                                                                                                                                                                          |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Payment IDs in 60 messages | The endings were `@examplebank`, `@exampleupi` and `@examplepay`, which look unlike those in real messages. Now they are common real ones, after an invented name with "test" and four digits. 45 labels accept the new ID |
+| Link names in 5 messages   | `kyc-refund` is now `kyc-update`, `cashback-desk` is `gift-desk` and `claim-reward` is `account-check`. A link's name should not hint at a payment, a refund or an advertisement                                           |
 
 ## Banks that charge for a low balance
 

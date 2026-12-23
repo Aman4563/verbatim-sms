@@ -57,7 +57,10 @@ Some wordings say the same in two or three languages, or nearly so, and interval
 ## What it can't show
 
 All messages in the benchmark are invented. The scores will not say how a tool does on a real inbox.
-Payment IDs, phone numbers and links have made-up endings, which is less realistic.
+Phone numbers and links have made-up forms, which is less realistic.
+
+**Payment IDs use real endings with invented names**, such as `trivenitest4821@ybl`: they are not meant to
+belong to anyone, and have real endings because made-up ones look unlike those in real messages.
 
 **The everyday wordings may resemble real alerts.** After the first 300 messages, and before any tool ran,
 12 families were added with phrases that banks use all the time, such as "Avl Bal" and "Not you?". They follow the common style, so a real alert may read much the same.
