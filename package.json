@@ -14,6 +14,8 @@
     "lint": "biome check --error-on-warnings .",
     "scan": "node scripts/public-text.ts && node scripts/privacy-scan.ts && node scripts/sealed-scan.ts",
     "test": "vitest run",
+    "jvm-image": "docker build --tag verbatim-sms-jvm adapters/jvm",
+    "test:docker": "vitest run --config vitest.docker.config.ts",
     "test:page": "playwright test",
     "types": "tsc && tsc -p src/check/page",
     "dev-set": "node scripts/dev-set.ts",
