@@ -92,8 +92,8 @@ describe("a leak is found in a file", () => {
     ["a Hindi text", () => hindi().text],
     ["\\u escapes", () => escaped(hindi().text)],
     [
-      "\\u escapes with digits right after",
-      () => escaped(hindi().text).replace(/ (?=\d)/g, "\\u0020"),
+      "\\u escapes with an a to f right after",
+      () => "so that nobody forgets their evening tea biscuits".replaceAll(" ", "\\u0020"),
     ],
     ["\\u{} escapes", () => escaped(hindi().text).replace(/\\u(\w{4})/g, "\\u{$1}")],
     ["HTML numbers", () => [...hindi().text].map((c) => `&#${c.codePointAt(0)};`).join("")],
