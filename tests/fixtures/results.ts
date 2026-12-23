@@ -86,7 +86,11 @@ export function resultsOf(
         labels: ["guide" as const],
         tools: ids,
       })),
-      runs: each(() => Object.fromEntries(ids.map((id) => [id, MARK]))),
+      runs: each(() =>
+        Object.fromEntries(
+          ids.map((id) => [id, { messages: MARK, common: "c", code: id, digest: "d" }]),
+        ),
+      ),
     },
     sets: each((name, messages) => {
       const own = messages.map((message) => ({ ...message, split: name }));

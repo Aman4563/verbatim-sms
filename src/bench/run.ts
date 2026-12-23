@@ -56,6 +56,11 @@ export function codeHash({ files }: Pick<Entry, "files">, root = REPOSITORY): st
   return hash.digest("hex");
 }
 
+const sha256 = (data: string) => createHash("sha256").update(data).digest("hex");
+
+/** The hash of the code shared by every tool, so outcomes made with different scoring code aren't mixed. */
+export const commonHash = (root = REPOSITORY): string => codeHash({ files: [] }, root);
+
 /** All outcomes of one message, in a fixed order. */
 async function readMessage(
   tool: Tool,
@@ -206,29 +211,40 @@ export async function runLateAgain(
   entry: Entry,
   set: BenchSet,
   places: Places,
-): Promise<{ again: number; stillLate: number }> {
+  quiet: () => boolean = () => true,
+): Promise<{ again: number; stillLate: number; stopped: boolean }> {
   const { saved, save } = open(entry, set, places);
   const late = lateIn(saved);
   let stillLate = 0;
+  let done = 0;
+  let stopped = false;
   if (late.length > 0) {
     const messages = new Map(set.messages.map((message) => [message.id, message]));
     const tool = entry.open();
     try {
       for (const { id, outcomes } of late) {
+        // The one more try means nothing on a busy computer, so stop the moment it stops being quiet.
+        if (!quiet()) {
+          stopped = true;
+          break;
+        }
         const message = messages.get(id);
-        if (message === undefined) throw new Error(`${id} isn't in ${set.name}`);
+        if (message === undefined) {
+          throw new Error("a late message is no longer in the set: run it again");
+        }
         const second = await readMessage(tool, entry.info, message, set.labels);
         const replaced = second
           .filter((_, i) => isLate(outcomes[i] as BenchOutcome))
           .map((outcome) => ({ ...outcome, again: true as const }));
         if (replaced.some(isLate)) stillLate += 1;
         save({ id, again: true, outcomes: replaced });
+        done += 1;
       }
     } finally {
       await tool.close();
     }
   }
-  return { again: late.length, stillLate };
+  return { again: done, stillLate, stopped };
 }
 
 /** Beside the outcomes: every tool that should have run, and which messages each set and each run had. */
@@ -245,8 +261,21 @@ export interface Manifest {
       tools: string[];
     }
   >;
-  /** By set and tool: the mark of the messages that the tool read. */
-  runs: Record<string, Record<string, string>>;
+  /** By set and tool: what the tool read, and the code and bytes it was read with. */
+  runs: Record<string, Record<string, Run>>;
+  /** The hash of the opening the closed test was read under, so it can't be reread differently. */
+  sealedOpening?: string;
+}
+
+export interface Run {
+  /** The mark of the messages and labels the tool read. */
+  messages: string;
+  /** The shared scoring code. The report refuses results that don't all share it. */
+  common: string;
+  /** All the code that decided this tool's outcomes. */
+  code: string;
+  /** SHA-256 of the written outcome file, so an edited file is caught. */
+  digest: string;
 }
 
 export const MANIFEST = "manifest.json";
@@ -275,13 +304,30 @@ export function writeResults(
   const before = (
     existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : { sets: {}, runs: {} }
   ) as Manifest;
+  // The closed test records the opening it was read under. A different opening on the same results is refused.
+  if (
+    set.opening !== undefined &&
+    before.sealedOpening !== undefined &&
+    before.sealedOpening !== set.opening
+  ) {
+    throw new Error(
+      "the closed test was already run under another opening: start a fresh results folder",
+    );
+  }
   const ids = all.map(({ info }) => info.id);
   const place = new Map(set.messages.map(({ id }, i) => [id, i]));
+  const common = commonHash();
   const runs = { ...before.runs[set.name] };
   for (const entry of ran) {
     const { id } = entry.info;
+    const outcomePath = join(out, outcomeFile(set.name, id));
     const { saved } = open(entry, set, places);
-    if (saved.length === 0) continue;
+    if (saved.length === 0) {
+      // Nothing is saved, so no stale file or run may be left behind (as --fresh clears progress).
+      rmSync(outcomePath, { force: true });
+      delete runs[id];
+      continue;
+    }
     const outcomes = saved
       .toSorted(
         (a, b) =>
@@ -289,8 +335,9 @@ export function writeResults(
           Number(a.again ?? false) - Number(b.again ?? false),
       )
       .flatMap((line) => line.outcomes);
-    write(join(out, outcomeFile(set.name, id)), benchFile(outcomes));
-    runs[id] = set.mark;
+    const text = benchFile(outcomes);
+    write(outcomePath, text);
+    runs[id] = { messages: set.mark, common, code: codeHash(entry), digest: sha256(text) };
   }
   write(
     join(out, indexFile(set.name)),
@@ -307,10 +354,12 @@ export function writeResults(
     },
   };
   const names = [...OPEN_SETS, CLOSED];
+  const sealedOpening = set.opening ?? before.sealedOpening;
   const manifest: Manifest = {
     tools: all.map(({ info }) => info),
     sets: inOrder(sets, names),
     runs: inOrder({ ...before.runs, [set.name]: inOrder(runs, ids) }, names),
+    ...(sealedOpening === undefined ? {} : { sealedOpening }),
   };
   write(path, `${JSON.stringify(manifest, null, 2)}\n`);
 }

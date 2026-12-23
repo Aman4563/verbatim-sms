@@ -3,8 +3,8 @@
  * a note from a tool could quote the message, so only words from the lists here are kept.
  */
 import { CHECKS, type Check, runChecks } from "../core/checks.ts";
-import { lenientCounterparty } from "../core/score.ts";
-import type { Message, Reading } from "../core/types.ts";
+import { type FieldResult, lenientCounterparty } from "../core/score.ts";
+import { FIELDS, type Field, type Message, type Reading } from "../core/types.ts";
 import { type OutsideMessage, publishedGold } from "../external/map.ts";
 import { type Outcome, outcomeOf, outcomesFile } from "../external/outcomes.ts";
 import { RULES, type SenderRule } from "./senders.ts";
@@ -94,6 +94,7 @@ export function benchFile(outcomes: BenchOutcome[]): string {
       const allowed =
         Object.keys(unknown).length === 0 &&
         isVersion(version) &&
+        (failed !== true || oneOf(FAILURES)(failure)) &&
         optional(rule, oneOf(RULES)) &&
         optional(again, isTrue) &&
         optional(failure, oneOf(FAILURES)) &&
@@ -151,6 +152,8 @@ export interface Counted {
   madeRight: boolean;
   /** One of its readings was late and hasn't had its one more try. */
   waiting: boolean;
+  /** The reading with the sender exactly as sent (its one more try applied), for the as-sent score. */
+  asSent: BenchOutcome;
 }
 
 /**
@@ -174,5 +177,20 @@ export function countedOutcome(outcomes: BenchOutcome[], payment: boolean): Coun
     return outcome?.failure === "late" && outcome.again === undefined;
   });
   const helped = picked.rule ?? null;
-  return { outcome: picked, helped, madeRight: picked.right && !given.right, waiting };
+  return {
+    outcome: picked,
+    asSent: given,
+    helped,
+    madeRight: picked.right && !given.right,
+    waiting,
+  };
+}
+
+/**
+ * Whether a message was read right, worked out from the field results alone, so that a hand-edited `right`
+ * can't lie. For a payment all four fields must be right; otherwise only the direction.
+ */
+export function coreRight(fields: Partial<Record<Field, FieldResult>>, payment: boolean): boolean {
+  const counted = payment ? FIELDS : (["direction"] as const);
+  return counted.every((field) => fields[field] === "right");
 }

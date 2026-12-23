@@ -157,6 +157,8 @@ describe("what is written down", () => {
       { marks: ["Zebra Lanterns"] },
       { again: "yes" },
       { extra: "Zebra" },
+      // Marked failed but with no kind of failure.
+      { failed: true },
     ];
     for (const change of bad) {
       expect(() => benchFile([{ ...outcome(right), ...change }])).toThrow("may hold");

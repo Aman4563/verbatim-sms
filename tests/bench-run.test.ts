@@ -1,6 +1,14 @@
 /** The run itself, on made-up messages: that it saves, goes on, refuses and stops as it should. */
-import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
   codeHash,
@@ -184,7 +192,11 @@ describe("the one more try after the time limit", () => {
     await runTool(entry, set, places);
     const before = entry.seen.length;
     state.slow = false;
-    expect(await runLateAgain(entry, set, places)).toEqual({ again: 2, stillLate: 0 });
+    expect(await runLateAgain(entry, set, places)).toEqual({
+      again: 2,
+      stillLate: 0,
+      stopped: false,
+    });
     expect(new Set(entry.seen.slice(before).map(({ text }) => text[0]))).toEqual(new Set("ac"));
     results("out", [entry]);
     const rows = readOutcomes(join(folder, "out"), "dev", "slow");
@@ -196,21 +208,51 @@ describe("the one more try after the time limit", () => {
       ["c", false, true],
     ]);
     expect(rows.filter(({ failure }) => failure === "late")).toHaveLength(3);
-    expect(await runLateAgain(entry, set, places)).toEqual({ again: 0, stillLate: 0 });
+    expect(await runLateAgain(entry, set, places)).toEqual({
+      again: 0,
+      stillLate: 0,
+      stopped: false,
+    });
   });
 
   test("a second failure stays one, and there is no third try", async () => {
     const entry = slowAt({ slow: true });
     await runTool(entry, set, places);
-    expect(await runLateAgain(entry, set, places)).toEqual({ again: 2, stillLate: 2 });
-    expect(await runLateAgain(entry, set, places)).toEqual({ again: 0, stillLate: 0 });
+    expect(await runLateAgain(entry, set, places)).toEqual({
+      again: 2,
+      stillLate: 2,
+      stopped: false,
+    });
+    expect(await runLateAgain(entry, set, places)).toEqual({
+      again: 0,
+      stillLate: 0,
+      stopped: false,
+    });
   });
 
   test("a crash gets none", async () => {
     const entry = fakeEntry("crashes", () => ({ ...NOTHING, failed: "crashed" }));
     await runTool(entry, set, places);
-    expect(await runLateAgain(entry, set, places)).toEqual({ again: 0, stillLate: 0 });
+    expect(await runLateAgain(entry, set, places)).toEqual({
+      again: 0,
+      stillLate: 0,
+      stopped: false,
+    });
     expect(entry.opened).toBe(1);
+  });
+  test("it stops the moment the computer stops being quiet, and no outcome is lost", async () => {
+    const state = { slow: true };
+    const entry = slowAt(state);
+    await runTool(entry, set, places);
+    state.slow = false;
+    // Busy from the start: nothing is read again, and it says it stopped.
+    const stopped = await runLateAgain(entry, set, places, () => false);
+    expect(stopped).toEqual({ again: 0, stillLate: 0, stopped: true });
+    // Quiet again: the late messages are read, and the earlier stop left nothing behind.
+    expect(await runLateAgain(entry, set, places, () => true)).toMatchObject({
+      again: 2,
+      stopped: false,
+    });
   });
 
   test("a computer is quiet up to half of its processors", () => {
@@ -232,6 +274,21 @@ describe("the tools and the sets", () => {
     // The two Kotlin tools share one container and one adapter.
     expect(new Set(hashes).size).toBe(ids.length - 1);
     for (const { info } of ENTRIES) expect(info).not.toHaveProperty("read");
+  });
+  test("the code hash follows a file's contents, not only its name", () => {
+    const repo = join(import.meta.dirname, "..");
+    const dir = mkdtempSync(join(repo, ".cache", "hash-"));
+    try {
+      const rel = relative(repo, dir);
+      writeFileSync(join(dir, "code.ts"), "a");
+      const one = codeHash({ files: [rel] });
+      expect(codeHash({ files: [rel] })).toBe(one);
+      // Same name, other contents: the hash must change.
+      writeFileSync(join(dir, "code.ts"), "b");
+      expect(codeHash({ files: [rel] })).not.toBe(one);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
   test("the closed set isn't one of the open ones", () => {
     expect(OPEN_SETS).not.toContain("sealed");
