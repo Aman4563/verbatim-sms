@@ -136,13 +136,11 @@ export function screens(source: Source, options: Options = {}): ToCheck[] {
     let last = 0;
     return [LANGS.filter((lang) => lang !== "hi"), LANGS.filter((lang) => lang === "hi")].flatMap(
       (langs) => {
-        const planted = new Map(
-          langs.flatMap((lang) => {
-            const count = Math.round(real.filter((message) => message.lang === lang).length * rate);
-            const order = shuffled(inOrder(lang), `${seed}/planted/${round}`);
-            return [...plantIn(source, order, count, round, taken)];
-          }),
+        const count = Math.round(
+          real.filter(({ lang }) => langs.some((own) => own === lang)).length * rate,
         );
+        const order = shuffled(langs.flatMap(inOrder), `${seed}/planted/${round}`);
+        const planted = plantIn(source, order, count, round, taken);
         const own = langs.flatMap(inOrder).map(({ id }) => ({ id, rows: rows.get(id) ?? [] }));
         const part = inBlocks(layOut(seed, own, planted), last + 1);
         last = part.at(-1)?.block ?? last;

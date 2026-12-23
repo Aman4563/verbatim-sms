@@ -1,14 +1,70 @@
 /**
- * Can somebody pick out the planted mistakes from the labels alone, without reading a message? Then a
- * careless reader would look careful, so no simple rule may do better than chance.
+ * Can somebody pick out the planted mistakes by comparing labels with each other, or with what is marked in
+ * the message, without reading what the marked place means? Then a careless reader would look careful, so no
+ * such rule may do better than chance.
  */
 import { describe, expect, test } from "vitest";
+import { draftOf } from "../src/check/fix.ts";
 import { plantedIn } from "../src/check/plant.ts";
 import type { ToCheck } from "../src/check/types.ts";
-import { inWords } from "../src/check/words.ts";
-import type { Field, Gold } from "../src/core/types.ts";
+import { inWords, marksOf } from "../src/check/words.ts";
+import { accountDigits, nameKey, toPaise } from "../src/core/normalise.ts";
+import type { Gold, Span } from "../src/core/types.ts";
 import { build } from "../src/messages/build.ts";
 import { DEV_FAMILIES } from "../src/messages/families/dev/index.ts";
+
+/** What is marked in the message, and how it compares with the sentence and with the four beside it. */
+function markFeatures(message: ToCheck, others: ToCheck[]): Record<string, number> {
+  const read = ({ text }: ToCheck, { start, end }: Span) => text.slice(start, end);
+  const marked = (from: ToCheck, field: "amountPaise" | "accountTail" | "counterparty") =>
+    (from.gold.spans[field] ?? []).map((place) => read(from, place));
+  const { amountPaise, accountTail, counterparty } = message.gold;
+  const amounts = marked(message, "amountPaise").map(toPaise);
+  const accounts = marked(message, "accountTail").map(accountDigits);
+  const names = marked(message, "counterparty").map(nameKey);
+  const accepted = counterparty.map(nameKey);
+  const odd = (get: (from: ToCheck) => unknown) =>
+    others.filter((other) => get(other) !== get(message)).length;
+  /** Digits become 0, so that only the way of writing is left. */
+  const form = (text = "") =>
+    text.replace(/\p{Nd}+/gu, (digits) => (digits.length > 2 ? "0" : "00"));
+  return {
+    "a marked amount that the sentence doesn't say": amounts.filter((a) => a !== amountPaise)
+      .length,
+    "a marked account that the sentence doesn't say": accounts.filter(
+      (a) => !accountTail.includes(a),
+    ).length,
+    "an account in the sentence that isn't marked": accountTail.filter((a) => !accounts.includes(a))
+      .length,
+    "a marked name that the sentence doesn't say": names.filter((n) => !accepted.includes(n))
+      .length,
+    "another number of marks": odd(({ gold }) => marksOf(gold).length),
+    "a marked amount written in another way": odd((from) => form(marked(from, "amountPaise")[0])),
+    "a marked account of another length": odd((from) => marked(from, "accountTail")[0]?.length),
+    "nothing filled in after E": Number(
+      message.gold.amountPaise !== null && draftOf(message.gold, message.text).amount === null,
+    ),
+    "fewer accounts filled in after E": odd(
+      ({ gold, text }) => draftOf(gold, text).accounts.length,
+    ),
+  };
+}
+
+/** Rules that look at where the marks stand. They can find a mistake, as a wrong place is what it is. */
+function placeFeatures(message: ToCheck, others: ToCheck[]): Record<string, number> {
+  const order = ({ gold }: ToCheck) =>
+    marksOf(gold)
+      .map(({ field }) => field)
+      .join();
+  const inside = ({ gold, text }: ToCheck) =>
+    (gold.spans.accountTail ?? []).filter(({ start }) => /\p{Nd}/u.test(text[start - 1] ?? ""))
+      .length;
+  return {
+    "the marks stand in another order": others.filter((other) => order(other) !== order(message))
+      .length,
+    "an account marked inside a longer number": inside(message),
+  };
+}
 
 /** What a label shows, and how it compares with the four beside it. Everything here ignores the text. */
 function features(label: Gold, kind: string, others: Gold[]): Record<string, number> {
@@ -58,48 +114,102 @@ function auc(planted: number[], real: number[]): number {
   return wins / (planted.length * real.length);
 }
 
-/** Each payment family as somebody sees it: four real labels and one planted, for many seeds. */
-function measure(fields?: Field[]): Map<string, number> {
+/** None for a seed where two texts happen to be the same, which the builder refuses. */
+function realRows(seed: number): ToCheck[] {
+  try {
+    return build(DEV_FAMILIES, seed);
+  } catch {
+    return [];
+  }
+}
+type Rules = (message: ToCheck, others: ToCheck[]) => Record<string, number>;
+const byComparing: Rules = (message, others) => ({
+  ...features(
+    message.gold,
+    message.kind,
+    others.map(({ gold }) => gold),
+  ),
+  ...markFeatures(message, others),
+});
+
+/** Each family as somebody sees it: four real labels and one wrong one, for many seeds. */
+function measure(
+  rules: Rules,
+  wrong: (planted: ToCheck, real: ToCheck[]) => ToCheck | null,
+  seeds = 25,
+) {
   const planted: Record<string, number>[] = [];
   const real: Record<string, number>[] = [];
-  for (let seed = 1; seed <= 25; seed += 1) {
-    const rows = Map.groupBy(build(DEV_FAMILIES, seed), ({ family }) => family);
+  for (let seed = 1; seed <= seeds; seed += 1) {
+    const rows = Map.groupBy(realRows(seed), ({ family }) => family);
     for (const family of DEV_FAMILIES) {
       const own: ToCheck[] = rows.get(family.id) ?? [];
-      const extra = plantedIn(family, seed, 0, new Set(own.map(({ text }) => text)), fields);
+      const made = plantedIn(family, seed, 0, new Set(own.map(({ text }) => text)));
+      const extra = made && wrong(made, own);
       if (extra === null) continue;
       // Any of the five real rows can be the one that moves away.
       const five = [...own.toSpliced(seed % own.length, 1), extra];
       for (const message of five) {
-        const others = five.filter((other) => other !== message).map(({ gold }) => gold);
-        const row = features(message.gold, message.kind, others);
+        const row = rules(
+          message,
+          five.filter((other) => other !== message),
+        );
         (message === extra ? planted : real).push(row);
       }
     }
   }
+  const values = (from: Record<string, number>[], name: string) =>
+    from.map((row) => row[name] ?? 0);
   const names = Object.keys(planted[0] ?? {});
-  return new Map(
-    names.map((name) => [
-      name,
-      auc(
-        planted.map((row) => row[name] ?? 0),
-        real.map((row) => row[name] ?? 0),
-      ),
-    ]),
+  const found = new Map(
+    names.map((name) => [name, auc(values(planted, name), values(real, name))]),
   );
+  if (process.env.SHOW !== undefined) {
+    console.log(planted.length, "mistakes among", real.length, "real labels");
+    console.table([...found].map(([rule, value]) => ({ rule, value: value.toFixed(3) })));
+  }
+  return found;
 }
 
-describe("the labels alone don't give the planted mistakes away", () => {
-  test("no simple rule does better than chance", () => {
-    const found = measure();
-    if (process.env.SHOW !== undefined)
-      console.table([...found].map(([rule, value]) => ({ rule, value: value.toFixed(3) })));
-    for (const [rule, value] of found) {
+describe("comparing alone doesn't give the planted mistakes away", () => {
+  test("no rule about the sentences and the marked values does better than chance", () => {
+    for (const [rule, value] of measure(byComparing, (made) => made)) {
       expect(Math.abs(value - 0.5), `${rule}: ${value.toFixed(3)}`).toBeLessThan(0.06);
     }
-  }, 60_000);
+  }, 120_000);
 
-  test("the measurement would notice: a turned direction stands out from the four beside it", () => {
-    expect(measure(["direction"]).get("another direction")).toBeGreaterThan(0.95);
-  }, 60_000);
+  // Wrong amounts are few, so they need more seeds. They lie a little closer to the middle than real ones.
+  test.each([
+    ["amountPaise", 100],
+    ["accountTail", 25],
+  ] as const)(
+    "nor does one for %s alone",
+    (field, seeds) => {
+      const only = (made: ToCheck) => (made.planted?.field === field ? made : null);
+      for (const [rule, value] of measure(byComparing, only, seeds)) {
+        expect(Math.abs(value - 0.5), `${rule}: ${value.toFixed(3)}`).toBeLessThan(0.1);
+      }
+    },
+    60_000,
+  );
+
+  test("the measurement would notice a turned direction, and a value that isn't the marked one", () => {
+    const turned = (made: ToCheck) => {
+      const right = made.planted?.right as Gold;
+      const direction = right.direction === "debit" ? "credit" : "debit";
+      return { ...made, gold: { ...right, direction } } as ToCheck;
+    };
+    expect(measure(byComparing, turned).get("another direction")).toBeGreaterThan(0.95);
+    const elsewhere = (made: ToCheck, own: ToCheck[]) => {
+      const right = made.planted?.right as Gold;
+      return { ...made, gold: { ...right, amountPaise: own[0]?.gold.amountPaise ?? 0 } };
+    };
+    const rule = "a marked amount that the sentence doesn't say";
+    expect(measure(byComparing, elsewhere).get(rule)).toBeGreaterThan(0.95);
+  }, 120_000);
+
+  test("known limit: where the marks stand can give a mistake away", () => {
+    const found = measure(placeFeatures, (made) => made);
+    expect(Math.max(...found.values())).toBeGreaterThan(0.6);
+  }, 120_000);
 });

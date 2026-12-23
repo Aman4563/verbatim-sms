@@ -2,10 +2,9 @@
 import { describe, expect, test } from "vitest";
 import { draftOf, fixFrom, sameLabel } from "../src/check/fix.ts";
 import { plantedIn } from "../src/check/plant.ts";
-import { blocksOf, labelHash, nextItem, screens } from "../src/check/queue.ts";
+import { blocksOf, isHindi, labelHash, nextItem, screens } from "../src/check/queue.ts";
 import type { Check, ToCheck } from "../src/check/types.ts";
 import { inWords, marksOf } from "../src/check/words.ts";
-import { toPaise } from "../src/core/normalise.ts";
 import type { Message } from "../src/core/types.ts";
 import { build, DEV_SEED, PER_FAMILY } from "../src/messages/build.ts";
 import { DEV_FAMILIES } from "../src/messages/families/dev/index.ts";
@@ -129,10 +128,10 @@ describe("nextItem", () => {
 });
 
 describe("seeded errors", () => {
-  test("appear at the set rate in each language, as extra messages", () => {
-    for (const lang of ["en", "hinglish", "hi"]) {
-      const real = messages.filter((message) => message.lang === lang).length;
-      expect(planted.filter((message) => message.lang === lang)).toHaveLength(
+  test("appear at the set rate in each part, as extra messages", () => {
+    for (const hindi of [false, true]) {
+      const real = messages.filter((message) => isHindi(message) === hindi).length;
+      expect(planted.filter((message) => isHindi(message) === hindi)).toHaveLength(
         Math.round(real * 0.05),
       );
     }
@@ -148,16 +147,13 @@ describe("seeded errors", () => {
     }
   });
 
-  // Every payment family, several times, so that the repeat is covered too.
+  // Every family where a wrong value passes, several times, so that the repeat is covered too.
   const many = Array.from({ length: 4 }, (_, round) =>
     DEV_FAMILIES.flatMap((family) => plantedIn(family, DEV_SEED, round, new Set()) ?? []),
   ).flat();
 
   test("are wrong under the label guide, and the right label would be accepted as a fix", () => {
-    const payments = new Set(
-      messages.filter((m) => m.gold.direction !== "none").map((m) => m.family),
-    );
-    expect(new Set(many.map(({ family }) => family))).toEqual(payments);
+    expect(new Set(many.map(({ family }) => family)).size).toBeGreaterThanOrEqual(25);
     for (const message of many) {
       const right = message.planted?.right;
       if (right === undefined) throw new Error("no right label");
@@ -165,7 +161,7 @@ describe("seeded errors", () => {
       const fix = fixFrom(message, message.gold, draftOf(right, message.text));
       expect(fix.problem, `${message.id}: ${message.text}`).toBeNull();
       expect(sameLabel(fix.gold, right), message.id).toBe(true);
-      expect(message.planted?.why).toMatch(/\d|says/);
+      expect(message.planted?.why).toMatch(/\d is (from )?\S.*\. The (amount|account)/);
     }
   });
 
@@ -192,32 +188,36 @@ describe("seeded errors", () => {
     }
   });
 
-  test("a wrong value that isn't in its place has to be picked anew, so opening a fix mends nothing", () => {
-    for (const { gold, text } of many) {
+  test("mark the wrong value where the message has it, at a place that means something else", () => {
+    for (const { gold, text, planted, id } of many) {
+      if (planted === undefined) throw new Error("not planted");
+      // Every value is read from its mark, so E starts with all fields filled in, and nothing is mended.
       const draft = draftOf(gold, text);
-      for (const { start, end } of draft.names)
-        expect(gold.counterparty).toContain(text.slice(start, end));
-      const amount = draft.amount && toPaise(text.slice(draft.amount.start, draft.amount.end));
-      if (amount !== null) expect(amount).toBe(gold.amountPaise);
+      expect(
+        sameLabel(fixFrom({ ...messages[0], text } as Message, gold, draft).gold, gold),
+        id,
+      ).toBe(true);
+      expect(marksOf(gold)).toHaveLength(marksOf(planted.right).length);
+      const field = planted.field as "amountPaise" | "accountTail";
+      const right = (planted.right.spans[field] ?? []).map(({ start }) => start);
+      const moved = (gold.spans[field] ?? []).filter(({ start }) => !right.includes(start));
+      expect(moved, id).toHaveLength(1);
     }
   });
 
-  test("a wrong name is in none of the family's messages, and a balance could be a payment", () => {
-    let balances = 0;
-    for (const { gold, family, planted } of many) {
+  test("a wrong amount is a balance or a limit that could be a payment", () => {
+    const amounts = many.filter((message) => message.planted?.field === "amountPaise");
+    expect(amounts.length).toBeGreaterThan(0);
+    for (const { gold, family, planted } of amounts) {
+      expect(planted?.why).toMatch(/balance|limit/);
       const own = messages.filter((message) => message.family === family);
-      if (planted?.field === "counterparty") {
-        const names = own.flatMap((message) => message.gold.counterparty);
-        for (const name of gold.counterparty) expect(names).not.toContain(name);
-      }
-      if (planted?.why.includes("balance")) {
-        balances += 1;
-        const amounts = own.map((message) => message.gold.amountPaise ?? 0);
-        expect(gold.amountPaise).toBeGreaterThan(Math.min(...amounts));
-        expect(gold.amountPaise).toBeLessThan(Math.max(...amounts));
-      }
+      const real = own.map((message) => message.gold.amountPaise ?? 0);
+      expect(gold.amountPaise).toBeGreaterThan(Math.min(...real));
+      expect(gold.amountPaise).toBeLessThan(Math.max(...real));
+      expect((gold.amountPaise ?? 0) % 100 === 0).toBe(
+        (planted?.right.amountPaise ?? 0) % 100 === 0,
+      );
     }
-    expect(balances).toBeGreaterThan(0);
   });
 
   test("never repeat a text that has been seen", () => {
@@ -228,10 +228,10 @@ describe("seeded errors", () => {
     }
   });
 
-  test("come in every field but the direction, which would stand out", () => {
-    const fields = ["amountPaise", "accountTail", "counterparty"];
-    expect(new Set(many.map((m) => m.planted?.field))).toEqual(new Set(fields));
-    expect(new Set(planted.map((m) => m.planted?.field))).toEqual(new Set(fields));
+  test("are amounts and accounts, and nothing else", () => {
+    const fields = new Set(["amountPaise", "accountTail"]);
+    expect(new Set(many.map((m) => m.planted?.field))).toEqual(fields);
+    expect(new Set(planted.map((m) => m.planted?.field))).toEqual(fields);
   });
 
   test("stand at no fixed place in their family", () => {

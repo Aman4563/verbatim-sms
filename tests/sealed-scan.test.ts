@@ -91,6 +91,10 @@ describe("a leak is found in a file", () => {
     ["a text in JSON in JSON", () => JSON.stringify(JSON.stringify({ text: first.text }))],
     ["a Hindi text", () => hindi().text],
     ["\\u escapes", () => escaped(hindi().text)],
+    [
+      "\\u escapes with digits right after",
+      () => escaped(hindi().text).replace(/ (?=\d)/g, "\\u0020"),
+    ],
     ["\\u{} escapes", () => escaped(hindi().text).replace(/\\u(\w{4})/g, "\\u{$1}")],
     ["HTML numbers", () => [...hindi().text].map((c) => `&#${c.codePointAt(0)};`).join("")],
     ["HTML names", () => `<p>${first.text.replace("&", "&amp;").replaceAll(" ", "&nbsp;")}</p>`],
@@ -146,9 +150,12 @@ describe("a leak is found in a file", () => {
     const { source } = loadSplit("sealed", { root });
     const real = new Set(messages.map(({ text }) => text));
     const all = new Set(screens(source).map(({ text }) => text));
+    let tried = 0;
     for (const family of families) {
       for (const [round, taken] of [real, all].entries()) {
-        const planted = plantedIn(family, source.seed, round, taken) as ToCheck;
+        const planted = plantedIn(family, source.seed, round, taken);
+        if (planted === null) continue;
+        tried += 1;
         // The hash shows that this very message is known, and not only its family's wording.
         for (const leak of [planted.text, labelHash(planted)]) {
           writeFileSync(join(root, "leak.txt"), leak);
@@ -156,6 +163,7 @@ describe("a leak is found in a file", () => {
         }
       }
     }
+    expect(tried).toBe(4);
   });
 
   test("7 words are too few to tell", () => {
