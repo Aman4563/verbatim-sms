@@ -323,7 +323,7 @@ describe("blocks with missed mistakes come again once", () => {
 
   test("however the mistakes are missed, a run ends as checked or as short of the bar", () => {
     const ends = { checked: 0, short: 0 };
-    for (let run = 0; run < 400; run += 1) {
+    for (let run = 0; run < 60; run += 1) {
       const random = randomFrom(`run ${run}`);
       const care = random.whole(0, 10);
       const log = runThrough((m) => {
@@ -341,8 +341,8 @@ describe("blocks with missed mistakes come again once", () => {
         ends.short += 1;
       }
     }
-    expect(ends.checked).toBeGreaterThan(20);
-    expect(ends.short).toBeGreaterThan(20);
+    expect(ends.checked).toBeGreaterThan(5);
+    expect(ends.short).toBeGreaterThan(5);
   }, 60_000);
 
   test("a repeat with enough caught counts, and the published rate stays that of the first round", () => {

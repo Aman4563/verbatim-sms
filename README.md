@@ -86,7 +86,13 @@ export function readNaively(text: string): Reading {
 ## What it can't show
 
 All messages in the benchmark are invented. The scores will not say how a tool does on a real inbox.
-Payment IDs, phone numbers and links have made-up endings, which is less realistic.
+Phone numbers and links have made-up forms, which is less realistic.
+
+**Payment IDs use real endings with invented names**, such as `trivenitest4821@ybl`: they are not meant to
+belong to anyone. If a message tells the reader to send money to an ID, that ID has an invented ending,
+such as `@examplebank`. Before any tool ran on these messages, we tried the forms on the tools' own documented
+examples. Made-up endings and some link names changed what some tools read, so we changed the forms for every
+tool alike. [The full reason](docs/provenance.md#payment-ids-and-link-names-changed-later) is on record.
 
 **The everyday wordings may resemble real alerts.** After the first 300 messages, and before any tool ran,
 12 families were added with phrases that banks use all the time, such as "Avl Bal" and "Not you?". They follow the common style, so a real alert may read much the same.

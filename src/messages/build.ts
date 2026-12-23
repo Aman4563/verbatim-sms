@@ -7,6 +7,7 @@ import {
   endingFor,
   type MoneyKind,
   NETWORKS,
+  SAYS_SEND_TO,
   type ShopGroup,
   UNNAMED_BANK,
   UNNAMED_SENDER,
@@ -35,7 +36,7 @@ export interface Family {
 }
 
 /** Goes up whenever a published family and seed would give another message. */
-const VERSION = 3;
+const VERSION = 4;
 export const DEV_SEED = 20261223;
 export const PER_FAMILY = 5;
 
@@ -52,7 +53,12 @@ export function fill(
   if (bank === null && name !== UNNAMED_BANK) throw new Error(`unknown bank "${name}"`);
 
   const { money, days = "any" } = family;
-  const scene = makeScene(random, order, index, { bank, money, days });
+  const scene = makeScene(random, order, index, {
+    bank,
+    money,
+    days,
+    saysSendTo: SAYS_SEND_TO.includes(family.kind),
+  });
   const direction = family.gold === credit ? "credit" : "debit";
   const { text, slots } = fillTemplate(family.template, scene, direction);
   const phone = `+91${scene.values.phone}`;
