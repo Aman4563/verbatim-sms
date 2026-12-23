@@ -229,8 +229,12 @@ leaves out samples in other currencies. Before that, it checks the examples as t
 | Helpline `1800 000 0000`                               | Same                               | Same     |
 | Links `account-check`, `service-desk`, `kyc-update`    | **Misses 1 of 50**, without sender | Same     |
 
-- **Our names work in its favour.** For IDs of known shops, phone numbers and QR codes PennyWise gives a shop, an app or
-  only a label. With our name in the ID it gives the ID.
+- **Our names.** For six IDs (two shops, two QR codes, a phone number and a hidden name) PennyWise gives a shop, an app
+  or only a label. With our name it gives the ID itself: all of it for two, and only the part before the "@" for four. Under the
+  label guide that short form is wrong unless it is also an accepted name.
+- **Two real endings point to a bank.** Without a sender, `@oksbi` and `@okicici` make PennyWise try the rules of those
+  banks for four messages that it otherwise reads with its general rules. Three
+  answers stay the same. In the fourth it takes the account for the name, as it does with the sender.
 - **The endings** change the name for two IDs of QR codes, `paytmqr…` and `phonepeqr…`. There it names the payment app after
   the ending. Our IDs have no such names.
 - **The link:** without a sender, one message of SBI Card is only recognised by the bank's address in its link, because the

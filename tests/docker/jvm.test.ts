@@ -91,8 +91,9 @@ const PAID = "Rs.250.00 debited from A/c XX1234 on 12-07-26 to ASHA STORES. Ref 
 const paid: Sample = { text: PAID, sender: "VM-HDFCBK-T" };
 
 describe("documented examples", () => {
-  test("txnparse: its readme", () => {
-    const text = "Sent Rs.250.00 From HDFC Bank A/C *1234 To SWIGGY On 05/01/26 Ref 401234567890";
+  test("txnparse: its readme", async () => {
+    const readme = (await toolSource("txnparse")).files.get("README.md") ?? "";
+    const text = /"(Sent Rs\.[^"]+)"/.exec(readme)?.[1] ?? "";
     expect(run("txnparse", [{ text, sender: "VM-HDFCBK" }])[0]?.reading).toEqual({
       direction: "debit",
       amount: "250",
@@ -186,7 +187,7 @@ describe("a message never changes the answer to another", () => {
   ];
   test.each(ids)("%s: a crash or a hang costs only its own message", (tool) => {
     const list = some(of(tool), FAULTS.length + 1);
-    const alone = said(run(tool, list));
+    const alone = list.flatMap((message) => said(run(tool, [message])));
     const mixed = list.flatMap((message, i) => {
       const [fault] = FAULTS[i] ?? [];
       return fault === undefined ? [message] : [message, { text: `fault:${fault}`, sender: null }];
@@ -247,6 +248,31 @@ describe("what the answers are taken to mean", () => {
       note: expect.stringContaining("general rules"),
     });
     expect(read("pennywise", `HDFC Bank: ${text}`, null)).not.toHaveProperty("note");
+  });
+  test("PennyWise: without a sender, looking for the bank is kinder than the general rules alone", () => {
+    const list = of("pennywise");
+    const withSender = said(run("pennywise", list));
+    const paid = list.flatMap(({ text }, i) => {
+      const reading = withSender[i]?.reading;
+      const abroad = JSON.stringify(reading).includes("it took the currency for");
+      return reading?.direction === "none" || abroad ? [] : [{ i, text }];
+    });
+    const alike = (tool: string) => {
+      const answers = said(
+        run(
+          tool,
+          paid.map(({ text }) => ({ text, sender: null })),
+        ),
+      );
+      const four = (answer?: (typeof answers)[number]) => ({ ...answer?.reading, note: undefined });
+      return answers.filter(
+        (answer, at) =>
+          JSON.stringify(four(answer)) === JSON.stringify(four(withSender[paid[at]?.i ?? -1])),
+      ).length;
+    };
+    expect([paid.length, alike("pennywise"), alike("pennywise-shared-text")]).toEqual([
+      272, 251, 84,
+    ]);
   });
   test("txnparse: a bank without a rule file is still read, with a note", () => {
     expect(read("txnparse", PAID, "VM-EXMPBK-T")).toMatchObject({
