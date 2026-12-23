@@ -34,8 +34,8 @@ the tools have run on it once, and is published after that, whatever the result.
   the public messages. It did see their IDs, their counts by kind and two short phrases quoted in our notes.
 - **No wording is shared with the public set:** 0 of 188, by the rules in
   [`src/messages/overlap.ts`](../src/messages/overlap.ts). They compare words, so they can't see a translation.
-- **Not compared yet with the public files of the tools.** That check looks for copied wording. If it finds any, the
-  wording changes and so does the hash, before any tool reads the set.
+- **No copies found:** no message shares 8 or more real words in a row with the public files of the tools that the
+  public set was compared with. `npm run copy-check -- sealed` repeats this.
 - **No tool has read it.**
 
 ## How it opens
