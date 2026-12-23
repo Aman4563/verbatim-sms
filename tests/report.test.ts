@@ -664,6 +664,7 @@ describe("outcomes that don't belong are refused", () => {
       (over.outcomes ?? outcomes.a) as NonNullable<typeof outcomes.a>,
     );
   const [first] = outcomes.a ?? [];
+  const whole = first as NonNullable<typeof first>;
   test("those of this run are taken", () => {
     expect(() => check()).not.toThrow();
   });
@@ -678,6 +679,15 @@ describe("outcomes that don't belong are refused", () => {
     ["fields don't bear out", { outcomes: [{ ...first, right: false }] }],
     ["sender rule that doesn't fit", { outcomes: [{ ...first, rule: "ending" }] }],
     ["second try for a reading that wasn't late", { outcomes: [{ ...first, again: true }] }],
+    // A field marked not-offered that the tool does offer (right stays consistent with the fields).
+    [
+      "don't match the fields the tool offers",
+      {
+        outcomes: [
+          { ...whole, right: false, fields: { ...whole.fields, counterparty: "not-offered" } },
+        ],
+      },
+    ],
   ])("%s", (reason, over) => {
     expect(() => check(over)).toThrow(reason);
   });

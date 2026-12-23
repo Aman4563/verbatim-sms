@@ -161,13 +161,13 @@ describe("the closed test", () => {
     commitOpening();
     await run("--open-closed-test");
     const path = join(root, "results", "manifest.json");
-    const manifest = JSON.parse(readFileSync(path, "utf8"));
-    expect(typeof manifest.sealedOpening).toBe("string");
-    // The same opening resumes without complaint.
+    const first = JSON.parse(readFileSync(path, "utf8")).sealedOpening as string;
+    expect(typeof first).toBe("string");
+    // Reading again under the same opening resumes and keeps the same record.
     await run("--open-closed-test");
-    // A results folder that names another opening is refused, so the test can't be reread differently.
-    manifest.sealedOpening = "0".repeat(64);
-    writeFileSync(path, JSON.stringify(manifest));
+    expect(JSON.parse(readFileSync(path, "utf8")).sealedOpening).toBe(first);
+    // A real, valid opening with other bytes hashes differently, so the closed test can't be reread under it.
+    commitOpening({ metric: "all four fields right, strictly" });
     await expect(run("--open-closed-test")).rejects.toThrow("another opening");
   });
 
