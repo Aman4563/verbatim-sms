@@ -18,7 +18,7 @@
  */
 import { shareInterval, studentReach } from "./distributions.ts";
 import { isScored } from "./score.ts";
-import type { Message } from "./types.ts";
+import type { Gold, Message } from "./types.ts";
 
 /** Made by `intervalRows` only. */
 export interface IntervalRow {
@@ -286,6 +286,12 @@ export function pairedInterval(
   );
 }
 
+/** What an interval needs to know of a message. The text isn't part of it. */
+export type Grouped = Pick<
+  Message,
+  "id" | "split" | "root" | "bank" | "kind" | "tooFewPayments"
+> & { gold: Pick<Gold, "direction"> };
+
 /** One way to write a root: lowercase letters and digits, in parts joined by single hyphens. */
 const ROOT_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
@@ -304,7 +310,7 @@ export function assertRootName(root: string): void {
  * fair answer.
  */
 export function intervalRows(
-  items: { message: Message; value: number }[],
+  items: { message: Grouped; value: number }[],
   by: "root" | "bank",
 ): IntervalRow[] {
   if (by !== "root" && by !== "bank") throw new Error('rows are made by "root" or "bank" only');

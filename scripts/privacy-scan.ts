@@ -145,6 +145,9 @@ function withoutKnown(path: string, text: string): string {
   // A tool's note on the shape of a message, which has a placeholder and no payment ID.
   if (path === "src/tools/vendor/indian-bank-sms-parser.js")
     return text.replace(/(?<=from VPA )name\Wbank(?= \(UPI)/, "");
+  // The scam messages have the start of a hash as their ID, and 12 such characters can hold ten digits in a row.
+  if (/^results\/(?:messages|outcomes)\/scam-text(?:\/[\w-]+)?\.jsonl$/.test(path))
+    return text.replace(/^(\{"id":")[\da-f]{12}(?=")/gm, "$1");
   return text;
 }
 

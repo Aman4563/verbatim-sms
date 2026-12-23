@@ -28,7 +28,7 @@ export const EXACT_COPY = "exact-copy";
 /** The `kind` of a message that reports two payments. A label can hold only one. */
 export const TWO_PAYMENTS = "two-payments";
 
-export function isScored({ kind }: Message): boolean {
+export function isScored({ kind }: Pick<Message, "kind">): boolean {
   return kind !== EXACT_COPY && kind !== TWO_PAYMENTS;
 }
 

@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import lock from "../data/sources.lock.json" with { type: "json" };
+import { ENTRIES } from "../src/bench/tools.ts";
 import { scoreMessage } from "../src/core/score.ts";
 import type { ToolInput } from "../src/core/tool.ts";
 import { FIELDS, type Gold, type Reading } from "../src/core/types.ts";
@@ -145,20 +146,25 @@ describe("the sender", () => {
 });
 
 test("the method page says how many of our bank senders each tool knows", async () => {
-  const senders = BANKS.map(({ sender }) => `VM-${sender}`);
   const strict = createParser({ requireKnownSender: true });
-  const known = { omoi: 0, indian: 0, smsledger: 0 };
+  const known = { omoi: [] as string[], "indian-bank": [] as string[], smsledger: [] as string[] };
   // Only the senders are ours. The text is nothing that a bank would write.
-  for (const sender of senders) {
-    if (classifySender(sender) === "BANK") known.omoi += 1;
-    if ((await strict.parse("x", sender, 0)).ignore_reason === null) known.indian += 1;
+  for (const bank of BANKS) {
+    const sender = `VM-${bank.sender}`;
+    if (classifySender(sender) === "BANK") known.omoi.push(bank.name);
+    if ((await strict.parse("x", sender, 0)).ignore_reason === null)
+      known["indian-bank"].push(bank.name);
     const result = ledger.parse("x", { sender });
-    if (result.ok || result.reason !== "no_sender_match") known.smsledger += 1;
+    if (result.ok || result.reason !== "no_sender_match") known.smsledger.push(bank.name);
   }
   const page = file("docs/method.md").replace(/\s+/g, " ");
   expect(page).toContain(
-    `Of our ${senders.length} bank sender names, omoi-sms-parser knows ${known.omoi}, smsledger ${known.smsledger} and indian-bank-sms-parser ${known.indian}.`,
+    `Of our ${BANKS.length} bank sender names, omoi-sms-parser knows ${known.omoi.length}, smsledger ${known.smsledger.length} and indian-bank-sms-parser ${known["indian-bank"].length}.`,
   );
+  // The report splits its results by these lists.
+  for (const [id, banks] of Object.entries(known)) {
+    expect(ENTRIES.find(({ info }) => info.id === id)?.info.knownBanks).toEqual(banks);
+  }
 });
 
 describe("what each answer is taken to mean", () => {

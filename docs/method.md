@@ -3,8 +3,9 @@
 How each tool is connected, what we take its answers to mean, and what the code checks do. The rules for a right
 answer are in the [label guide](LABEL_GUIDE.md).
 
-**No tool has been run on the public messages.** Everything here was tested with the tools' own examples and a
-few small messages in [`tests`](../tests).
+**There are no results yet.** Everything here was tested with the tools' own examples and a few small messages in
+[`tests`](../tests). The JavaScript tools have also read the public messages once, to try out the program that runs
+them. We looked at none of their answers, and changed no adapter, message or label after it.
 
 ## The JavaScript tools
 
@@ -43,7 +44,9 @@ If a tool hangs or crashes after it has read other messages, it gets the message
 something left over from an earlier one may be the cause. Only a second failure counts.
 
 The 2 seconds are measured by the clock, so a busy computer could fail a good message. **Messages that failed by this
-limit are run once more on a quiet computer** before results are published, and we publish how many there were.
+limit are run once more on a quiet computer** before results are published, and we publish how many there were. The
+second answer counts, whatever it is. A computer is quiet if at most half of its processors were busy in the last
+minute. Other failures get no such try.
 
 **If something of ours breaks, the run stops.** A tool that doesn't load, or a container that doesn't start, never counts
 as an answer.
@@ -51,10 +54,46 @@ as an answer.
 **The sender rule.** Our messages give the ending `-T` to payments that the customer starts, but we haven't checked which
 ending each bank really uses, and a tool may accept only `-S`. So every reading with a sender that ends in `-T` is
 repeated with `-S` in its place, for every tool, and **the better result counts**. This holds for our messages and for
-other people's payment messages alike. A sender without an ending stays as it is.
+other people's payment messages alike. A sender with the two letters at the start and no ending, such as `VM-BANDHN`,
+stays as it is.
+
+**A sender that is only a name**, such as `BANDHN`, is also read as `VM-BANDHN-S`, and again the better result counts. A
+real phone always shows a start and an ending, so a refusal would be the fault of the data. All senders in the payment
+corpus are like that.
+
+**Which one is better:** a message that is right in all four fields, then one that is right with a lenient
+counterparty, then one with the right direction, then the one with more right fields. If nothing was paid, only right or
+wrong counts. On a tie the sender as given counts. It is always one whole answer, never fields of two. We publish for each
+tool how often each rule changed a result.
 
 The 2 seconds are kept by running the tool in a thread of its own, which works in Node only. **A web page has no
 protection against a hang:** a tool that never ends would block the page.
+
+## How a run works
+
+`npm run bench` reads every message with every tool and writes to `results/`. `npm run report` works out all figures from
+those files, without any tool.
+
+- **Only outcomes are written:** the ID of a message and whether each field was right. No text, and no value that a tool
+  gave. For each message there is also its root, its language and whether something was paid.
+- **It saves after every message** and goes on from there, with the same files at the end. If the messages, a tool's
+  version or the code have changed since, it refuses to go on.
+- **The public messages must have the hash** in [`data/dev.sha256`](../data/dev.sha256).
+- **A missing outcome is listed.** The tool then gets counts and no share, because a share would be one of fewer messages.
+- **A tool that doesn't offer a field** isn't wrong there. But it can't be right in all four, and the tables say how many
+  payments that concerns. Such a tool is never the one that others are compared with.
+- **Intervals** need at least 10 independent payments. In a set with fewer, all results are counts.
+
+## When we would train a model
+
+The rule was fixed before any tool ran. It looks at the English and Hinglish public messages with their sender, and at
+the tools that report all four fields and need at most 65 MB. If the highest of them reads **under 92%** right in all four
+fields, we train a model. Otherwise we don't.
+
+- **It gives no answer until a person has checked the labels** of these messages, or while an outcome is missing.
+- **The share decides, not its interval.** No tool can prove 92% here: even one that reads everything right gets an
+  interval that starts lower.
+- If the answer hangs on names alone, the report says so.
 
 ## Which banks they know
 

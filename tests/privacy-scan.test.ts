@@ -231,3 +231,20 @@ describe("the one placeholder in a tool's file", () => {
     expect(problemsIn({ path: packed, text: `${note}\n${text}` })).toHaveLength(1);
   });
 });
+
+describe("the row IDs of the scam messages", () => {
+  // Twelve characters of a hash, ten of which happen to be digits.
+  const id = join("a", MOBILE, "f");
+  const line = `{"id":"${id}","tool":"naive"}`;
+  test("pass at the start of a line of their results, and only there", () => {
+    for (const path of ["outcomes/scam-text/naive", "messages/scam-text"])
+      expect(problemsIn({ path: `results/${path}.jsonl`, text: `${line}\n${line}` })).toEqual([]);
+    for (const path of ["results/outcomes/dev/naive.jsonl", "results/report.md", "README.md"])
+      expect(problemsIn({ path, text: line })).toEqual([`${path}:1: mobile`]);
+  });
+  test("a number anywhere else in those files is still found", () => {
+    const path = "results/outcomes/scam-text/naive.jsonl";
+    for (const text of [`{"id":"${MOBILE}"}`, `{"id":"a1","x":"${id}"}`, ` ${line}`])
+      expect(problemsIn({ path, text })).toEqual([`${path}:1: mobile`]);
+  });
+});
