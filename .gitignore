@@ -15,3 +15,5 @@ dist/
 coverage/
 test-results/
 playwright-report/
+# A running label check
+labels/*.lock

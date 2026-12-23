@@ -17,5 +17,6 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["src", "scripts", "tests", "vitest.config.ts"]
+  "include": ["src", "scripts", "tests", "web", "vitest.config.ts", "playwright.config.ts"],
+  "exclude": ["src/check/page", "node_modules"]
 }
