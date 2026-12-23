@@ -5,9 +5,9 @@ import { rolldown } from "rolldown";
 const ENTRY = join(import.meta.dirname, "..", "src", "tools", "registry.ts");
 
 /** A script that puts the registry in the global `verbatim`. Fails if anything needs Node. */
-export async function packTools(): Promise<string> {
+export async function packTools(entry = ENTRY): Promise<string> {
   const bundle = await rolldown({
-    input: ENTRY,
+    input: entry,
     platform: "browser",
     onLog(_level, log) {
       // An import that isn't found is only a warning otherwise, and would fail in the page.

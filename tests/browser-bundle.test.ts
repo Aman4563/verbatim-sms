@@ -1,5 +1,6 @@
 /** The tools build for a browser and need nothing from Node. A real browser runs them in web/tests. */
 
+import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { gzipSync } from "node:zlib";
 import { beforeAll, describe, expect, test } from "vitest";
@@ -18,6 +19,11 @@ beforeAll(async () => {
 
 test("nothing of Node is asked for", () => {
   expect(script).not.toMatch(/\bnode:|\brequire\(|\bprocess\.|\bBuffer\b|import\(/);
+});
+
+test.each(["missing", "needs-node"])("packing stops at an import that is %s", async (name) => {
+  const entry = join(import.meta.dirname, "fixtures", "pack", `${name}.js`);
+  await expect(packTools(entry)).rejects.toThrow(/not-installed-anywhere|node:fs/);
 });
 
 test("nothing can reach the network or keep a message", () => {

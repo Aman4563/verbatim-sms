@@ -145,12 +145,12 @@ function withoutKnown(path: string, text: string): string {
   return text;
 }
 
+/** What the scan reports for a file, one line for each finding. */
+export const problemsIn = ({ path, text }: { path: string; text: string }): string[] =>
+  scanPrivacy(withoutKnown(path, text)).map(({ pattern, line }) => `${path}:${line}: ${pattern}`);
+
 if (import.meta.main) {
   const files = publicFiles();
-  const problems = files.flatMap(({ path, text }) => {
-    return scanPrivacy(withoutKnown(path, text)).map(
-      ({ pattern, line }) => `${path}:${line}: ${pattern}`,
-    );
-  });
+  const problems = files.flatMap(problemsIn);
   report("privacy-scan", files.length, problems);
 }
