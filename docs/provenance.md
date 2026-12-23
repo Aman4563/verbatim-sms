@@ -7,8 +7,9 @@ This page covers the public messages in [`data/dev.jsonl`](../data/dev.jsonl).
 Each wording is called a family, and gives five messages that differ only in their values. Some families
 [count together](#independent-wordings). They are in [`src/messages/families/dev`](../src/messages/families/dev).
 
-- **Drafted with AI assistance**, then every message was read by the same assistant and corrected. No
-  person has checked the wording or the labels yet.
+- **Drafted with AI assistance**, then every message was read by the same assistant and corrected. The
+  labels were written by AI too, and [two further AI readers](#two-further-readers) labelled every message again.
+  No person has checked the wording or the labels.
 - **Starting point:** what the Reserve Bank asks an alert to state (account, amount, date, time, channel
   and who was paid), and the kinds of message in the [label guide](LABEL_GUIDE.md).
 - **The first 60 wordings were written without looking at any tool.** No tool's files were opened, and
@@ -214,6 +215,31 @@ every tool alike.
 | Payment IDs in 55 messages | From `@examplebank`, `@exampleupi` and `@examplepay` to common real endings, after an invented name with "test" and four digits                                                   |
 | Payment IDs in 5 messages  | The same names with "test" and four digits, but still with those invented endings: `en-fake-credit`                                                                               |
 | Link names in 5 messages   | `kyc-refund` is now `kyc-update`, `cashback-desk` is `service-desk` and `claim-reward` is `account-check`. A link's name must not hint at a payment, a refund or an advertisement |
+
+## Two further readers
+
+Before any tool ran on these messages, two further AI readers labelled all 360. They had only the text and the
+[label guide](LABEL_GUIDE.md), and saw neither our labels nor each other's answers.
+
+- **Direction, amount and account:** both agreed with our labels in all 360.
+- **Names:** neither ever named somebody else, but they accepted a few more spellings of the same shop. So the
+  guide now has a [rule for them](LABEL_GUIDE.md#accepted-latin-names).
+- **What this doesn't show:** no person has checked the labels. The readers are AI too, so they may share the
+  writer's blind spots.
+
+The rule was then applied to every shop in our lists. Five labels gained a form, and the generator version in
+every row went from 4 to 5. No text changed.
+
+| Message             | Now also accepted |
+| ------------------- | ----------------- |
+| `hi-debit-card-3`   | "More"            |
+| `hi-debit-card-4`   | "IndianOil"       |
+| `hi-bill-autopay-3` | "JioFiber"        |
+| `hi-bill-autopay-4` | "Airtel"          |
+| `hi-bill-autopay-5` | "Indane"          |
+
+"Anand Medical & General" is right as well, because scoring now treats "and" and "&" as the same in every name.
+The guide also gained a line on NEFT and one on cards with accounts, which say what the labels already did.
 
 ## Banks that charge for a low balance
 

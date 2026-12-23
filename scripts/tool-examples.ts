@@ -4,6 +4,8 @@
  * 1. Does the adapter give what the example says? This also shows that packing changed nothing.
  * 2. Is an example read the same way with our invented payment IDs, phone numbers and links in it?
  *
+ * If a tool can't be downloaded, its examples are left out with a warning.
+ *
  * Output names examples, not their text. The tools never see our messages here.
  *
  * Usage: node scripts/tool-examples.ts
@@ -13,7 +15,7 @@ import type { ToolInput } from "../src/core/tool.ts";
 import type { Reading } from "../src/core/types.ts";
 import { HELPLINE, ID_ENDINGS, INVENTED_ENDINGS, LINKS } from "../src/messages/values.ts";
 import { type Tool, tools } from "../src/tools/registry.ts";
-import { toolSource } from "./tool-source.ts";
+import { orWarn, toolSource } from "./tool-source.ts";
 
 type Values = Partial<Pick<Reading, "direction" | "amountPaise" | "accountTail" | "counterparty">>;
 interface Example {
@@ -138,16 +140,16 @@ async function readmeExample(name: string, pattern: RegExp, sender: string, expe
   return { name: "readme", text, sender, expected };
 }
 
-const examples: Record<string, Example[]> = {
-  "transaction-sms-parser": await transactionExamples(),
-  omoi: [
+const examples: Record<string, () => Promise<Example[]>> = {
+  "transaction-sms-parser": transactionExamples,
+  omoi: async () => [
     await readmeExample("omoi-sms-parser", /const body =\s*'([^']+)'/, "JD-HDFCBK-S", {
       direction: "debit",
       amountPaise: 67561,
     }),
     ...(await omoiExamples()),
   ],
-  "indian-bank": [
+  "indian-bank": async () => [
     await readmeExample("indian-bank-sms-parser", /```\n(Sent [^`]+)\n```/, "VM-HDFCBK", {
       direction: "debit",
       amountPaise: 125050,
@@ -155,7 +157,7 @@ const examples: Record<string, Example[]> = {
     }),
     ...(await indianBankExamples()),
   ],
-  smsledger: [
+  smsledger: async () => [
     await readmeExample("smsledger", /parseSms\(\s*'([^']+)'/, "AX-ICICIT-S", {
       direction: "debit",
       amountPaise: 25000,
@@ -235,7 +237,10 @@ async function readSwapped(
 }
 
 for (const tool of tools.filter(({ id }) => id in examples)) {
-  const list = examples[tool.id] ?? [];
+  const list = await orWarn(`${tool.label}: its examples weren't run`, async () =>
+    (examples[tool.id] ?? (async () => []))(),
+  );
+  if (list === null) continue;
   if (list.some(({ text }) => text === "")) throw new Error(`${tool.id}: an example is missing`);
   const wrong: string[] = [];
   for (const { name, text, sender, expected } of list) {

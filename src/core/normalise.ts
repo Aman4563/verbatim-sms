@@ -53,15 +53,19 @@ export function accountDigits(text: string): string {
   return /^[\s-]*(?:[x*•#]{2}|x(?!\p{L}))/iu.test(after) ? "" : digits;
 }
 
-/** Write apostrophes, quotes and dashes in one way, and drop invisible characters. */
+/** Write apostrophes, quotes, dashes and "and" in one way, and drop invisible characters. */
 function plainName(text: string): string {
-  return text
-    .normalize("NFC")
-    .replace(INVISIBLE, "")
-    .replace(/[\u2018\u2019\u201b\u02bc\u2032\uff07`\u00b4]/g, "'")
-    .replace(/[\u201c\u201d\u201f\u2033\uff02]/g, '"')
-    .replace(/[\p{Pd}\u2212]/gu, "-")
-    .toLowerCase();
+  return (
+    text
+      .normalize("NFC")
+      .replace(INVISIBLE, "")
+      .replace(/[\u2018\u2019\u201b\u02bc\u2032\uff07`\u00b4]/g, "'")
+      .replace(/[\u201c\u201d\u201f\u2033\uff02]/g, '"')
+      .replace(/[\p{Pd}\u2212]/gu, "-")
+      .toLowerCase()
+      // Only a word of its own between two others: not the end of "Anand", and not a lone "and".
+      .replace(/(?<=\S\s+)and(?=\s+\S)/g, "&")
+  );
 }
 
 /** Drop punctuation and symbols around a name. Letters, digits and Hindi vowel signs stay. */
@@ -69,14 +73,17 @@ function trimName(text: string): string {
   return text.replace(/^[\s\p{P}\p{S}]+|[\s\p{P}\p{S}]+$/gu, "");
 }
 
-/** Two names are the same if their keys are: case, spacing and outer punctuation don't count. */
+/**
+ * Two names are the same if their keys are: case, spacing and outer punctuation don't count, and "and" is the
+ * same as "&".
+ */
 export function nameKey(text: string): string {
   return trimName(plainName(text)).replace(/\s+/g, "");
 }
 
 /** The words of a name, in the form that `nameKey` compares. */
 export function nameWords(text: string): string[] {
-  return text
+  return plainName(text)
     .split(/\s+/)
     .map(nameKey)
     .filter((word) => word !== "");

@@ -17,11 +17,13 @@ import { credit, debit, nothing, type Slot } from "../src/messages/slots.ts";
 import { type Named, SHOPS } from "../src/messages/values.ts";
 
 const messages = build(DEV_FAMILIES, DEV_SEED);
-/** Latin names of shops, with their names in Hindi letters. */
+/** Every accepted Latin form of a shop, with its name in Hindi letters. */
 const BRANDS = new Map<string, string>(
   Object.values(SHOPS)
     .flatMap((group): Named[] => [...group.shops])
-    .map((shop) => [shop.name, (shop.hi ?? "").normalize("NFC")]),
+    .flatMap(({ name, hi = "", also = [] }) =>
+      [name, ...also].map((form): [string, string] => [form, hi.normalize("NFC")]),
+    ),
 );
 const count = <T>(items: T[], test: (item: T) => boolean) => items.filter(test).length;
 
@@ -56,7 +58,7 @@ describe("rebuild is identical", () => {
   });
 
   test("each row says how it was made", () => {
-    for (const { origin } of messages) expect(origin).toBe(`generator 4, seed ${DEV_SEED}`);
+    for (const { origin } of messages) expect(origin).toBe(`generator 5, seed ${DEV_SEED}`);
   });
 });
 
@@ -194,11 +196,31 @@ describe("names in Hindi letters", () => {
   const [shop] = build([{ ...example, template: "{shop.hi} {amount} {acct.4}" }], 1);
   const [person] = build([{ ...example, template: "{person.hi} {amount} {acct.4}" }], 1);
 
-  test("a brand counts as written and by its own Latin name", () => {
+  test("a brand counts as written and by its own Latin names", () => {
     const { counterparty = [], spans } = shop?.gold ?? {};
-    expect(counterparty).toHaveLength(2);
-    expect(BRANDS.get(counterparty[1] ?? "")).toBe(counterparty[0]);
+    const [written, ...latin] = counterparty;
+    expect(latin.length).toBeGreaterThan(0);
+    const all = [...BRANDS].filter(([, hi]) => hi === written).map(([form]) => form);
+    expect(latin).toEqual(all);
     expect(spans?.counterparty).toHaveLength(1);
+  });
+
+  test("the forms that the guide's rule gives, set apart from the code", () => {
+    const forms = messages
+      .filter(({ lang, gold }) => lang === "hi" && gold.counterparty.length > 1)
+      .map(({ gold }) => gold.counterparty.slice(1).join(" / "));
+    expect(forms).toEqual([
+      "Anand Medical and General",
+      "Trends",
+      "More Supermarket / More",
+      "Indian Oil / IndianOil",
+      "Highway Star Fuels",
+      "BESCOM",
+      "MSEDCL",
+      "Jio Fiber / JioFiber",
+      "Airtel Postpaid / Airtel",
+      "Indane Gas / Indane",
+    ]);
   });
 
   test("a person counts only as written", () => {

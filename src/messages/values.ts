@@ -9,6 +9,11 @@ export interface Named {
   name: string;
   /** How it is written in Hindi. */
   hi?: string;
+  /**
+   * Other Latin forms of a brand that count if a message writes it in Hindi letters. See "Accepted Latin
+   * names" in docs/LABEL_GUIDE.md. Forms that differ only in capitals or "and" aren't listed: scoring ignores both.
+   */
+  also?: readonly string[];
 }
 
 export interface Bank {
@@ -90,8 +95,12 @@ const rupees = (min: number, max: number, step = 1): Money => ({
   step: step * 100,
 });
 
-const named = (...pairs: [name: string, hi?: string][]): Named[] =>
-  pairs.map(([name, hi]) => (hi === undefined ? { name } : { name, hi }));
+const named = (...items: [name: string, hi?: string, ...also: string[]][]): Named[] =>
+  items.map(([name, hi, ...also]) => ({
+    name,
+    ...(hi === undefined ? {} : { hi }),
+    ...(also.length === 0 ? {} : { also }),
+  }));
 
 /** Who is paid, with amounts that fit. */
 export const SHOPS = {
@@ -100,8 +109,8 @@ export const SHOPS = {
     shops: named(
       ["Swiggy", "स्विगी"],
       ["Zomato", "जोमैटो"],
-      ["Domino's Pizza", "डोमिनोज पिज्जा"],
-      ["Cafe Coffee Day", "कैफे कॉफी डे"],
+      ["Domino's Pizza", "डोमिनोज पिज्जा", "Domino's"],
+      ["Cafe Coffee Day", "कैफे कॉफी डे", "Café Coffee Day"],
       ["Haldiram's", "हल्दीराम"],
       ["Annapurna Tiffin Centre", "अन्नपूर्णा टिफिन सेंटर"],
       ["Green Chilli Restaurant", "ग्रीन चिली रेस्टोरेंट"],
@@ -140,7 +149,7 @@ export const SHOPS = {
     shops: named(
       ["IRCTC", "आईआरसीटीसी"],
       ["Uber", "उबर"],
-      ["Ola Cabs", "ओला कैब्स"],
+      ["Ola Cabs", "ओला कैब्स", "Ola"],
       ["MakeMyTrip", "मेकमायट्रिप"],
       ["redBus", "रेडबस"],
       ["IndiGo", "इंडिगो"],
@@ -149,13 +158,13 @@ export const SHOPS = {
   counter: {
     money: rupees(110, 6200, 0.01),
     shops: named(
-      ["Indian Oil", "इंडियन ऑयल"],
+      ["Indian Oil", "इंडियन ऑयल", "IndianOil"],
       ["Apollo Pharmacy", "अपोलो फार्मेसी"],
       ["Highway Star Fuels", "हाईवे स्टार फ्यूल्स"],
       ["Trends", "ट्रेंड्स"],
       ["Anand Medical and General", "आनंद मेडिकल एंड जनरल"],
       ["PVR Inox", "पीवीआर आइनॉक्स"],
-      ["More Supermarket", "मोर सुपरमार्केट"],
+      ["More Supermarket", "मोर सुपरमार्केट", "More"],
     ),
   },
   bill: {
@@ -164,10 +173,10 @@ export const SHOPS = {
       ["Tata Power", "टाटा पावर"],
       ["BESCOM", "बेसकॉम"],
       ["MSEDCL", "एमएसईडीसीएल"],
-      ["Airtel Postpaid", "एयरटेल पोस्टपेड"],
-      ["Indane Gas", "इंडेन गैस"],
-      ["ACT Fibernet", "एसीटी फाइबरनेट"],
-      ["Jio Fiber", "जियो फाइबर"],
+      ["Airtel Postpaid", "एयरटेल पोस्टपेड", "Airtel"],
+      ["Indane Gas", "इंडेन गैस", "Indane"],
+      ["ACT Fibernet", "एसीटी फाइबरनेट", "ACT"],
+      ["Jio Fiber", "जियो फाइबर", "JioFiber"],
     ),
   },
   // Electricity and gas suppliers, which use a consumer number.
@@ -187,7 +196,7 @@ export const SHOPS = {
       ["Netflix", "नेटफ्लिक्स"],
       ["Spotify", "स्पॉटिफाई"],
       ["JioHotstar", "जियोहॉटस्टार"],
-      ["YouTube Premium", "यूट्यूब प्रीमियम"],
+      ["YouTube Premium", "यूट्यूब प्रीमियम", "YouTube"],
       ["Sony LIV", "सोनी लिव"],
       ["Audible", "ऑडिबल"],
     ),

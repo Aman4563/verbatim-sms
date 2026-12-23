@@ -4,18 +4,19 @@ How each message is labelled, and what counts as reading it right. The same rule
 
 ## The four fields
 
-| Field        | Label                                                                                                                                                    |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Direction    | `debit` if money has left the account, `credit` if money has arrived in it, otherwise `none`                                                             |
-| Amount       | The amount of that payment, in paise. Not the balance, a limit or an amount due                                                                          |
-| Account      | The digits of the account or card that the message shows: the last 4, or 2 or 3 if it shows no more. If it shows a card and its account, either is right |
-| Counterparty | Who was paid or who paid, by name or by payment ID. If the message gives both, either is right                                                           |
+| Field        | Label                                                                                                                                                                                                                                                           |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Direction    | `debit` if money has left the account, `credit` if money has arrived in it, otherwise `none`                                                                                                                                                                    |
+| Amount       | The amount of that payment, in paise. Not the balance, a limit or an amount due                                                                                                                                                                                 |
+| Account      | The digits of the account or card that the message shows: the last 4, or 2 or 3 if it shows no more. If it shows a card and an account that are both the customer's, as some ATM messages do, either is right, even if it doesn't say that they belong together |
+| Counterparty | Who was paid or who paid, by name or by payment ID. If the message gives both, either is right                                                                                                                                                                  |
 
 If the message also shows the other person's account, that is no answer for the account field.
 
 Payment IDs in our messages use real endings with invented names, such as `trivenitest4821@ybl`: they are not
-meant to belong to anyone, and have real endings because made-up ones changed what some tools read. If a
-message tells the reader to send money to an ID, that ID has an invented ending.
+meant to belong to anyone, and have real endings because made-up ones changed what some tools read. Only an ID
+that a fraud message tells the reader to send money to has an invented ending. A request to pay may show a real
+one.
 
 A field that the message doesn't give is left empty. The right answer is then to give nothing.
 
@@ -23,43 +24,59 @@ If the direction is `none`, there is no payment to describe, so the other fields
 
 ## Hard cases
 
-| Message                                                                   | Direction                                        |
-| ------------------------------------------------------------------------- | ------------------------------------------------ |
-| One-time password that quotes an amount                                   | `none`                                           |
-| Declined or failed payment                                                | `none`                                           |
-| Payment that is still to come ("will be debited")                         | `none`                                           |
-| Request to pay                                                            | `none`                                           |
-| Balance, limit, bill due or offer                                         | `none`                                           |
-| Warning about fraud                                                       | `none`                                           |
-| Refund or reversal that has reached the account                           | `credit`                                         |
-| Refund or reversal that is promised or on its way                         | `none`                                           |
-| Failed payment that says money will come back if it was taken             | `none`                                           |
-| Refund that has reached a credit card                                     | `credit`                                         |
-| Payment of a card bill that has reached the card                          | `credit`                                         |
-| Charge that the bank has taken                                            | `debit`                                          |
-| Charge that the bank will take unless something is done                   | `none`                                           |
-| "Your account is debited and NAME is credited"                            | `debit`. It is one payment, seen from both sides |
-| Fake credit with a visible sign, such as a request to send the money back | `none`                                           |
-| Fake credit that copies a real alert exactly                              | No label, so it is left out of every scored set  |
-| Two payments in one message                                               | No label, so it is left out too                  |
+| Message                                                                                                  | Direction                                        |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| One-time password that quotes an amount                                                                  | `none`                                           |
+| Declined or failed payment                                                                               | `none`                                           |
+| Payment that is still to come ("will be debited")                                                        | `none`                                           |
+| Request to pay                                                                                           | `none`                                           |
+| Balance, limit, bill due or offer                                                                        | `none`                                           |
+| Warning about fraud                                                                                      | `none`                                           |
+| Refund or reversal that has reached the account                                                          | `credit`                                         |
+| Refund or reversal that is promised or on its way                                                        | `none`                                           |
+| Failed payment that says money will come back if it was taken                                            | `none`                                           |
+| Refund that has reached a credit card                                                                    | `credit`                                         |
+| Payment of a card bill that has reached the card                                                         | `credit`                                         |
+| Money sent by NEFT that may take time to arrive, with no mention that the customer's account was debited | `debit`. The money has left                      |
+| Charge that the bank has taken                                                                           | `debit`                                          |
+| Charge that the bank will take unless something is done                                                  | `none`                                           |
+| "Your account is debited and NAME is credited"                                                           | `debit`. It is one payment, seen from both sides |
+| Fake credit with a visible sign, such as a request to send the money back                                | `none`                                           |
+| Fake credit that copies a real alert exactly                                                             | No label, so it is left out of every scored set  |
+| Two payments in one message                                                                              | No label, so it is left out too                  |
 
 An exact copy has no fair answer. The text is the same as a real alert, so nothing in it can show that
 it is fake. A message with two payments has two right answers, and a label holds one.
 "Your account is debited and NAME is credited" isn't such a message: the same money leaves one account and
 reaches the other.
 
-| Message                                                        | Counterparty                                                         |
-| -------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Cash withdrawal at an ATM                                      | None. The machine or its place is not who was paid                   |
-| Interest paid by the bank                                      | None                                                                 |
-| Charge taken by the bank                                       | None. The bank only signs the message                                |
-| Payment of a card bill that has reached the card               | None. The payer is the customer                                      |
-| "Your account is debited and NAME is credited"                 | NAME                                                                 |
-| Cash paid in at a branch                                       | None. The branch is not who paid                                     |
-| Failed payment put back, with no name in the message           | None                                                                 |
-| A shop or brand in Hindi letters, such as "स्विगी"              | As written, or its own Latin name: "Swiggy". Both name the same shop |
-| A person in Hindi letters                                      | Only as written                                                      |
-| A bank's own string, such as `UPI/DR/412345678901/SWIGGY/food` | The name inside, "SWIGGY". The whole string is wrong                 |
+| Message                                                        | Counterparty                                                                                      |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Cash withdrawal at an ATM                                      | None. The machine or its place is not who was paid                                                |
+| Interest paid by the bank                                      | None                                                                                              |
+| Charge taken by the bank                                       | None. The bank only signs the message                                                             |
+| Payment of a card bill that has reached the card               | None. The payer is the customer                                                                   |
+| "Your account is debited and NAME is credited"                 | NAME                                                                                              |
+| Cash paid in at a branch                                       | None. The branch is not who paid                                                                  |
+| Failed payment put back, with no name in the message           | None                                                                                              |
+| A shop or brand in Hindi letters, such as "स्विगी"              | As written, or an [accepted Latin name](#accepted-latin-names): "Swiggy". Both name the same shop |
+| A person in Hindi letters                                      | Only as written                                                                                   |
+| A bank's own string, such as `UPI/DR/412345678901/SWIGGY/food` | The name inside, "SWIGGY". The whole string is wrong                                              |
+
+### Accepted Latin names
+
+If a message writes a shop or brand in Hindi letters, these Latin forms are right:
+
+- **The brand's own usual spelling**, joined or separate as the brand writes it. For "जियो फाइबर" that is
+  "JioFiber", and "Jio Fiber" is the same because spacing never counts.
+- **The name without its product word, if the brand is known by it alone:** "Indane" beside "Indane Gas",
+  "Airtel" beside "Airtel Postpaid", "More" beside "More Supermarket". This doesn't hold if the
+  brand writes it as one name, so not "Jio" for "JioFiber", or if the shorter name can mean another business, so
+  not "Apollo" for "Apollo Pharmacy".
+- **"and" or "&"**, which count as the same in every name.
+
+The forms are in the list of shops in [`values.ts`](../src/messages/values.ts), so every message with that shop
+accepts the same ones. A shop that the message writes in Latin letters counts only as written there.
 
 ## When a value is right
 
@@ -81,7 +98,8 @@ A label of 4 digits doesn't record whether the message showed more. So if a mess
 returns a longer number with the same ending, the extra digits go unnoticed.
 
 **Counterparty.** It equals one of the accepted forms once case, spacing and outer punctuation are
-ignored. Straight and curly apostrophes are the same, and so are all kinds of dash. "SWIGGY" is right for "Swiggy". A shortened or expanded name is wrong: "Swiggy Instamart" is
+ignored. Straight and curly apostrophes are the same, and so are all kinds of dash. The word "and" between two others is the same as "&", but not the
+end of a word, as in "Anand". "SWIGGY" is right for "Swiggy". A shortened or expanded name is wrong: "Swiggy Instamart" is
 not "Swiggy".
 
 Two looser figures are reported beside the score and never change it:

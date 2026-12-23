@@ -50,8 +50,8 @@ Boring Road = बोरिंग रोड`;
 const SHOPS_HERE = `
 Swiggy = स्विगी
 Zomato = जोमैटो
-Domino's Pizza = डोमिनोज पिज्जा
-Cafe Coffee Day = कैफे कॉफी डे
+Domino's Pizza = डोमिनोज पिज्जा = Domino's
+Cafe Coffee Day = कैफे कॉफी डे = Café Coffee Day
 Haldiram's = हल्दीराम
 Annapurna Tiffin Centre = अन्नपूर्णा टिफिन सेंटर
 Green Chilli Restaurant = ग्रीन चिली रेस्टोरेंट
@@ -75,30 +75,30 @@ New Bharat Electricals = न्यू भारत इलेक्ट्रि�
 Roopkala Sarees = रूपकला साड़ीज
 IRCTC = आईआरसीटीसी
 Uber = उबर
-Ola Cabs = ओला कैब्स
+Ola Cabs = ओला कैब्स = Ola
 MakeMyTrip = मेकमायट्रिप
 redBus = रेडबस
 IndiGo = इंडिगो
-Indian Oil = इंडियन ऑयल
+Indian Oil = इंडियन ऑयल = IndianOil
 Apollo Pharmacy = अपोलो फार्मेसी
 Highway Star Fuels = हाईवे स्टार फ्यूल्स
 Trends = ट्रेंड्स
 Anand Medical and General = आनंद मेडिकल एंड जनरल
 PVR Inox = पीवीआर आइनॉक्स
-More Supermarket = मोर सुपरमार्केट
+More Supermarket = मोर सुपरमार्केट = More
 Tata Power = टाटा पावर
 BESCOM = बेसकॉम
 MSEDCL = एमएसईडीसीएल
 Torrent Power = टोरेंट पावर
 Mahanagar Gas = महानगर गैस
-Airtel Postpaid = एयरटेल पोस्टपेड
-Indane Gas = इंडेन गैस
-ACT Fibernet = एसीटी फाइबरनेट
-Jio Fiber = जियो फाइबर
+Airtel Postpaid = एयरटेल पोस्टपेड = Airtel
+Indane Gas = इंडेन गैस = Indane
+ACT Fibernet = एसीटी फाइबरनेट = ACT
+Jio Fiber = जियो फाइबर = JioFiber
 Netflix = नेटफ्लिक्स
 Spotify = स्पॉटिफाई
 JioHotstar = जियोहॉटस्टार
-YouTube Premium = यूट्यूब प्रीमियम
+YouTube Premium = यूट्यूब प्रीमियम = YouTube
 Sony LIV = सोनी लिव
 Audible = ऑडिबल
 Bajaj Finance = बजाज फाइनेंस
@@ -142,7 +142,9 @@ Yes Bank = यस बैंक`;
 const lines = (text: string) => new Set(text.normalize("NFC").trim().split("\n"));
 const written = (items: readonly Named[]) =>
   new Set(
-    items.map(({ name, hi }) => (hi === undefined ? name : `${name} = ${hi}`).normalize("NFC")),
+    items.map(({ name, hi, also = [] }) =>
+      [name, ...(hi === undefined ? [] : [hi]), ...also].join(" = ").normalize("NFC"),
+    ),
   );
 
 describe("every name is in the list kept apart", () => {

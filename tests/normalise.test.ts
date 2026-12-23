@@ -157,6 +157,10 @@ describe("nameKey", () => {
     ["a minus sign as a dash", "Coca\u2212Cola", "Coca\u2011Cola"],
     ["invisible characters", "\ufeffSwi\u200bggy\u00ad", "Swiggy"],
     ["non-breaking spaces", "Big\u00a0Bazaar", "Big Bazaar"],
+    ["and for &", "Anand Medical & General", "Anand Medical and General"],
+    ["AND in capitals", "MARKS AND SPENCER", "Marks & Spencer"],
+    ["& without spaces", "Marks&Spencer", "Marks and Spencer"],
+    ["two of them", "Salt & Pepper and Sons", "Salt and Pepper & Sons"],
     ["accents written two ways", "Cafe\u0301", "Caf\u00e9"],
   ])("ignores %s", (_, a, b) => {
     expect(nameKey(a)).toBe(nameKey(b));
@@ -168,11 +172,22 @@ describe("nameKey", () => {
     ["a longer name", "Swiggy Instamart", "Swiggy"],
     ["a name and its payment ID", "swiggy@examplebank", "Swiggy"],
     ["a final Hindi vowel sign", "गीता", "गीत"],
+    ["and inside a word", "Sandy Stores", "S&y Stores"],
+    ["and at the end of a word", "Band Baaja", "B& Baaja"],
+    ["a joined word and an &", "LandT Finance", "L&T Finance"],
+    ["a missing and", "Anand Medical General", "Anand Medical and General"],
+    ["another word for and", "Anand Medical plus General", "Anand Medical & General"],
   ])("keeps apart %s", (_, a, b) => {
     expect(nameKey(a)).not.toBe(nameKey(b));
   });
 
   test("is empty when nothing is left", () => {
     expect(nameKey(" - ")).toBe("");
+    expect(nameKey(" & ")).toBe("");
+  });
+
+  test('"and" alone is a word, not an empty answer', () => {
+    expect(nameKey("and")).toBe("and");
+    expect(nameKey("and Sons")).toBe("andsons");
   });
 });
