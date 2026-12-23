@@ -4,7 +4,7 @@ How each tool is connected, what we take its answers to mean, and what the code 
 answer are in the [label guide](LABEL_GUIDE.md).
 
 **There are no results yet.** Everything here was tested with the tools' own examples and a few small messages in
-[`tests`](../tests). The JavaScript tools have also read the public messages once, to try out the program that runs
+[`tests`](../tests). The JavaScript tools have also read the public messages in a trial of the program that runs
 them. We looked at none of their answers, and changed no adapter, message or label after it.
 
 ## The JavaScript tools
