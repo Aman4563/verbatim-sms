@@ -66,9 +66,10 @@ const RULES: Record<string, RegExp> = {
 };
 
 const OUR_ID = /^[a-z]+test\d{4}@(?:ybl|okaxis|okhdfcbank|oksbi|okicici|paytm|ibl|axl|upi|apl)$/;
+const TO_PAY_ID = /^[a-z]+test\d{4}@example(?:bank|upi|pay)$/;
 
 function isInvented({ name, text }: Slot): boolean {
-  if (name.endsWith(".vpa")) return OUR_ID.test(text);
+  if (name.endsWith(".vpa")) return OUR_ID.test(text) || TO_PAY_ID.test(text);
   const [base = ""] = name.split(".");
   return LISTS[base]?.has(text.toLowerCase()) ?? RULES[base]?.test(plainDigits(text)) ?? false;
 }
@@ -114,11 +115,27 @@ describe("values are invented", () => {
     expect([...endings].sort()).toEqual([...ID_ENDINGS].sort());
   });
 
+  test("an ID that a message asks the reader to pay always has an invented ending", () => {
+    // These families were picked by reading. Nobody should be able to pay a stranger because of our text.
+    const asking = ["en-collect", "en-fake-credit", "hg-collect"];
+    const found = new Set<string>();
+    for (const { family, message, slots } of rows) {
+      for (const { text } of slots.filter(({ name }) => name.endsWith(".vpa"))) {
+        const asks = asking.includes(family.id);
+        expect(text, message.id).toMatch(asks ? TO_PAY_ID : OUR_ID);
+        // An ID in any other message without a payment has to be read, and added above if it fits.
+        expect(message.gold.direction === "none", message.id).toBe(asks);
+        if (asks) found.add(family.id);
+      }
+    }
+    expect([...found].sort()).toEqual(asking);
+  });
+
   test("the name of a link hints at no payment, refund or advertisement", () => {
-    expect(LINKS).toEqual(["account-check", "gift-desk", "kyc-update"]);
+    expect(LINKS).toEqual(["account-check", "service-desk", "kyc-update"]);
     for (const name of LINKS) {
       expect(name).not.toMatch(
-        /pay|refund|cash|credit|debit|money|claim|reward|offer|win|prize|deal/,
+        /pay|refund|cash|credit|debit|money|claim|reward|gift|offer|win|prize|deal/,
       );
     }
   });
@@ -326,13 +343,8 @@ describe("fraud names nobody", () => {
     ...shops.flatMap((shop) => [shop.name, ...(shop.hi ? [shop.hi] : [])]),
     ...apps,
   ].map((name) => name.toLowerCase());
-  // The ending of an invented payment ID may be a company's. Everything else in a message counts.
-  const ending = new RegExp(`(?<=test\\d{4})@(?:${ID_ENDINGS.join("|")})(?![\\p{L}\\p{N}])`, "gu");
   const namesSomeone = (text: string) => {
-    const padded = ` ${text
-      .replace(ending, " ")
-      .toLowerCase()
-      .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")} `;
+    const padded = ` ${text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")} `;
     return names.some((name) => padded.includes(` ${name.replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")} `));
   };
   const fraud = rows.filter(({ message }) =>
@@ -352,7 +364,7 @@ describe("fraud names nobody", () => {
     expect(namesSomeone("Pay swiggy, now")).toBe(true);
     expect(namesSomeone("Open MobiKwik now")).toBe(true);
     expect(namesSomeone("Open Paytm now")).toBe(true);
-    expect(namesSomeone("Send it to swiggytest4821@paytm")).toBe(false);
+    expect(namesSomeone("Send it to somebodytest4821@paytm")).toBe(true);
     expect(namesSomeone("पेटीएम खोलें")).toBe(true);
     expect(namesSomeone("भारतीय स्टेट बैंक से")).toBe(true);
   });
