@@ -96,6 +96,8 @@ test("a tool that hangs is stopped, not left running", async () => {
 
 test("messages wait for their turn", async () => {
   const tool = bad("hates-company", 2000);
+  // The worker must be there already, or each message could start one for itself.
+  await tool.read(toolInput(message("")));
   const all = ["a", "b", "c"].map((text) => tool.read(toolInput(message(text))));
   for (const reading of await Promise.all(all)) expect(reading.failed).toBeUndefined();
 });
