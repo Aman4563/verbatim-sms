@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { type Finding, scanPrivacy } from "../scripts/privacy-scan.ts";
+import { type Finding, problemsIn, scanPrivacy } from "../scripts/privacy-scan.ts";
 
 // Values that must be flagged are joined from parts, so that this file passes the scan itself.
 const join = (...parts: string[]) => parts.join("");
@@ -201,5 +201,24 @@ describe("privacy scan", () => {
       { pattern: "card", line: 4 },
     ]);
     expect(JSON.stringify(found)).not.toMatch(/\d{3}|okbank/);
+  });
+});
+
+describe("the one placeholder in a tool's file", () => {
+  const packed = "src/tools/vendor/indian-bank-sms-parser.js";
+  const note = `from VPA ${join("name", "@bank")} (UPI`;
+  test("passes there, and only there", () => {
+    expect(problemsIn({ path: packed, text: note })).toEqual([]);
+    for (const path of ["src/tools/vendor/smsledger.js", "src/tools/naive.ts", "README.md"])
+      expect(problemsIn({ path, text: note })).toEqual([`${path}:1: payment-id`]);
+  });
+  test.each([
+    `from VPA ${join("asha", "@okbank")} (UPI`,
+    `from VPA ${join("my.name", "@bank")} (UPI`,
+    `to ${join("name", "@bank")} (UPI`,
+    join("name", "@mail.co.in"),
+    MOBILE,
+  ])("anything else in that file is still found (%#)", (text) => {
+    expect(problemsIn({ path: packed, text: `${note}\n${text}` })).toHaveLength(1);
   });
 });

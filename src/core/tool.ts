@@ -1,5 +1,5 @@
 /** What a tool is given, and what it must be. */
-import type { Message, Reading } from "./types.ts";
+import type { Field, Message, Reading } from "./types.ts";
 
 declare const madeByToolInput: unique symbol;
 
@@ -16,7 +16,46 @@ export interface ToolInput {
 }
 
 /** An adapter around somebody's tool. */
-export type Tool = (input: ToolInput) => Reading | Promise<Reading>;
+export interface Tool {
+  /** A short name for files and tables. */
+  id: string;
+  label: string;
+  /** Its own version number and the start of the pinned revision. */
+  version: string;
+  licence: string;
+  /** Whether we may put it in a web page and it runs there. */
+  hostable: boolean;
+  /** Whether a phone could load it: 65 MB at most. */
+  phoneSized: boolean;
+  /** The fields that it can report. The others never count as right. */
+  offered: Field[];
+  /** Whether its documentation says that it reads Hindi. */
+  claimsHindi: boolean;
+  read(input: ToolInput): Reading | Promise<Reading>;
+}
+
+/** What is recorded when a tool gives no answer. */
+export function failedReading({ offered }: Pick<Tool, "offered">, reason: string): Reading {
+  const nothing = { amountPaise: null, accountTail: null, counterparty: null };
+  return { direction: "none", ...nothing, offered, failed: reason };
+}
+
+/**
+ * The kind of an error, such as "TypeError". Its message is left out, because it may quote the text that the
+ * tool was reading.
+ */
+export const threw = (error: unknown): string =>
+  `threw ${error instanceof Error ? error.name : typeof error}`;
+
+/** Read, and record it as a failure if the tool throws or returns nothing. */
+export async function readOrFail(tool: Tool, input: ToolInput): Promise<Reading> {
+  try {
+    const reading: Reading | null | undefined = await tool.read(input);
+    return reading ?? failedReading(tool, "gave no reading");
+  } catch (error) {
+    return failedReading(tool, threw(error));
+  }
+}
 
 /** What a tool made of a message. Every report shows both, because a sender can hint at the answer. */
 export interface BothReadings {
@@ -29,10 +68,13 @@ export function toolInput(message: Message, { withSender = true } = {}): ToolInp
   return Object.freeze({ sender: withSender ? sender : null, text }) as ToolInput;
 }
 
-/** The only way that a runner should call a tool, so that neither reading is left out. */
+/**
+ * The only way that a runner should call a tool, so that neither reading is left out. A tool that throws
+ * doesn't stop the run. To stop one that hangs, pass it through `guarded` first.
+ */
 export async function readBothWays(tool: Tool, message: Message): Promise<BothReadings> {
   return {
-    withSender: await tool(toolInput(message)),
-    withoutSender: await tool(toolInput(message, { withSender: false })),
+    withSender: await readOrFail(tool, toolInput(message)),
+    withoutSender: await readOrFail(tool, toolInput(message, { withSender: false })),
   };
 }

@@ -54,6 +54,35 @@ The 72 wordings count as 46 independent ones. English and Hinglish together have
 
 Some wordings say the same in two or three languages, or nearly so, and intervals count those once.
 
+## The tools
+
+Four open JavaScript tools are connected:
+[transaction-sms-parser](https://github.com/saurabhgupta050890/transaction-sms-parser),
+[omoi-sms-parser](https://github.com/abhirajsinha/omoi-sms-parser),
+[indian-bank-sms-parser](https://github.com/harshsingh-io/indian-bank-sms-parser) and
+[smsledger](https://github.com/safwanpp/smsledger). All run in a browser. They have been tried on their own
+examples and on small messages in our tests. No tool has been run on the messages in `data/dev.jsonl`.
+
+[How the tools are run](docs/method.md) says what each answer is taken to mean, which banks a tool knows, and
+whether our invented values are fair to it. A message that a tool can't read counts as "no payment".
+
+To show what little effort gets, this is measured too, in full:
+
+```ts
+export function readNaively(text: string): Reading {
+  const find = (pattern: RegExp) => pattern.exec(text)?.[1] ?? null;
+  const out = find(/\b(debited|spent|sent|paid|withdrawn)\b/i);
+  const into = find(/\b(credited|received|refunded|deposited)\b/i);
+  return {
+    direction: out ? "debit" : into ? "credit" : "none",
+    amountPaise: rupeesToPaise(find(/(?:rs\.?|inr|₹)\s*(\d[\d,]*(?:\.\d{1,2})?)/i)),
+    accountTail: find(/(?:a\/c|acct?|account|card)(?: no\.?)?[\s:]*[x*]*(\d{2,4})\b/i),
+    counterparty: find(/\b(?:to|at|from)\s+(?!a\/c|your)([\w@.&' -]+?)(?=\s+on\b|[.,;(\n]|$)/i),
+    offered: [...FIELDS],
+  };
+}
+```
+
 ## What it can't show
 
 All messages in the benchmark are invented. The scores will not say how a tool does on a real inbox.

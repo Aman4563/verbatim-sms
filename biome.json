@@ -5,6 +5,9 @@
     "clientKind": "git",
     "useIgnoreFile": true
   },
+  "files": {
+    "includes": ["**", "!src/tools/vendor/*.js"]
+  },
   "formatter": {
     "indentStyle": "space",
     "lineWidth": 100

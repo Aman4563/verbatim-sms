@@ -55,8 +55,16 @@ An outside checker who should not see the labels gets `npm run label-sheet`: a s
 
 ## Connecting a tool
 
-A tool gets a `ToolInput`, which holds the sender and the text and nothing else. Make it with `toolInput`
-from `src/core/tool.ts`. A runner calls the tool through `readBothWays`, with and without the sender.
+A tool is a `Tool` from `src/core/tool.ts`, listed in `src/tools/registry.ts`. Its `read` gets a `ToolInput`, which
+holds the sender and the text and nothing else. A runner calls it through `readBothWays`, with and without the
+sender. Wrap the tool in `guarded` from `src/tools/guard.ts` first, so that a hang can't stop the run.
+
+`npm run vendor-tools` packs the JavaScript tools from their pinned revisions. Never edit a file in
+`src/tools/vendor` that ends in `.js`. `npm run tool-examples` runs the tools on the examples in their own files. Both
+download from GitHub once and keep the files in `.cache/`.
+
+**Never run a tool on our messages to try something.** Test an adapter with the tool's documented examples and small
+messages of your own. Write down in [docs/method.md](docs/method.md) what each answer is taken to mean.
 
 Pass on what the tool returns, even if it looks wrong. Scoring marks a value that can't be used as
 wrong and adds a note, so it never stops a run.

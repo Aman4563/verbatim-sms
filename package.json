@@ -19,14 +19,18 @@
     "dev-set": "node scripts/dev-set.ts",
     "check": "node --disable-warning=ExperimentalWarning scripts/check.ts",
     "label-sheet": "node scripts/label-sheet.ts",
-    "copy-check": "node scripts/copy-check.ts"
+    "copy-check": "node scripts/copy-check.ts",
+    "vendor-tools": "node scripts/vendor-tools.ts",
+    "tool-examples": "node scripts/tool-examples.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
     "fast-check": "5.0.1",
+    "rolldown": "1.5.1",
     "typescript": "7.1.2",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
   }
 }
