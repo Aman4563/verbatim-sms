@@ -1,10 +1,10 @@
 /**
- * What may be published about a tool's run on other people's messages: the row's ID and whether each field
- * was right. No text, no value that a tool gave, and no hash of our own. The IDs are the publishers'. Those of
+ * What may be published about a tool's run on other people's messages, and is about ours: the row's ID and
+ * whether each field was right. No text, no value that a tool gave, and no hash of our own. The IDs are the publishers'. Those of
  * the scam messages are the start of a hash of the text, which leads to a text only for somebody who has it.
  */
 import { type FieldResult, scoreMessage } from "../core/score.ts";
-import { FIELDS, type Field, type Reading } from "../core/types.ts";
+import { FIELDS, type Field, type Message, type Reading } from "../core/types.ts";
 import { SETS, type SetName } from "./load.ts";
 import { type OutsideMessage, publishedGold } from "./map.ts";
 
@@ -21,15 +21,29 @@ export interface Outcome {
   fields: Partial<Record<Field, FieldResult>>;
 }
 
+/** Our own sets have labels for every field. */
+const OWN_SETS = ["dev", "sealed"];
+
+/** The fields that a set can be scored on. */
+export function scoredFields(set: string): readonly Field[] {
+  if (Object.hasOwn(SETS, set)) return SETS[set as SetName].fields;
+  if (OWN_SETS.includes(set)) return FIELDS;
+  throw new Error(`"${set}" is no set of messages`);
+}
+
+function labelOf(message: Message | OutsideMessage, label: Outcome["label"]) {
+  if (label === "guide") return message.gold;
+  if (!("published" in message)) throw new Error(`${message.id} has no published label`);
+  return publishedGold(message);
+}
+
 export function outcomeOf(
-  message: OutsideMessage,
+  message: Message | OutsideMessage,
   run: { tool: string; withSender: boolean; reading: Reading; label?: Outcome["label"] },
 ): Outcome {
-  if (!Object.hasOwn(SETS, message.split)) throw new Error(`${message.id} is in no outside set`);
-  const { fields } = SETS[message.split as SetName];
+  const fields = scoredFields(message.split);
   const { label = "guide" } = run;
-  const gold = label === "guide" ? message.gold : publishedGold(message);
-  const score = scoreMessage(gold, run.reading);
+  const score = scoreMessage(labelOf(message, label), run.reading);
   return {
     id: message.id,
     tool: run.tool,
