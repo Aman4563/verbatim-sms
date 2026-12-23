@@ -60,8 +60,8 @@ All messages in the benchmark are invented. The scores will not say how a tool d
 Phone numbers and links have made-up forms, which is less realistic.
 
 **Payment IDs use real endings with invented names**, such as `trivenitest4821@ybl`: they are not meant to
-belong to anyone. An ID that a message asks the reader to pay always has an invented ending, such as
-`@examplebank`. Before any tool ran on these messages, we tried the forms on the tools' own documented
+belong to anyone. If a message tells the reader to send money to an ID, that ID has an invented ending,
+such as `@examplebank`. Before any tool ran on these messages, we tried the forms on the tools' own documented
 examples. Made-up endings and some link names changed what some tools read, so we changed the forms for every
 tool alike. [The full reason](docs/provenance.md#payment-ids-and-link-names-changed-later) is on record.
 

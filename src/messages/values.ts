@@ -295,10 +295,13 @@ export const ID_ENDINGS = [
   "upi",
   "apl",
 ] as const;
-/** For an ID that a message asks the reader to pay, so that nobody can pay a stranger because of our text. */
+/** For an ID that a message tells the reader to send money to, so that nobody can pay a stranger that way. */
 export const INVENTED_ENDINGS = ["examplebank", "exampleupi", "examplepay"] as const;
-/** The kinds of message that ask the reader to pay the ID they show. */
-export const ASKS_TO_PAY: readonly string[] = ["collect-request", "fake-credit"];
+/**
+ * The kinds of message that tell the reader to send money to the ID they show. A request to pay doesn't: it
+ * is approved inside an app.
+ */
+export const SAYS_SEND_TO: readonly string[] = ["fake-credit"];
 export const HELPLINE = "1800 000 0000";
 /** A name must not hint at a payment, a refund or an advertisement. */
 export const LINKS = ["account-check", "service-desk", "kyc-update"] as const;

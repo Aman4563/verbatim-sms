@@ -3,11 +3,11 @@ import type { Gold, Lang, Message } from "../core/types.ts";
 import { randomFrom } from "./random.ts";
 import { credit, type Days, fillTemplate, makeScene, type Slot } from "./slots.ts";
 import {
-  ASKS_TO_PAY,
   BANKS,
   endingFor,
   type MoneyKind,
   NETWORKS,
+  SAYS_SEND_TO,
   type ShopGroup,
   UNNAMED_BANK,
   UNNAMED_SENDER,
@@ -57,7 +57,7 @@ export function fill(
     bank,
     money,
     days,
-    asksToPay: ASKS_TO_PAY.includes(family.kind),
+    saysSendTo: SAYS_SEND_TO.includes(family.kind),
   });
   const direction = family.gold === credit ? "credit" : "debit";
   const { text, slots } = fillTemplate(family.template, scene, direction);

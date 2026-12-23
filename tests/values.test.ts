@@ -66,10 +66,10 @@ const RULES: Record<string, RegExp> = {
 };
 
 const OUR_ID = /^[a-z]+test\d{4}@(?:ybl|okaxis|okhdfcbank|oksbi|okicici|paytm|ibl|axl|upi|apl)$/;
-const TO_PAY_ID = /^[a-z]+test\d{4}@example(?:bank|upi|pay)$/;
+const SEND_TO_ID = /^[a-z]+test\d{4}@example(?:bank|upi|pay)$/;
 
 function isInvented({ name, text }: Slot): boolean {
-  if (name.endsWith(".vpa")) return OUR_ID.test(text) || TO_PAY_ID.test(text);
+  if (name.endsWith(".vpa")) return OUR_ID.test(text) || SEND_TO_ID.test(text);
   const [base = ""] = name.split(".");
   return LISTS[base]?.has(text.toLowerCase()) ?? RULES[base]?.test(plainDigits(text)) ?? false;
 }
@@ -115,20 +115,23 @@ describe("values are invented", () => {
     expect([...endings].sort()).toEqual([...ID_ENDINGS].sort());
   });
 
-  test("an ID that a message asks the reader to pay always has an invented ending", () => {
+  test("an ID has an invented ending if the message tells the reader to send money to it", () => {
     // These families were picked by reading. Nobody should be able to pay a stranger because of our text.
-    const asking = ["en-collect", "en-fake-credit", "hg-collect"];
+    const telling = ["en-fake-credit"];
+    // A request to pay is approved inside an app, and tells nobody to send money to an address.
+    const requests = ["en-collect", "hg-collect"];
     const found = new Set<string>();
     for (const { family, message, slots } of rows) {
       for (const { text } of slots.filter(({ name }) => name.endsWith(".vpa"))) {
-        const asks = asking.includes(family.id);
-        expect(text, message.id).toMatch(asks ? TO_PAY_ID : OUR_ID);
+        const tells = telling.includes(family.id);
+        expect(text, message.id).toMatch(tells ? SEND_TO_ID : OUR_ID);
         // An ID in any other message without a payment has to be read, and added above if it fits.
-        expect(message.gold.direction === "none", message.id).toBe(asks);
-        if (asks) found.add(family.id);
+        const isRead = tells || requests.includes(family.id);
+        expect(message.gold.direction === "none", message.id).toBe(isRead);
+        if (isRead) found.add(family.id);
       }
     }
-    expect([...found].sort()).toEqual(asking);
+    expect([...found].sort()).toEqual([...telling, ...requests].sort());
   });
 
   test("the name of a link hints at no payment, refund or advertisement", () => {
