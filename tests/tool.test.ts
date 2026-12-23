@@ -41,6 +41,12 @@ test("the sender can be left out", () => {
   expect(toolInput(message, { withSender: false })).toEqual({ sender: null, text: message.text });
 });
 
+test("a message that came without a sender gives none, not an empty one", () => {
+  const [message] = messages;
+  if (message === undefined) throw new Error("no messages");
+  expect(toolInput({ ...message, sender: "" })).toEqual({ sender: null, text: message.text });
+});
+
 test("every message is read with and without its sender", async () => {
   const [message] = messages;
   if (message === undefined) throw new Error("no messages");

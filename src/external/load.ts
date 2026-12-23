@@ -1,0 +1,154 @@
+/**
+ * Messages that other people published. Their text is read from `.cache/`, where `npm run outside-sets` puts
+ * it, and is never part of this repository. A file whose SHA-256 differs from `data/sources.lock.json` is refused.
+ */
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import lock from "../../data/sources.lock.json" with { type: "json" };
+import { FIELDS, type Field } from "../core/types.ts";
+import {
+  type CorpusRow,
+  csvRows,
+  type Mapped,
+  mapCorpus,
+  mapPaisaParse,
+  mapScam,
+  type OutsideMessage,
+  type Reason,
+  type ScamRow,
+} from "./map.ts";
+import { rootsOf, type ToGroup } from "./roots.ts";
+import { translationOf } from "./translations.ts";
+
+export const SET_NAMES = [
+  "paisaparse-test",
+  "paisaparse-hard",
+  "paisaparse-warning",
+  "payment-corpus",
+  "scam-text",
+] as const;
+export type SetName = (typeof SET_NAMES)[number];
+
+interface SetInfo {
+  /** Its name in the lock file. */
+  source: string;
+  /** The path of the file in the publisher's repository. */
+  file: string;
+  /** The fields that its labels allow us to score. */
+  fields: readonly Field[];
+  read(file: string): Mapped[];
+}
+
+const jsonLines = (file: string): Mapped[] =>
+  file
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => mapPaisaParse(JSON.parse(line)));
+const PAISAPARSE = { source: "PaisaParse SMS", read: jsonLines };
+
+export const SETS: Record<SetName, SetInfo> = {
+  "paisaparse-test": { ...PAISAPARSE, file: "test.jsonl", fields: FIELDS },
+  "paisaparse-hard": { ...PAISAPARSE, file: "hard_test.jsonl", fields: FIELDS },
+  // It has no payments, so there is nothing but the direction to get right.
+  "paisaparse-warning": { ...PAISAPARSE, file: "warning_test.jsonl", fields: ["direction"] },
+  "payment-corpus": {
+    source: "Indian Payment SMS Corpus",
+    file: "data/indian-payment-sms-dataset.json",
+    fields: FIELDS,
+    read: (file) => (JSON.parse(file) as { rows: CorpusRow[] }).rows.map(mapCorpus),
+  },
+  // Its labels say "scam" or "safe" and nothing about payments, so only the scam rows are used.
+  "scam-text": {
+    source: "Indian Scam SMS",
+    file: "data/synthetic_audited.csv",
+    fields: ["direction"],
+    read: (file) =>
+      csvRows(file, ["row_id", "text", "label", "scam_type", "language"])
+        .filter(({ label }) => label === "scam")
+        .map((row) => mapScam(row as unknown as ScamRow)),
+  },
+};
+
+const CACHE = join(import.meta.dirname, "..", "..", ".cache", "outside");
+
+/** Where a file of a source is kept, where it comes from, and its pinned hash. */
+export function cachedFile(
+  source: string,
+  file: string,
+  cache = CACHE,
+): { path: string; address: string; sha256: string } {
+  const item = lock.sources.find(({ name }) => name === source);
+  const sha256 =
+    item && "files" in item ? item.files?.find(({ path }) => path === file)?.sha256 : undefined;
+  if (item === undefined || sha256 === undefined) {
+    throw new Error(`${file} of ${source} isn't in the lock file`);
+  }
+  const { hostname, pathname } = new URL(item.url);
+  const address =
+    hostname === "github.com"
+      ? `https://raw.githubusercontent.com${pathname}/${item.revision}/${file}`
+      : `${item.url}/resolve/${item.revision}/${file}`;
+  // Each source has a folder of its own.
+  const folder = source.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  return { path: join(cache, folder, basename(file)), address, sha256 };
+}
+
+/** The text of a file, if it is the pinned one. */
+export function readPinned(path: string, sha256: string): string {
+  if (!existsSync(path)) throw new Error(`${path} is missing: run "npm run outside-sets"`);
+  const data = readFileSync(path);
+  if (createHash("sha256").update(data).digest("hex") !== sha256) {
+    throw new Error(`${path} is not the pinned file`);
+  }
+  return data.toString("utf8");
+}
+
+export interface OutsideSet {
+  name: SetName;
+  /** How many rows the file has. For the scam messages, how many of them are scams. */
+  rows: number;
+  messages: OutsideMessage[];
+  leftOut: { id: string; reason: Reason }[];
+  /** Groups of like wording that held both payments and other messages, and so count as two roots. */
+  crossing: number;
+}
+
+type Ungrouped = Pick<OutsideMessage, "id" | "family" | "text" | "gold">;
+
+/** What decides the roots of a set. */
+export const toGroup = (name: SetName, messages: Ungrouped[]): ToGroup[] =>
+  messages.map((message) => ({
+    text: message.text,
+    payment: message.gold.direction !== "none",
+    translation: translationOf(name, message),
+  }));
+
+export function readSet(name: SetName, file: string): OutsideSet {
+  const { source, read } = SETS[name];
+  const mapped = read(file);
+  const kept = mapped.flatMap((row) => ("message" in row ? [row.message] : []));
+  const { roots, crossing } = rootsOf(name, toGroup(name, kept));
+  return {
+    name,
+    rows: mapped.length,
+    messages: kept.map((message, i) => ({
+      ...message,
+      split: name,
+      root: roots[i] ?? "",
+      origin: source,
+    })),
+    leftOut: mapped.flatMap((row) => ("message" in row ? [] : [row])),
+    crossing,
+  };
+}
+
+export function loadSet(name: SetName, cache?: string): OutsideSet {
+  const { source, file } = SETS[name];
+  const { path, sha256 } = cachedFile(source, file, cache);
+  return readSet(name, readPinned(path, sha256));
+}
+
+/** The messages of a set that can be scored. Only the fields in `SETS[name].fields` count. */
+export const loadExternal = (name: SetName, cache?: string): OutsideMessage[] =>
+  loadSet(name, cache).messages;

@@ -1,0 +1,107 @@
+/**
+ * Which messages of an outside set count as one in an interval. Only their texts decide it: never a label,
+ * a tool's answer or the publisher's own grouping. If in doubt, messages are put together, because that
+ * makes an interval wider.
+ *
+ * 1. Two messages share a wording if at least 60% of the longer one's words stand in the other in the same
+ *    order, after amounts, dates, links and names that we know are masked. Links chain: if A is like B and B
+ *    like C, all three count as one. Our own sets count as overlapping only from 85%.
+ * 2. No comparison of words can see a translation. Those were found by reading the messages side by side,
+ *    and are listed in `translations.ts`.
+ * 3. A root holds only payments or only other messages, because an interval draws the two apart.
+ */
+import { skeleton } from "../messages/overlap.ts";
+
+/** The share of the longer message's words that must stand in the other one, in order. */
+const SHARED = 0.6;
+
+const wordsOf = (text: string) => skeleton(text, []).split(" ");
+
+/** The length of the longest run of words, with gaps, that both have in the same order. */
+function inOrder(a: string[], b: string[]): number {
+  const row = new Array<number>(b.length + 1).fill(0);
+  for (const word of a) {
+    let diagonal = 0;
+    b.forEach((other, j) => {
+      const above = row[j + 1] ?? 0;
+      row[j + 1] = word === other ? diagonal + 1 : Math.max(above, row[j] ?? 0);
+      diagonal = above;
+    });
+  }
+  return row[b.length] ?? 0;
+}
+
+function alike(a: string[], b: string[], share: number): boolean {
+  // The small subtraction stops 6 of 10 words from failing for a rounding error.
+  const needed = share * Math.max(a.length, b.length) - 1e-9;
+  return Math.min(a.length, b.length) >= needed && inOrder(a, b) >= needed;
+}
+
+export const sameWording = (a: string, b: string): boolean => alike(wordsOf(a), wordsOf(b), SHARED);
+
+/** Groups that can be joined. A group is named by its lowest member. */
+function groups(size: number) {
+  const parent = Array.from({ length: size }, (_, i) => i);
+  const find = (i: number): number => {
+    let at = i;
+    while (parent[at] !== at) at = parent[at] ?? at;
+    parent[i] = at;
+    return at;
+  };
+  const join = (i: number, j: number) => {
+    const [a, b] = [find(i), find(j)];
+    parent[Math.max(a, b)] = Math.min(a, b);
+  };
+  return { find, join };
+}
+
+function joinByWording(texts: string[], share: number) {
+  const words = texts.map(wordsOf);
+  const { find, join } = groups(texts.length);
+  words.forEach((mine, i) => {
+    for (let j = 0; j < i; j += 1) {
+      if (find(i) !== find(j) && alike(mine, words[j] ?? [], share)) join(i, j);
+    }
+  });
+  return { find, join };
+}
+
+/** The group of each text by the first rule alone: the place of its earliest member. */
+export function groupByWording(texts: string[]): number[] {
+  const { find } = joinByWording(texts, SHARED);
+  return texts.map((_, i) => find(i));
+}
+
+export interface ToGroup {
+  text: string;
+  payment: boolean;
+  /** Messages with the same one are translations of each other. */
+  translation: string | null;
+}
+
+/** A root for each row, and how many groups held both payments and other messages, and so became two. */
+export function rootsOf(
+  set: string,
+  rows: ToGroup[],
+  share = SHARED,
+): { roots: string[]; crossing: number } {
+  const { find, join } = joinByWording(
+    rows.map(({ text }) => text),
+    share,
+  );
+  const seen = new Map<string, number>();
+  rows.forEach(({ translation }, i) => {
+    if (translation === null) return;
+    const other = seen.get(translation);
+    if (other === undefined) seen.set(translation, i);
+    else join(other, i);
+  });
+  const numbers = new Map<string, number>();
+  const roots = rows.map(({ payment }, i) => {
+    const key = `${find(i)} ${payment}`;
+    const number = numbers.get(key) ?? numbers.size + 1;
+    numbers.set(key, number);
+    return `${set}-${number}`;
+  });
+  return { roots, crossing: numbers.size - new Set(rows.map((_, i) => find(i))).size };
+}

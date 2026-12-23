@@ -2,7 +2,8 @@
 
 This page lists the licence and revision that each source stated when we read it on **2026-12-22**.
 At that point no dataset had been downloaded and no tool had been run, so the last column says what
-this project intends to publish. The same revisions are in
+this project intends to publish. The datasets were downloaded on **2026-12-23**, and the licences read again at the
+pinned revisions: [what each one says](outside-sets.md#licences). The same revisions are in
 [`data/sources.lock.json`](../data/sources.lock.json).
 
 ## Messages

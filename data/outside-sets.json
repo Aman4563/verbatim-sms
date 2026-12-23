@@ -1,0 +1,215 @@
+{
+  "paisaparse-test": {
+    "rows": 600,
+    "leftOut": {},
+    "messages": 600,
+    "payments": 227,
+    "families": 84,
+    "roots": {
+      "byWordingAlone": 84,
+      "all": 20,
+      "payments": 7,
+      "crossing": 1,
+      "ifHalfWereEnough": {
+        "all": 13,
+        "payments": 1
+      },
+      "largest": 55
+    },
+    "scored": ["direction", "amountPaise", "accountTail", "counterparty"],
+    "labelled": {
+      "direction": 227,
+      "amountPaise": 227,
+      "accountTail": 227,
+      "counterparty": 194
+    },
+    "languages": {
+      "en": 150,
+      "hi": 150,
+      "hinglish": 150,
+      "ta": 150
+    },
+    "withSender": 0,
+    "changes": {},
+    "informedBy": {}
+  },
+  "paisaparse-hard": {
+    "rows": 152,
+    "leftOut": {
+      "other-currency": ["hard-en-005"]
+    },
+    "messages": 151,
+    "payments": 65,
+    "families": 151,
+    "roots": {
+      "byWordingAlone": 151,
+      "all": 64,
+      "payments": 27,
+      "crossing": 0,
+      "ifHalfWereEnough": {
+        "all": 57,
+        "payments": 20
+      },
+      "largest": 4
+    },
+    "scored": ["direction", "amountPaise", "accountTail", "counterparty"],
+    "labelled": {
+      "direction": 65,
+      "amountPaise": 65,
+      "accountTail": 57,
+      "counterparty": 49
+    },
+    "languages": {
+      "en": 37,
+      "hi": 38,
+      "hinglish": 38,
+      "ta": 38
+    },
+    "withSender": 0,
+    "changes": {},
+    "informedBy": {}
+  },
+  "paisaparse-warning": {
+    "rows": 60,
+    "leftOut": {},
+    "messages": 60,
+    "payments": 0,
+    "families": 60,
+    "roots": {
+      "byWordingAlone": 60,
+      "all": 15,
+      "payments": 0,
+      "crossing": 0,
+      "ifHalfWereEnough": {
+        "all": 15,
+        "payments": 0
+      },
+      "largest": 4
+    },
+    "scored": ["direction"],
+    "labelled": {
+      "direction": 0,
+      "amountPaise": 0,
+      "accountTail": 0,
+      "counterparty": 0
+    },
+    "languages": {
+      "en": 15,
+      "hi": 15,
+      "hinglish": 15,
+      "ta": 15
+    },
+    "withSender": 0,
+    "changes": {},
+    "informedBy": {}
+  },
+  "payment-corpus": {
+    "rows": 172,
+    "leftOut": {
+      "label-against-guide": [
+        "wallet-cashback-032",
+        "no-amount-055",
+        "amount-over-cap-057",
+        "wallet-cashback-032-v1",
+        "wallet-cashback-032-v2",
+        "amount-over-cap-057-v1",
+        "amount-over-cap-057-v2"
+      ],
+      "guide-cannot-settle": [
+        "wallet-topup-033",
+        "mobile-recharge-052",
+        "personal-contact-054",
+        "wallet-topup-033-v1",
+        "wallet-topup-033-v2",
+        "mobile-recharge-052-v1",
+        "mobile-recharge-052-v2",
+        "personal-contact-054-v1",
+        "personal-contact-054-v2"
+      ]
+    },
+    "messages": 156,
+    "payments": 102,
+    "families": 52,
+    "roots": {
+      "byWordingAlone": 38,
+      "all": 38,
+      "payments": 20,
+      "crossing": 0,
+      "ifHalfWereEnough": {
+        "all": 25,
+        "payments": 11
+      },
+      "largest": 39
+    },
+    "scored": ["direction", "amountPaise", "accountTail", "counterparty"],
+    "labelled": {
+      "direction": 102,
+      "amountPaise": 102,
+      "accountTail": 87,
+      "counterparty": 72
+    },
+    "languages": {
+      "en": 156
+    },
+    "withSender": 153,
+    "changes": {
+      "whole-payment-id": 18,
+      "name-inside": 3,
+      "not-a-name": 9,
+      "reversal-is-credit": 6,
+      "line-breaks": 3
+    },
+    "informedBy": {
+      "omoi": 141,
+      "pennywise": 72,
+      "transaction-sms-parser": 3
+    }
+  },
+  "scam-text": {
+    "rows": 797,
+    "leftOut": {
+      "copies-an-alert": [
+        "e2866c10585a",
+        "745c6feeb761",
+        "c45b14ac1cce",
+        "d59ae578a1da",
+        "f6809249fd8b",
+        "901a91cc1b99",
+        "ad2f2007a2cc"
+      ]
+    },
+    "messages": 790,
+    "payments": 0,
+    "families": 50,
+    "roots": {
+      "byWordingAlone": 775,
+      "all": 775,
+      "payments": 0,
+      "crossing": 0,
+      "ifHalfWereEnough": {
+        "all": 725,
+        "payments": 0
+      },
+      "largest": 3
+    },
+    "scored": ["direction"],
+    "labelled": {
+      "direction": 0,
+      "amountPaise": 0,
+      "accountTail": 0,
+      "counterparty": 0
+    },
+    "languages": {
+      "bn-en": 68,
+      "en": 126,
+      "hi": 87,
+      "hinglish": 321,
+      "mr-en": 64,
+      "ta-en": 63,
+      "te-en": 61
+    },
+    "withSender": 0,
+    "changes": {},
+    "informedBy": {}
+  }
+}

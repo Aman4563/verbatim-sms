@@ -1,0 +1,27 @@
+{
+  "source": "FinnAI SLM Data v4",
+  "files": [
+    {
+      "path": "train.jsonl",
+      "sha256": "e1118d0c08ab5e192c3512e9c68dcaa279be66c6c51992d07d6e5e91782fef0e"
+    },
+    {
+      "path": "test_sms.jsonl",
+      "sha256": "8fe22a69c477b027bc779459893fe3c071bd44ab7398d975a9793a25c8536db0"
+    }
+  ],
+  "counts": {
+    "trainMessages": 20000,
+    "testMessages": 2028,
+    "testMessagesWithTemplateInTrain": 1486,
+    "testTemplates": 53,
+    "testTemplatesInTrain": 19,
+    "testMessagesWithSplitKeyInTrain": 0,
+    "testMessagesWithSameTextInTrain": 5,
+    "testMessagesWithSameWordingInTrain": 651,
+    "testMessagesWithAmount": 1632,
+    "testMessagesWithRupeeAmount": 1234,
+    "testMessagesWithRupeesSpelledOut": 125,
+    "rupeeAmountsFoundByOneRegex": 1233
+  }
+}
