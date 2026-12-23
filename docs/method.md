@@ -22,7 +22,8 @@ few small messages in [`tests/adapters.test.ts`](../tests/adapters.test.ts).
 - **The tools are packed, not edited.** `npm run vendor-tools` takes the files at the pinned revision, joins them
   into one file per tool in [`src/tools/vendor`](../src/tools/vendor), and puts the licence text at the top. Types,
   comments and unused parts are dropped. `npm run vendor-tools -- --check` compares the result with a new build, and a
-  test compares each file with its SHA-256 in [`data/sources.lock.json`](../data/sources.lock.json).
+  test compares each file with its SHA-256 in [`data/sources.lock.json`](../data/sources.lock.json). If a tool can't
+  be downloaded in CI, the run shows a warning instead of the new build. A wrong SHA-256 still fails.
 - **We read their code before running it.** The parts that we use make no network calls. We never install
   their packages, so no install script runs.
 - `npm run tool-examples` runs each tool on 303 examples from the tools' own readmes and tables of test messages.

@@ -1,7 +1,9 @@
 # Answers about the labels
 
 `npm run check -- dev` opens a local page where somebody goes through the labels one at a time. It adds the
-answers to `dev.checks.jsonl` in this folder. **If that file isn't here, nobody has started.**
+answers to `dev.checks.jsonl` in this folder. **If that file isn't here, nobody has started,
+and no person has checked the labels.** Two AI readers have, see
+[how the messages were made](../docs/provenance.md#two-further-readers), but that doesn't count here.
 
 Each line is one of these:
 

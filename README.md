@@ -40,7 +40,10 @@ offers, fraud warnings, fake credits and the like.
 - **The wording was drafted with AI assistance**. It was not copied from any bank.
 - **Every value comes from a list or a random rule** in [`src/messages`](src/messages). None comes from a
   real message. `npm run dev-set -- --check` rebuilds the file and compares it.
-- **The labels were generated together with the messages** and have not yet been checked by a person.
+- **An AI wrote the messages and their labels, and no person has checked them.** Two further AI readers labelled
+  all 360 from the text and the label guide, without seeing our labels or each other's answers. On direction,
+  amount and account both agreed with ours in all 360. The readers are AI too, so they may share the writer's
+  blind spots. [What they said about names](docs/provenance.md#two-further-readers).
 - **The first 60 wordings were fixed before any tool's files were downloaded.** Twelve were added later by
   a writer who had not seen those files. All were then compared with the files, read again and corrected.
   No tool had been run on them.

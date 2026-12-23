@@ -61,7 +61,8 @@ sender. Wrap the tool in `guarded` from `src/tools/guard.ts` first, so that a ha
 
 `npm run vendor-tools` packs the JavaScript tools from their pinned revisions. Never edit a file in
 `src/tools/vendor` that ends in `.js`. `npm run tool-examples` runs the tools on the examples in their own files. Both
-download from GitHub once and keep the files in `.cache/`.
+download from GitHub once and keep the files in `.cache/`. If that fails, `npm run vendor-tools -- --check` and
+`npm run tool-examples` warn and leave the tool out, but a packed file with a wrong SHA-256 still fails.
 
 **Never run a tool on our messages to try something.** Test an adapter with the tool's documented examples and small
 messages of your own. Write down in [docs/method.md](docs/method.md) what each answer is taken to mean.
