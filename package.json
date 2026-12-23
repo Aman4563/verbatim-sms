@@ -22,8 +22,11 @@
     "check": "node --disable-warning=ExperimentalWarning scripts/check.ts",
     "label-sheet": "node scripts/label-sheet.ts",
     "copy-check": "node scripts/copy-check.ts",
+    "seal": "node scripts/seal.ts",
     "vendor-tools": "node scripts/vendor-tools.ts",
-    "tool-examples": "node scripts/tool-examples.ts"
+    "tool-examples": "node scripts/tool-examples.ts",
+    "outside-sets": "node scripts/outside-sets.ts",
+    "audit": "node scripts/audit.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

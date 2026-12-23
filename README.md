@@ -57,6 +57,12 @@ The 72 wordings count as 46 independent ones. English and Hinglish together have
 
 Some wordings say the same in two or three languages, or nearly so, and intervals count those once.
 
+## The sealed test
+
+A second set of 940 invented messages stays closed until the tools have run on it once. Its
+[hash and counts](docs/SEALED_TEST.md) are public now. An AI wrote these messages too, and no person has checked
+their labels.
+
 ## The tools
 
 Four open JavaScript tools are connected:
@@ -88,6 +94,18 @@ export function readNaively(text: string): Reading {
   };
 }
 ```
+
+## Messages by other people
+
+Our own messages may miss what others would think of, so the tools will also read three sets that other people
+published: [PaisaParse](https://huggingface.co/datasets/Tokyo0412/paisaparse-sms),
+the [Indian Payment SMS Corpus](https://github.com/skyaara/indian-payment-sms-dataset) and the scam messages of
+[Indian Scam SMS](https://huggingface.co/datasets/Ridham115/indian-scam-sms-synthetic-audited). All are under CC
+BY 4.0 and invented, according to their publishers. **No tool has read them yet.**
+
+[Which messages we use, where their labels differ from our guide, and how many count as
+independent](docs/outside-sets.md). The page also counts how much the test part of one public dataset shares
+with its training part. Nobody's text is copied into this repository.
 
 ## What it can't show
 
