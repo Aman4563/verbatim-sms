@@ -1,10 +1,30 @@
 import { expect, test } from "vitest";
 import { readBothWays, type Tool, toolInput } from "../src/core/tool.ts";
+import type { Reading } from "../src/core/types.ts";
 import { build, DEV_SEED } from "../src/messages/build.ts";
 import { DEV_FAMILIES } from "../src/messages/families/dev/index.ts";
 import { CHECK_COLUMNS, labelSheet, toCsv } from "../src/messages/label-sheet.ts";
 
 const messages = build(DEV_FAMILIES, DEV_SEED);
+
+const empty: Reading = {
+  direction: "none",
+  amountPaise: null,
+  accountTail: null,
+  counterparty: null,
+  offered: [],
+};
+const made = (read: Tool["read"]): Tool => ({
+  id: "made",
+  label: "Made for this test",
+  version: "1",
+  licence: "none",
+  hostable: false,
+  phoneSized: true,
+  offered: [],
+  claimsHindi: false,
+  read,
+});
 
 test("a tool gets the sender and the text, and nothing that gives the answer away", () => {
   for (const message of messages) {
@@ -25,11 +45,10 @@ test("every message is read with and without its sender", async () => {
   const [message] = messages;
   if (message === undefined) throw new Error("no messages");
   const seen: (string | null)[] = [];
-  const tool: Tool = ({ sender }) => {
+  const tool = made(({ sender }) => {
     seen.push(sender);
-    const direction = sender === null ? "none" : "debit";
-    return { direction, amountPaise: null, accountTail: null, counterparty: null, offered: [] };
-  };
+    return { ...empty, direction: sender === null ? "none" : "debit" };
+  });
   const readings = await readBothWays(tool, message);
   expect(seen).toEqual([message.sender, null]);
   expect(readings.withSender.direction).toBe("debit");
@@ -39,22 +58,16 @@ test("every message is read with and without its sender", async () => {
 test("the types refuse a whole message, or an input built by hand", () => {
   const [message] = messages;
   if (message === undefined) throw new Error("no messages");
-  const tool: Tool = (input) => {
+  const tool = made((input) => {
     // @ts-expect-error A tool can't ask for the ID.
     void input.id;
-    return {
-      direction: "none",
-      amountPaise: null,
-      accountTail: null,
-      counterparty: null,
-      offered: [],
-    };
-  };
-  expect(tool(toolInput(message))).toBeDefined();
+    return empty;
+  });
+  expect(tool.read(toolInput(message))).toBeDefined();
   // @ts-expect-error A message holds its label.
-  void (() => tool(message));
+  void (() => tool.read(message));
   // @ts-expect-error Only toolInput makes an input.
-  void (() => tool({ sender: "VM-HDFCBK-T", text: "hello" }));
+  void (() => tool.read({ sender: "VM-HDFCBK-T", text: "hello" }));
 });
 
 test("the sheet for label checkers is shuffled and gives nothing away", () => {

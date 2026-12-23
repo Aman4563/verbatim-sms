@@ -65,5 +65,7 @@ export interface Reading {
   accountTail: string | null;
   counterparty: string | null;
   offered: Field[];
+  /** Why there is no answer, if the tool crashed or took too long. Scoring then counts it as wrong. */
+  failed?: string;
   note?: string;
 }

@@ -95,9 +95,23 @@ function assertLabel(gold: Gold): void {
   }
 }
 
+/** A tool that crashed or hung gave no answer. That is wrong, even if "nothing" was the right answer. */
+function failure({ offered }: Reading, reason: string, counted: readonly Field[]): Score {
+  const result = (field: Field) => (offered.includes(field) ? "wrong" : "not-offered");
+  const fields: Record<Field, FieldResult> = {
+    direction: result("direction"),
+    amountPaise: result("amountPaise"),
+    accountTail: result("accountTail"),
+    counterparty: result("counterparty"),
+  };
+  return { coreExact: false, blockedBy: [...counted], fields, notes: [`no answer: ${reason}`] };
+}
+
 export function scoreMessage(gold: Gold, reading: Reading): Score {
   assertLabel(gold);
   const payment = gold.direction !== "none";
+  const counted: readonly Field[] = payment ? FIELDS : ["direction"];
+  if (reading.failed !== undefined) return failure(reading, reading.failed, counted);
   // Whether the message has a value for the field, and whether a usable value matches it.
   const expected: Record<Field, boolean> = {
     direction: payment,
@@ -142,7 +156,6 @@ export function scoreMessage(gold: Gold, reading: Reading): Score {
     accountTail: result("accountTail"),
     counterparty: result("counterparty"),
   };
-  const counted: readonly Field[] = payment ? FIELDS : ["direction"];
   const blockedBy = counted.filter((field) => fields[field] !== "right");
   if (expected.accountTail && ["right", "wrong"].includes(fields.accountTail)) {
     const compared = typeof reading.accountTail === "string" ? account() : "other";
