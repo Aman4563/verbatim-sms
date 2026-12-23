@@ -41,6 +41,8 @@ const CARD = new RegExp(
 const FOUR_YEARS = /^(?:(?:19|20)\d\d\D*){4}$/;
 // The name needs a letter or digit, so that the quote in '@scope/name' isn't taken for one.
 const ADDRESS = /[\p{L}\p{M}\p{N}][._%+'-]*( ?)@([a-z][\w.-]*)(\/?)/giu;
+/** A container image is pinned by its name and this. */
+const IMAGE_DIGEST = /@sha256:[\da-f]{64}\b/g;
 const FILE_HASH = /\b(?=\d*[a-f])[\da-f]{32,}\b/gi;
 
 /** Domains set aside for examples, and the address GitHub uses for commits. */
@@ -71,6 +73,7 @@ function plainText(text: string): string {
     .replace(/[\p{Pd}\u2212]/gu, "-")
     .replace(/\p{Cf}/gu, "")
     .replace(/%40|\uff20/gi, "@")
+    .replace(IMAGE_DIGEST, "#")
     .replace(FILE_HASH, "#");
 }
 
