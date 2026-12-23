@@ -45,6 +45,7 @@ number as the account. So the share says how often somebody noticed that.
 - **It says nothing about names, directions or messages without a payment.** No mistake is planted there,
   because we found no wrong value of these that wouldn't stand out from the four labels beside it.
 - **Comparing doesn't find the mistakes.** `tests/planted-shape.test.ts` tries 28 simple rules that compare a
-  label with the other four, or the sentence with the marked values. None does clearly better than chance.
+  label with the other four, or the sentence with the marked values. Over all mistakes none does better than
+  chance. The few wrong amounts alone lie slightly nearer the middle of the family's amounts than real ones.
 - **Looking at where the marks stand can.** The mark is at another place than in the four messages beside it,
   and often inside a longer number. Somebody could notice that without reading the words around it.

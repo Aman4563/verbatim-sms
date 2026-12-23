@@ -10,7 +10,7 @@ import type { ToCheck } from "../src/check/types.ts";
 import { inWords, marksOf } from "../src/check/words.ts";
 import { accountDigits, nameKey, toPaise } from "../src/core/normalise.ts";
 import type { Gold, Span } from "../src/core/types.ts";
-import { build } from "../src/messages/build.ts";
+import { build, type Family, fill } from "../src/messages/build.ts";
 import { DEV_FAMILIES } from "../src/messages/families/dev/index.ts";
 
 /** What is marked in the message, and how it compares with the sentence and with the four beside it. */
@@ -115,12 +115,22 @@ function auc(planted: number[], real: number[]): number {
 }
 
 /** None for a seed where two texts happen to be the same, which the builder refuses. */
-function realRows(seed: number): ToCheck[] {
+function realRows(families: Family[], seed: number): ToCheck[] {
   try {
-    return build(DEV_FAMILIES, seed);
+    return build(families, seed);
   } catch {
     return [];
   }
+}
+const known = new Map<string, ToCheck | null>();
+/** The search for a balance that passes takes long, and all tests here use the same mistakes. */
+function plantedOnce(family: Family, seed: number, own: ToCheck[]): ToCheck | null {
+  const key = `${family.id} ${seed}`;
+  const old = known.get(key);
+  const made =
+    old === undefined ? plantedIn(family, seed, 0, new Set(own.map(({ text }) => text))) : old;
+  known.set(key, made);
+  return made;
 }
 type Rules = (message: ToCheck, others: ToCheck[]) => Record<string, number>;
 const byComparing: Rules = (message, others) => ({
@@ -137,14 +147,15 @@ function measure(
   rules: Rules,
   wrong: (planted: ToCheck, real: ToCheck[]) => ToCheck | null,
   seeds = 25,
+  families = DEV_FAMILIES,
 ) {
   const planted: Record<string, number>[] = [];
   const real: Record<string, number>[] = [];
   for (let seed = 1; seed <= seeds; seed += 1) {
-    const rows = Map.groupBy(realRows(seed), ({ family }) => family);
-    for (const family of DEV_FAMILIES) {
+    const rows = Map.groupBy(realRows(families, seed), ({ family }) => family);
+    for (const family of families) {
       const own: ToCheck[] = rows.get(family.id) ?? [];
-      const made = plantedIn(family, seed, 0, new Set(own.map(({ text }) => text)));
+      const made = plantedOnce(family, seed, own);
       const extra = made && wrong(made, own);
       if (extra === null) continue;
       // Any of the five real rows can be the one that moves away.
@@ -185,12 +196,16 @@ describe("comparing alone doesn't give the planted mistakes away", () => {
   ] as const)(
     "nor does one for %s alone",
     (field, seeds) => {
+      const holdsBalance = (family: Family) =>
+        fill(family, 1, 0).slots.some(({ name }) => name === "balance" || name === "available");
+      // Only these can have a wrong amount, and the search for one takes long.
+      const families = field === "amountPaise" ? DEV_FAMILIES.filter(holdsBalance) : DEV_FAMILIES;
       const only = (made: ToCheck) => (made.planted?.field === field ? made : null);
-      for (const [rule, value] of measure(byComparing, only, seeds)) {
+      for (const [rule, value] of measure(byComparing, only, seeds, families)) {
         expect(Math.abs(value - 0.5), `${rule}: ${value.toFixed(3)}`).toBeLessThan(0.1);
       }
     },
-    60_000,
+    120_000,
   );
 
   test("the measurement would notice a turned direction, and a value that isn't the marked one", () => {
