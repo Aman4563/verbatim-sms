@@ -1,5 +1,5 @@
 /**
- * Run each JavaScript tool on the examples in its own files at the pinned revision, through our adapter.
+ * Run each tool on the examples in its own files at the pinned revision, through our adapter.
  *
  * 1. Does the adapter give what the example says? This also shows that packing changed nothing.
  * 2. Is an example read the same way with our invented payment IDs, phone numbers and links in it?
@@ -8,12 +8,17 @@
  *
  * Output names examples, not their text. The tools never see our messages here.
  *
- * Usage: node scripts/tool-examples.ts
+ * Usage: node scripts/tool-examples.ts [--jvm] [--details]
+ *   --jvm  the two Kotlin tools, in their container, instead of the JavaScript tools. They are asked with the
+ *          sender of an example and without it, because one of them then looks for the bank in the text.
+ *   --details  both answers wherever one of our values changes the answer
  */
 import { rupeesToPaise } from "../src/core/normalise.ts";
 import type { ToolInput } from "../src/core/tool.ts";
 import type { Reading } from "../src/core/types.ts";
 import { HELPLINE, ID_ENDINGS, INVENTED_ENDINGS, LINKS } from "../src/messages/values.ts";
+import type { GuardedTool } from "../src/tools/guard.ts";
+import { inContainer, jvmTools } from "../src/tools/jvm.ts";
 import { type Tool, tools } from "../src/tools/registry.ts";
 import { orWarn, toolSource } from "./tool-source.ts";
 
@@ -24,6 +29,10 @@ interface Example {
   sender: string | null;
   /** What the example says that the answer is, in our words. Only the values it names. */
   expected: Values;
+  /** Set if it is in another currency. Our values are only for messages from Indian banks. */
+  abroad?: true;
+  /** Set if the documentation allows that the tool doesn't read it. */
+  mayBeUnread?: true;
 }
 
 /** A string as TypeScript writes it: in single quotes with escapes, or in backticks without any. */
@@ -140,7 +149,126 @@ async function readmeExample(name: string, pattern: RegExp, sender: string, expe
   return { name: "readme", text, sender, expected };
 }
 
+/**
+ * Every message in its table of samples, and what its author's own code made of it: the type, amount, name,
+ * account, balance, bank and currency, split by "|".
+ */
+async function pennyWiseExamples(): Promise<Example[]> {
+  const { files } = await toolSource("PennyWise");
+  const table = files.get("parser-core/src/test/resources/ios-parity.tsv") ?? "";
+  const plain = (cell = "") =>
+    cell.replace(/\\([\\tnr])/g, (_, c: string) => ({ t: "\t", n: "\n", r: "\r" })[c] ?? c);
+  const directions: Record<string, Reading["direction"]> = {
+    INCOME: "credit",
+    EXPENSE: "debit",
+    CREDIT: "debit",
+    INVESTMENT: "debit",
+    BALANCE_UPDATE: "none",
+    NONE: "none",
+  };
+  return table
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line, i) => {
+      const [sender = "", text = "", result = ""] = line.split("\t").map(plain);
+      const [type = "", amount, name, account, , , currency] = result.split("|");
+      const direction = directions[type];
+      const expected: Values = {
+        // A transfer has no direction of its own. tests/docker/jvm.test.ts looks at those.
+        ...(direction === undefined ? {} : { direction }),
+        ...(direction === "none"
+          ? {}
+          : {
+              amountPaise: rupeesToPaise(amount),
+              accountTail: account === "null" ? null : (account ?? null),
+              counterparty: name === "null" ? null : (name ?? null),
+            }),
+      };
+      const abroad = !["INR", undefined].includes(currency);
+      // The table rounds currencies with three decimals and has names that end in a space. We only score
+      // rupees, so for the others the direction is enough.
+      if (abroad) {
+        delete expected.amountPaise;
+        delete expected.accountTail;
+        delete expected.counterparty;
+      }
+      return { name: `sample ${i + 1}`, text, sender, expected, ...(abroad ? { abroad } : {}) };
+    });
+}
+
+/** The readme, the samples inside its rule files, and its table of messages. */
+async function txnparseExamples(): Promise<Example[]> {
+  const { files } = await toolSource("txnparse");
+  const directions = { DEBIT: "debit", CREDIT: "credit" } as const;
+  interface Sample {
+    sms: string;
+    sender?: string;
+    expected: { type: "DEBIT" | "CREDIT"; amount: string; account?: string; merchant?: string };
+  }
+  const samples = [...files]
+    .filter(([path]) => /\/rules\/\w+\.json$/.test(path))
+    .flatMap(([path, json]) => {
+      const rule = JSON.parse(json) as { senders: string[]; samples: Sample[] };
+      return rule.samples.map(({ sms, sender, expected }, i): Example => {
+        const { type, amount, account, merchant } = expected;
+        return {
+          name: `${path.replace(/^.*\//, "")} ${i + 1}`,
+          text: sms,
+          sender: sender ?? rule.senders[0] ?? null,
+          expected: {
+            direction: directions[type],
+            amountPaise: rupeesToPaise(amount),
+            ...(account === undefined ? {} : { accountTail: account }),
+            ...(merchant === undefined ? {} : { counterparty: merchant }),
+          },
+        };
+      });
+    });
+  const { cases } = JSON.parse(
+    files.get("src/test/resources/corpus/bank-sms-samples.json") ?? "",
+  ) as {
+    cases: {
+      id: string;
+      sender: string | null;
+      sms: string;
+      expected: { classification: string; amount: string | null; account_last4: string | null };
+    }[];
+  };
+  // Its own test looks at three classes. It lets the tool leave out payments. For the others, such as "refund"
+  // or "pending", nothing says what the tool should answer.
+  const settled = cases.filter(({ expected }) =>
+    ["debit", "credit", "ignore"].includes(expected.classification),
+  );
+  const table = settled.map(({ id, sender, sms, expected }): Example => {
+    const { classification, amount } = expected;
+    const paid = classification === "debit" || classification === "credit";
+    return {
+      name: id,
+      text: sms,
+      sender,
+      expected: paid
+        ? {
+            direction: classification,
+            ...(amount === null ? {} : { amountPaise: rupeesToPaise(amount) }),
+          }
+        : { direction: "none" },
+      ...(paid ? { mayBeUnread: true } : {}),
+    };
+  });
+  return [...samples, ...table];
+}
+
 const examples: Record<string, () => Promise<Example[]>> = {
+  pennywise: pennyWiseExamples,
+  txnparse: async () => [
+    await readmeExample("txnparse", /"(Sent Rs\.[^"]+)"/, "VM-HDFCBK", {
+      direction: "debit",
+      amountPaise: 25000,
+      accountTail: "1234",
+      counterparty: "SWIGGY",
+    }),
+    ...(await txnparseExamples()),
+  ],
   "transaction-sms-parser": transactionExamples,
   omoi: async () => [
     await readmeExample("omoi-sms-parser", /const body =\s*'([^']+)'/, "JD-HDFCBK-S", {
@@ -175,9 +303,9 @@ interface Swap {
   ours: (found: string) => string;
   other?: (found: string) => string;
 }
-// Some alerts write "spent@" or "withdrawn@" before a place. That is no payment ID.
+// Some alerts write "spent@", "withdrawn@" or "debited@" before a place or a bank. That is no payment ID.
 const PAYMENT_ID =
-  /(?<![\w.-])(?!(?:spent|withdrawn)@)[A-Za-z0-9][\w.-]*@[A-Za-z]{2,}\b(?!\.[a-z])/g;
+  /(?<![\w.-])(?!(?:spent|withdrawn|debited)@)[A-Za-z0-9][\w.-]*@[A-Za-z]{2,}\b(?!\.[a-z])/g;
 const MOBILE = /(?<!\d)(?:\+?91)?[6-9]\d{9}(?!\d)/g;
 const OUR_NAME = "trivenitest4821";
 const ending = (name: string) => (found: string) => `${found.split("@")[0]}@${name}`;
@@ -214,13 +342,15 @@ const readWith = async (tool: Tool, text: string, sender: string | null): Promis
 /** The reading of a text with some values replaced. In the reading they are written as "#", to compare it. */
 async function readSwapped(
   tool: Tool,
-  { text, sender }: Example,
+  { text, sender, expected }: Example,
   pattern: RegExp,
   by: (found: string) => string,
 ) {
   const values: string[] = [];
   const swap = (part: string) =>
     part.replace(pattern, (found) => {
+      // "Paid on amazon.in": the name of the shop, not a link.
+      if (!found.includes("@") && found === expected.counterparty) return found;
       const value = by(found);
       values.push(value);
       return value;
@@ -231,42 +361,99 @@ async function readSwapped(
     // Omoi gives only the part of an ID before the "@".
     const [local = ""] = value.split("@");
     if (name === local.toLowerCase()) name = "# before the @";
-    name = name?.replace(value.toLowerCase(), "#") ?? null;
+    // PennyWise gives only the start of a phone number.
+    name = name?.replace(value.toLowerCase(), "#").replace(`${value.slice(0, 4)}****`, "#") ?? null;
   }
-  return { found: values.length, reading: JSON.stringify({ ...reading, counterparty: name }) };
+  const { direction, amountPaise, accountTail, failed } = reading;
+  return {
+    found: values.length,
+    name,
+    rest: JSON.stringify([direction, amountPaise, accountTail, failed]),
+    asDocumented: Object.entries(expected).every(([field, value]) => agrees(reading, field, value)),
+  };
 }
 
-for (const tool of tools.filter(({ id }) => id in examples)) {
+/** Whether the answer has the value. PennyWise's own labels are no names: its reading then says so in a note. */
+const agrees = (reading: Reading, field: string, value: unknown): boolean =>
+  reading[field as keyof Values] === value ||
+  (field === "counterparty" &&
+    reading.counterparty === null &&
+    reading.note?.includes(`its label "${value}" isn't a name`) === true);
+
+/** Changes that we know, so that only a new one fails the run. docs/method.md describes them. */
+const known: Record<string, Record<string, string>> = {
+  pennywise: {
+    "sample 369": "ending alone",
+    "sample 369, no sender": "ending alone",
+    "sample 370": "ending alone",
+    "sample 370, no sender": "ending alone",
+    "sample 467, no sender": "link",
+  },
+};
+
+const jvm = process.argv.includes("--jvm");
+const chosen: (Tool | GuardedTool)[] = jvm ? jvmTools.map((tool) => inContainer(tool)) : tools;
+for (const tool of chosen.filter(({ id }) => id in examples)) {
   const list = await orWarn(`${tool.label}: its examples weren't run`, async () =>
     (examples[tool.id] ?? (async () => []))(),
   );
   if (list === null) continue;
   if (list.some(({ text }) => text === "")) throw new Error(`${tool.id}: an example is missing`);
   const wrong: string[] = [];
-  for (const { name, text, sender, expected } of list) {
+  let unread = 0;
+  for (const { name, text, sender, expected, mayBeUnread } of list) {
     const reading = await readWith(tool, text, sender);
+    if (mayBeUnread && reading.direction === "none" && reading.failed === undefined) {
+      unread += 1;
+      continue;
+    }
     const differs = Object.entries(expected).filter(
-      ([field, value]) => reading[field as keyof Values] !== value,
+      ([field, value]) => !agrees(reading, field, value),
     );
     if (differs.length > 0) wrong.push(`${name} (${differs.map(([field]) => field).join(", ")})`);
   }
   console.log(`${tool.label}: ${list.length - wrong.length} of ${list.length} as documented`);
+  if (unread > 0) console.log(`  not read, which its documentation allows: ${unread}`);
   for (const name of wrong) console.log(`  differs: ${name}`);
 
+  const asked = list
+    .filter(({ abroad }) => !abroad)
+    .flatMap((example) =>
+      jvm && example.sender !== null
+        ? [example, { ...example, name: `${example.name}, no sender`, sender: null }]
+        : [example],
+    );
   let changes = 0;
   for (const { form, pattern, ours, other = (found: string) => found } of swaps) {
     let tried = 0;
     const changed: string[] = [];
-    for (const example of list) {
+    let named = 0;
+    for (const example of asked) {
       const before = await readSwapped(tool, example, pattern, other);
       if (before.found === 0) continue;
       tried += 1;
       const after = await readSwapped(tool, example, pattern, ours);
-      if (before.reading !== after.reading) changed.push(example.name);
+      if (before.rest === after.rest) {
+        // An answer that the documentation gives for the example stays right.
+        if (before.name === after.name || after.asDocumented) continue;
+        // It gives our ID as the name, where it had the name of a shop or an app, or none.
+        if (after.name?.startsWith("#")) {
+          named += 1;
+          continue;
+        }
+      }
+      changed.push(example.name);
+      if (process.argv.includes("--details"))
+        for (const { rest, name } of [before, after])
+          console.log(`    ${form}, ${example.name}: ${rest} ${name}`);
+      if (!form.startsWith(known[tool.id]?.[example.name] ?? "-")) changes += 1;
     }
-    changes += changed.length;
     const result = tried === 0 ? "no example has one" : `${changed.length} of ${tried} change`;
-    console.log(`  ${form}: ${result}${changed.length > 0 ? ` (${changed.join("; ")})` : ""}`);
+    const names = named > 0 ? `, ${named} now name our ID` : "";
+    console.log(
+      `  ${form}: ${result}${changed.length > 0 ? ` (${changed.join("; ")})` : ""}${names}`,
+    );
   }
   if (wrong.length > 0 || changes > 0) process.exitCode = 1;
+  if ("close" in tool) await tool.close();
 }
