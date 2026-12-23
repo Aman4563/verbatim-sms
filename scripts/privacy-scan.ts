@@ -124,15 +124,23 @@ export function scanPrivacy(text: string): Finding[] {
     .map(({ pattern, index }) => ({ pattern, line: lineOf(plain, index) }));
 }
 
+/** The text without the values that we know belong in a file. */
+function withoutKnown(path: string, text: string): string {
+  // The owner's own address is public in every commit. The author check has to name it.
+  if (path === "scripts/authors.ts")
+    return OWNER_EMAILS.reduce((rest, email) => rest.replaceAll(email, "owner"), text);
+  // A tool's note on the shape of a message, which has a placeholder and no payment ID.
+  if (path === "src/tools/vendor/indian-bank-sms-parser.js")
+    return text.replace(/(?<=from VPA )name\Wbank(?= \(UPI)/, "");
+  return text;
+}
+
 if (import.meta.main) {
   const files = publicFiles();
   const problems = files.flatMap(({ path, text }) => {
-    // The owner's own address is public in every commit. The author check has to name it.
-    const checked =
-      path === "scripts/authors.ts"
-        ? OWNER_EMAILS.reduce((rest, email) => rest.replaceAll(email, "owner"), text)
-        : text;
-    return scanPrivacy(checked).map(({ pattern, line }) => `${path}:${line}: ${pattern}`);
+    return scanPrivacy(withoutKnown(path, text)).map(
+      ({ pattern, line }) => `${path}:${line}: ${pattern}`,
+    );
   });
   report("privacy-scan", files.length, problems);
 }
