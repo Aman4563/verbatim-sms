@@ -9,6 +9,10 @@ const answer: Reading = {
   counterparty: null,
   offered: [...FIELDS],
 };
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+let busy = false;
+let answered = 0;
+
 const tool = (id: string, read: Tool["read"]): Tool => ({
   id,
   label: id,
@@ -39,5 +43,30 @@ export const tools: Tool[] = [
     });
     return new Promise(() => {});
   }),
+  tool("throws-after-its-answer", async ({ text }) => {
+    if (text === "first") {
+      setTimeout(() => {
+        throw new Error("too late");
+      }, 5);
+      return answer;
+    }
+    await wait(60);
+    return answer;
+  }),
+  tool("hates-company", async () => {
+    if (busy) throw new Error("two at a time");
+    busy = true;
+    await wait(20);
+    busy = false;
+    return answer;
+  }),
+  tool("counts", ({ text }) => {
+    if (text === "throw") throw new TypeError("no");
+    if (text === "hang") while (true) {}
+    answered += 1;
+    return { ...answer, amountPaise: answered };
+  }),
+  tool("gives-nothing", () => undefined as unknown as Reading),
+  tool("gives-null", async () => null as unknown as Reading),
   tool("gives-a-function", () => ({ ...answer, note: (() => {}) as unknown as string })),
 ];

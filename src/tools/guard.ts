@@ -7,7 +7,13 @@ export const LIMIT_MS = 2000;
 const REGISTRY = new URL("./registry.ts", import.meta.url);
 const WORKER = new URL("./worker.ts", import.meta.url);
 
-type Answer = { reading: Reading } | { failed: string; stopped?: true };
+interface Running {
+  worker: Worker;
+  /** Whether it has stopped by itself. */
+  gone: boolean;
+  /** Whether it has read a message before. */
+  used: boolean;
+}
 
 export interface GuardedTool extends Tool {
   /** Stop the worker. Without this the program doesn't end. */
@@ -15,31 +21,42 @@ export interface GuardedTool extends Tool {
 }
 
 /** Loading isn't part of a tool's time. A tool that can't be loaded is our mistake, so it stops the run. */
-function start(module: string, id: string): Promise<Worker> {
+function start(module: string, id: string): Promise<Running> {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(WORKER, { workerData: { module, id } });
-    worker.once("error", reject);
-    worker.once("message", () => {
-      worker.off("error", reject);
-      resolve(worker);
+    const running: Running = {
+      worker: new Worker(WORKER, { workerData: { module, id } }),
+      gone: false,
+      used: false,
+    };
+    // These two stay as long as the worker does. After it is ready, rejecting does nothing.
+    running.worker.on("error", (error) => {
+      running.gone = true;
+      reject(error);
     });
+    running.worker.on("exit", () => {
+      running.gone = true;
+      reject(new Error(`the worker for ${id} stopped before it was ready`));
+    });
+    running.worker.once("message", () => resolve(running));
   });
 }
 
-function ask(worker: Worker, input: ToolInput, limitMs: number): Promise<Answer> {
+/** The reading, or why there is none. In that case the worker is of no more use. */
+function ask({ worker }: Running, input: ToolInput, limitMs: number): Promise<Reading | string> {
   return new Promise((resolve) => {
-    const done = (answer: Answer) => {
+    const done = (answer: Reading | string) => {
       clearTimeout(timer);
-      worker.removeAllListeners();
-      // Something may still go wrong in it before it is stopped. The answer is already known.
-      worker.on("error", () => {});
+      // Only ours. Node has listeners of its own on a worker, without which it receives nothing more.
+      worker.off("message", done);
+      worker.off("error", crashed);
+      worker.off("exit", crashed);
       resolve(answer);
     };
-    const late = `gave no answer in ${limitMs / 1000} seconds`;
-    const timer = setTimeout(() => done({ failed: late, stopped: true }), limitMs);
-    worker.once("message", done);
-    worker.once("error", () => done({ failed: "crashed", stopped: true }));
-    worker.once("exit", () => done({ failed: "crashed", stopped: true }));
+    const crashed = () => done("crashed");
+    const timer = setTimeout(() => done(`gave no answer in ${limitMs / 1000} seconds`), limitMs);
+    worker.on("message", done);
+    worker.on("error", crashed);
+    worker.on("exit", crashed);
     worker.postMessage(input);
   });
 }
@@ -49,20 +66,23 @@ function ask(worker: Worker, input: ToolInput, limitMs: number): Promise<Answer>
  * beside it would never fire. `module` is the file that lists the tool under `tools`.
  */
 export function guarded(tool: Tool, { module = REGISTRY, limitMs = LIMIT_MS } = {}): GuardedTool {
-  let worker: Worker | undefined;
+  let running: Running | undefined;
   // One message at a time, so that each has the whole limit for itself.
   let turn: Promise<unknown> = Promise.resolve();
 
   const stop = async () => {
-    await worker?.terminate();
-    worker = undefined;
+    await running?.worker.terminate();
+    running = undefined;
   };
   const read = async (input: ToolInput): Promise<Reading> => {
-    worker ??= await start(module.href, tool.id);
-    const answer = await ask(worker, input, limitMs);
-    if ("reading" in answer) return answer.reading;
-    if (answer.stopped) await stop();
-    return failedReading(tool, answer.failed);
+    if (running === undefined || running.gone) running = await start(module.href, tool.id);
+    const { used } = running;
+    const answer = await ask(running, input, limitMs);
+    running.used = true;
+    if (typeof answer !== "string") return answer;
+    await stop();
+    // An earlier message may have left something behind that broke now. Only a new worker can tell.
+    return used ? read(input) : failedReading(tool, answer);
   };
   return {
     ...tool,

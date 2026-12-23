@@ -1,5 +1,6 @@
 /** A crash is a wrong answer: a tool that throws or hangs is recorded with its reason, and the run goes on. */
-import { afterEach, describe, expect, test } from "vitest";
+import { Worker } from "node:worker_threads";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { lenientCounterparty, scoreMessage } from "../src/core/score.ts";
 import { readBothWays, toolInput } from "../src/core/tool.ts";
 import type { Gold, Message, Reading } from "../src/core/types.ts";
@@ -41,6 +42,7 @@ function bad(id: string, limitMs = 300): GuardedTool {
   return made;
 }
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const tool of open.splice(0)) await tool.close();
 });
 
@@ -66,6 +68,8 @@ test.each([
   ["exits", "crashed"],
   ["fails-later", "crashed"],
   ["gives-a-function", "threw DataCloneError"],
+  ["gives-nothing", "gave no reading"],
+  ["gives-null", "gave no reading"],
 ])("a tool that %s is wrong, with its reason", async (id, reason) => {
   const reading = await bad(id).read(toolInput(message("secret words")));
   expect(reading.failed).toBe(reason);
@@ -82,6 +86,54 @@ test("after a hang the next message is read", async () => {
   expect(first.failed).toBeDefined();
   expect(second).toMatchObject({ direction: "debit", amountPaise: 100 });
   expect(second.failed).toBeUndefined();
+});
+
+test("a tool that hangs is stopped, not left running", async () => {
+  const stop = vi.spyOn(Worker.prototype, "terminate");
+  await bad("never-ends").read(toolInput(message("go")));
+  expect(stop).toHaveBeenCalledTimes(1);
+});
+
+test("messages wait for their turn", async () => {
+  const tool = bad("hates-company", 2000);
+  const all = ["a", "b", "c"].map((text) => tool.read(toolInput(message(text))));
+  for (const reading of await Promise.all(all)) expect(reading.failed).toBeUndefined();
+});
+
+test("an error that comes after the answer isn't blamed on the next message", async () => {
+  const tool = bad("throws-after-its-answer", 2000);
+  const first = tool.read(toolInput(message("first")));
+  const second = tool.read(toolInput(message("second")));
+  expect((await first).failed).toBeUndefined();
+  expect((await second).failed).toBeUndefined();
+  // Also if it comes while no message is being read.
+  await tool.read(toolInput(message("first")));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect((await tool.read(toolInput(message("second")))).failed).toBeUndefined();
+});
+
+test("one worker reads many messages, also after a throw. A hang costs only its own message", async () => {
+  const tool = bad("counts", 1000);
+  const ask = async (text: string) => {
+    const { failed, amountPaise } = await tool.read(toolInput(message(text)));
+    return failed ?? amountPaise;
+  };
+  const seen: unknown[] = [];
+  for (const text of ["a", "b", "throw", "c", "hang", "d", "e"]) seen.push(await ask(text));
+  // The count starts again in a new worker.
+  expect(seen).toEqual([1, 2, "threw TypeError", 3, "gave no answer in 1 seconds", 1, 2]);
+});
+
+test("a reading that is missing counts as a crash without the guard too", async () => {
+  for (const id of ["gives-nothing", "gives-null"]) {
+    const tool = badTools.find((item) => item.id === id);
+    if (tool === undefined) throw new Error("no such tool");
+    const { withSender, withoutSender } = await readBothWays(tool, message(""));
+    for (const reading of [withSender, withoutSender]) {
+      expect(reading.failed).toBe("gave no reading");
+      expectWrong(reading);
+    }
+  }
 });
 
 test("a tool that throws doesn't stop a run without the guard either", async () => {
@@ -111,5 +163,26 @@ describe("behind the guard", () => {
       sender: "VM-HDFCBK-T",
     });
     expect(await safe.read(input)).toEqual(await tool.read(input));
+  });
+
+  test.each(tools)("$id reads many messages in a row, with and without the sender", async (tool) => {
+    const safe = guarded(tool);
+    open.push(safe);
+    const warnings: string[] = [];
+    const warned = ({ name }: Error) => warnings.push(name);
+    process.on("warning", warned);
+    for (let i = 1; i <= 15; i += 1) {
+      const sms = {
+        ...message(`Rs.${i}.00 debited from A/c XX1234 on 12-07-26 to ASHA STORES. Ref 600000000001`),
+        sender: "VM-HDFCBK-T",
+      };
+      const readings = await readBothWays(safe, sms);
+      expect(readings).toEqual(await readBothWays(tool, sms));
+      expect(readings.withSender.failed).toBeUndefined();
+      expect(readings.withoutSender.failed).toBeUndefined();
+    }
+    process.off("warning", warned);
+    // Listeners that pile up on a worker make Node warn after ten.
+    expect(warnings).toEqual([]);
   });
 });

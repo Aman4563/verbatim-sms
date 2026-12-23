@@ -47,6 +47,16 @@ export function failedReading({ offered }: Pick<Tool, "offered">, reason: string
 export const threw = (error: unknown): string =>
   `threw ${error instanceof Error ? error.name : typeof error}`;
 
+/** Read, and record it as a failure if the tool throws or returns nothing. */
+export async function readOrFail(tool: Tool, input: ToolInput): Promise<Reading> {
+  try {
+    const reading: Reading | null | undefined = await tool.read(input);
+    return reading ?? failedReading(tool, "gave no reading");
+  } catch (error) {
+    return failedReading(tool, threw(error));
+  }
+}
+
 /** What a tool made of a message. Every report shows both, because a sender can hint at the answer. */
 export interface BothReadings {
   withSender: Reading;
@@ -63,15 +73,8 @@ export function toolInput(message: Message, { withSender = true } = {}): ToolInp
  * doesn't stop the run. To stop one that hangs, pass it through `guarded` first.
  */
 export async function readBothWays(tool: Tool, message: Message): Promise<BothReadings> {
-  const read = async (input: ToolInput) => {
-    try {
-      return await tool.read(input);
-    } catch (error) {
-      return failedReading(tool, threw(error));
-    }
-  };
   return {
-    withSender: await read(toolInput(message)),
-    withoutSender: await read(toolInput(message, { withSender: false })),
+    withSender: await readOrFail(tool, toolInput(message)),
+    withoutSender: await readOrFail(tool, toolInput(message, { withSender: false })),
   };
 }
