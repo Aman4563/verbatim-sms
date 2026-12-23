@@ -3,13 +3,16 @@ import { scanPrivacy } from "../scripts/privacy-scan.ts";
 import { plainDigits } from "../src/core/digits.ts";
 import { DEV_SEED, fill } from "../src/messages/build.ts";
 import { DEV_FAMILIES } from "../src/messages/families/dev/index.ts";
-import type { Slot } from "../src/messages/slots.ts";
+import { randomFrom } from "../src/messages/random.ts";
+import { makeScene, type Slot } from "../src/messages/slots.ts";
 import {
   BANKS,
   bankNames,
   drawReserved,
   EMPLOYERS,
   endingFor,
+  ID_ENDINGS,
+  LINKS,
   PEOPLE,
   PLACES,
   SHOPS,
@@ -62,8 +65,11 @@ const RULES: Record<string, RegExp> = {
   link: /^https:\/\/[a-z-]+\.example\/[a-z0-9]+$/,
 };
 
+const OUR_ID = /^[a-z]+test\d{4}@(?:ybl|okaxis|okhdfcbank|oksbi|okicici|paytm|ibl|axl|upi|apl)$/;
+const SEND_TO_ID = /^[a-z]+test\d{4}@example(?:bank|upi|pay)$/;
+
 function isInvented({ name, text }: Slot): boolean {
-  if (name.endsWith(".vpa")) return /^[a-z0-9.]+@example(?:bank|upi|pay)$/.test(text);
+  if (name.endsWith(".vpa")) return OUR_ID.test(text) || SEND_TO_ID.test(text);
   const [base = ""] = name.split(".");
   return LISTS[base]?.has(text.toLowerCase()) ?? RULES[base]?.test(plainDigits(text)) ?? false;
 }
@@ -82,7 +88,59 @@ describe("values are invented", () => {
     expect(isInvented(slot("person", "Someone Else"))).toBe(false);
     expect(isInvented(slot("phone", `9${"0".repeat(9)}`))).toBe(false);
     expect(isInvented(slot("shop.vpa", `swiggy${"@"}elsewhere`))).toBe(false);
+    expect(isInvented(slot("shop.vpa", `swiggy${"@"}ybl`))).toBe(false);
     expect(isInvented(slot("unknown", "1"))).toBe(false);
+  });
+
+  test("a payment ID has the letters of its payee, then test, four digits and a listed ending", () => {
+    const list = "ybl okaxis okhdfcbank oksbi okicici paytm ibl axl upi apl";
+    expect(ID_ENDINGS.join(" ")).toBe(list);
+    const lettersOf = (name = "") => name.toLowerCase().replace(/[^a-z]/g, "");
+    const endings = new Set<string>();
+    for (const money of Object.keys(SHOPS) as (keyof typeof SHOPS)[]) {
+      for (let i = 0; i < 40; i += 1) {
+        const [own, order] = [randomFrom(`${money} ${i}`), randomFrom(money)];
+        const { values } = makeScene(own, order, i, { bank: null, money, days: "any" });
+        const [shop = "", person = ""] = [values["shop.vpa"], values["person.vpa"]];
+        for (const id of [shop, person]) {
+          expect(id).toMatch(OUR_ID);
+          endings.add(id.split("@")[1] ?? "");
+        }
+        expect(shop.split("test")[0]).toBe(lettersOf(values.shop));
+        // A person may use the surname alone, or with the first name or its first letter.
+        const [first = "", last = ""] = (values.person ?? "").toLowerCase().split(" ");
+        expect([last, first + last, first.slice(0, 1) + last]).toContain(person.split("test")[0]);
+      }
+    }
+    expect([...endings].sort()).toEqual([...ID_ENDINGS].sort());
+  });
+
+  test("an ID has an invented ending if the message tells the reader to send money to it", () => {
+    // These families were picked by reading. Nobody should be able to pay a stranger because of our text.
+    const telling = ["en-fake-credit"];
+    // A request to pay is approved inside an app, and tells nobody to send money to an address.
+    const requests = ["en-collect", "hg-collect"];
+    const found = new Set<string>();
+    for (const { family, message, slots } of rows) {
+      for (const { text } of slots.filter(({ name }) => name.endsWith(".vpa"))) {
+        const tells = telling.includes(family.id);
+        expect(text, message.id).toMatch(tells ? SEND_TO_ID : OUR_ID);
+        // An ID in any other message without a payment has to be read, and added above if it fits.
+        const isRead = tells || requests.includes(family.id);
+        expect(message.gold.direction === "none", message.id).toBe(isRead);
+        if (isRead) found.add(family.id);
+      }
+    }
+    expect([...found].sort()).toEqual([...telling, ...requests].sort());
+  });
+
+  test("the name of a link hints at no payment, refund or advertisement", () => {
+    expect(LINKS).toEqual(["account-check", "service-desk", "kyc-update"]);
+    for (const name of LINKS) {
+      expect(name).not.toMatch(
+        /pay|refund|cash|credit|debit|money|claim|reward|gift|offer|win|prize|deal/,
+      );
+    }
   });
 
   test("no digit, link or payment ID is typed into the wording by hand", () => {
@@ -308,6 +366,8 @@ describe("fraud names nobody", () => {
     expect(namesSomeone("VM-HDFCBK hello")).toBe(true);
     expect(namesSomeone("Pay swiggy, now")).toBe(true);
     expect(namesSomeone("Open MobiKwik now")).toBe(true);
+    expect(namesSomeone("Open Paytm now")).toBe(true);
+    expect(namesSomeone("Send it to somebodytest4821@paytm")).toBe(true);
     expect(namesSomeone("पेटीएम खोलें")).toBe(true);
     expect(namesSomeone("भारतीय स्टेट बैंक से")).toBe(true);
   });

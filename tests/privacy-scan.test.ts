@@ -82,6 +82,68 @@ describe("privacy scan", () => {
     expect(patterns(text)).toEqual(["payment-id"]);
   });
 
+  // Our messages use real endings, so only the exact form of their invented IDs may pass.
+  const OURS = join("trivenitest4821", "@ybl");
+  test.each([
+    "ybl",
+    "okaxis",
+    "okhdfcbank",
+    "oksbi",
+    "okicici",
+    "paytm",
+    "ibl",
+    "axl",
+    "upi",
+    "apl",
+  ])("an invented payment ID passes with the ending %s", (ending) => {
+    expect(patterns(join("trivenitest4821", "@", ending))).toEqual([]);
+  });
+
+  test.each([
+    ["in brackets", `(${OURS})`],
+    ["at the end of a sentence", `Paid to ${OURS}.`],
+    ["inside a longer string", `UPI/DR/606272545891/DMART/${OURS}/order`],
+    ["in quotes", `['${OURS}', "${OURS}"]`],
+    ["after an escaped line break", `Money sent\\n${OURS}\\nFrom`],
+    ["before a comma", `${OURS}, ${OURS}`],
+  ])("an invented payment ID passes %s", (_, text) => {
+    expect(patterns(text)).toEqual([]);
+  });
+
+  test.each([
+    ["without test", join("triveni4821", "@ybl")],
+    ["without digits", join("trivenitest", "@ybl")],
+    ["three digits", join("trivenitest482", "@ybl")],
+    ["five digits", join("trivenitest48213", "@ybl")],
+    ["no name", join("test4821", "@ybl")],
+    ["a dot in the name", join("ravi.kumartest4821", "@ybl")],
+    ["a dot before the digits", join("trivenitest.4821", "@ybl")],
+    ["a digit in the name", join("ravi9test4821", "@ybl")],
+    ["a digit in front", join("9ravitest4821", "@ybl")],
+    ["a hyphen in front", join("ravi-kumartest4821", "@ybl")],
+    ["a plus in front", join("ravi+kumartest4821", "@ybl")],
+    ["Hindi letters in front", join("रविkumartest4821", "@ybl")],
+    ["letters after the digits", join("trivenitest4821x", "@ybl")],
+    ["capitals", join("TRIVENITEST4821", "@ybl")],
+    ["a real ending that isn't listed", join("trivenitest4821", "@okbank")],
+    ["another one", join("trivenitest4821", "@icici")],
+    ["a listed ending with more after it", join("trivenitest4821", "@yblx")],
+    ["a listed ending and a hyphen", join("trivenitest4821", "@ybl-pay")],
+    ["a listed ending and an underscore", join("trivenitest4821", "@ybl_pay")],
+    ["a listed ending and Hindi letters", join("trivenitest4821", "@yblरवि")],
+    ["a listed ending in capitals", join("trivenitest4821", "@YBL")],
+    ["a space before @", join("trivenitest4821", " @ybl")],
+  ])("a payment ID that is nearly like ours is flagged: %s", (_, text) => {
+    expect(patterns(text)).toEqual(["payment-id"]);
+  });
+
+  test("one of ours hides nothing beside it", () => {
+    expect(patterns(`${OURS} ${join("ravi", "@ybl")}`)).toEqual(["payment-id"]);
+    expect(patterns(join("ravi", "@ybl", "/", OURS))).toEqual(["payment-id"]);
+    expect(patterns(join(OURS, ".in"))).toEqual(["email"]);
+    expect(patterns(`${OURS} ${MOBILE}`)).toEqual(["mobile"]);
+  });
+
   test("a mobile number used as a payment ID is flagged as both", () => {
     expect(patterns(`${MOBILE}${join("@", "ybl")}`).sort()).toEqual(["mobile", "payment-id"]);
   });

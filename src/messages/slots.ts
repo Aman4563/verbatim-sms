@@ -5,6 +5,7 @@ import {
   EMPLOYERS,
   HELPLINE,
   ID_ENDINGS,
+  INVENTED_ENDINGS,
   LINKS,
   LOW_BALANCE_CHARGE,
   MONEY,
@@ -85,7 +86,13 @@ export function makeScene(
   random: Random,
   order: Random,
   index: number,
-  options: { bank: Bank | null; money: ShopGroup | MoneyKind; days: Days },
+  options: {
+    bank: Bank | null;
+    money: ShopGroup | MoneyKind;
+    days: Days;
+    /** The message tells the reader to send money to the ID that it shows. */
+    saysSendTo?: boolean;
+  },
 ): Scene {
   const nth = (items: readonly Named[]) => {
     const item = order.shuffle(items)[index % items.length];
@@ -106,7 +113,6 @@ export function makeScene(
   const limit = 500_000 * random.whole(5, 60);
   const day = String(dayOfYear(sentOn)).padStart(3, "0");
   const two = (value: number) => String(value).padStart(2, "0");
-  const payId = (name: string) => `${name}@${random.pick(ID_ENDINGS)}`;
   const letters = (count: number) =>
     Array.from({ length: count }, () => random.pick([..."BCDFGHJKLMNPQRSTVWXZ"])).join("");
   const [first = "", last = ""] = person.name.toLowerCase().split(" ");
@@ -139,11 +145,16 @@ export function makeScene(
     phone: `5${random.digits(9)}`,
     help: HELPLINE,
     link: `https://${random.pick(LINKS)}.example/${random.digits(5)}`,
-    "shop.vpa": payId(shop.name.toLowerCase().replace(/[^a-z]/g, "")),
-    "person.vpa": payId(
-      random.pick([`${first}.${last}`, `${last}${random.digits(2)}`, `5${random.digits(9)}`]),
-    ),
   };
+  // The sender's first letters are drawn after these, so they always take 14 draws: 1, 11, 1 and 1.
+  const endings: readonly string[] = options.saysSendTo ? INVENTED_ENDINGS : ID_ENDINGS;
+  const shopEnding = random.pick(endings);
+  const spare = random.digits(11);
+  const personName = random.pick([first + last, last, first.slice(0, 1) + last]);
+  const personEnding = random.pick(endings);
+  const shopName = shop.name.toLowerCase().replace(/[^a-z]/g, "");
+  values["shop.vpa"] = `${shopName}test${spare.slice(0, 4)}@${shopEnding}`;
+  values["person.vpa"] = `${personName}test${spare.slice(4, 8)}@${personEnding}`;
   // Worked out from the values above. A new draw here would change every message that exists.
   // A payment to a card adds to the limit that is left.
   values.availableAfterCredit = String(Number(values.available) + amount);
