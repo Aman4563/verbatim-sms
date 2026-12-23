@@ -152,7 +152,7 @@ An earlier form of our values wasn't fair.
 
 They were tried on 70 messages written for them, in
 [`tests/fixtures/check-messages.ts`](../tests/fixtures/check-messages.ts). The second group was run once, after the
-lists were closed. The same author wrote messages and checks, so real alerts will do worse.
+lists were closed. The same author wrote messages and checks, so expect worse on real alerts.
 
 | Messages                  | Right answers doubted | Wrong answers missed |
 | ------------------------- | --------------------- | -------------------- |
