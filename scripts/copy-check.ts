@@ -1,16 +1,16 @@
 /**
  * Look for wording that our messages share with the public files of the tools we test. The files are
  * downloaded at the pinned revisions and kept as text inside one data file per tool, so none of their code
- * can run. Output names files, not their text.
+ * can run. Output names files and our own families, not their text.
  *
- * Usage: node scripts/copy-check.ts
+ * Usage: node scripts/copy-check.ts [dev|sealed]
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import lock from "../data/sources.lock.json" with { type: "json" };
-import { build, DEV_SEED } from "../src/messages/build.ts";
-import { DEV_FAMILIES } from "../src/messages/families/dev/index.ts";
+import { loadSplit } from "../src/check/splits.ts";
+import { build } from "../src/messages/build.ts";
 import { copiedRuns } from "../src/messages/overlap.ts";
 import { filesInArchive } from "./archive.ts";
 
@@ -64,7 +64,10 @@ async function fetchTool({ url, revision }: { url: string; revision: string }): 
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
-const messages = build(DEV_FAMILIES, DEV_SEED);
+const [split = "dev"] = process.argv.slice(2);
+if (split !== "dev" && split !== "sealed") throw new Error("Usage: copy-check [dev|sealed]");
+const { families, seed } = loadSplit(split).source;
+const messages = build(families, seed);
 let hits = 0;
 for (const tool of lock.sources.filter((source) => source.kind === "tool")) {
   const cached = join(CACHE, `${tool.url.split("/").at(-1)}-${tool.revision.slice(0, 8)}.json`);
