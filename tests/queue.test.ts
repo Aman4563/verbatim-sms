@@ -66,9 +66,9 @@ describe("the order", () => {
 
   test("a sort of message that the label guide has no reason for stops it", () => {
     const families = DEV_FAMILIES.map((family) =>
-      family.id === "en-otp-card" ? { ...family, kind: "something new" } : family,
+      family.id === "en-otp-card" ? { ...family, kind: "salary" } : family,
     );
-    expect(() => screens({ families, seed: DEV_SEED })).toThrow("something new");
+    expect(() => screens({ families, seed: DEV_SEED })).toThrow("no reason from the label guide");
   });
 
   test("is the same each time", () => {
@@ -199,6 +199,32 @@ describe("seeded errors", () => {
         expect(gold.counterparty).toContain(text.slice(start, end));
       const amount = draft.amount && toPaise(text.slice(draft.amount.start, draft.amount.end));
       if (amount !== null) expect(amount).toBe(gold.amountPaise);
+    }
+  });
+
+  test("a wrong name is in none of the family's messages, and a balance could be a payment", () => {
+    let balances = 0;
+    for (const { gold, family, planted } of many) {
+      const own = messages.filter((message) => message.family === family);
+      if (planted?.field === "counterparty") {
+        const names = own.flatMap((message) => message.gold.counterparty);
+        for (const name of gold.counterparty) expect(names).not.toContain(name);
+      }
+      if (planted?.why.includes("balance")) {
+        balances += 1;
+        const amounts = own.map((message) => message.gold.amountPaise ?? 0);
+        expect(gold.amountPaise).toBeGreaterThan(Math.min(...amounts));
+        expect(gold.amountPaise).toBeLessThan(Math.max(...amounts));
+      }
+    }
+    expect(balances).toBeGreaterThan(0);
+  });
+
+  test("never repeat a text that has been seen", () => {
+    for (const family of DEV_FAMILIES.slice(0, 10)) {
+      const one = plantedIn(family, DEV_SEED, 0, new Set());
+      if (one === null) continue;
+      expect(plantedIn(family, DEV_SEED, 0, new Set([one.text]))?.text).not.toBe(one.text);
     }
   });
 

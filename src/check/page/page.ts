@@ -405,7 +405,7 @@ function blockScreen(): HTMLElement {
       : make(
           "p",
           {},
-          `You caught ${again.caught} of ${again.planted} so far, and at least 80% are needed. So the blocks where you missed one come again, once, with other mistakes: ${again.screens} messages. Your fixes and unsure answers are kept, and you see them there.`,
+          `You caught ${again.caught} of ${again.planted} so far, and at least 80% are needed. So the blocks where you missed one come again, once, with other mistakes. That is ${again.screens} messages. Your fixes and unsure answers are kept, and you see them there.`,
         ),
     view.fellShort === null
       ? null

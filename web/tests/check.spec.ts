@@ -19,15 +19,15 @@ interface Opened {
   answers: () => Check[];
 }
 /** The page with a folder of its own for the answers. Fails if anything is asked of another address. */
-const test = base.extend<{ opened: Opened; earlier: Line[] }>({
+const test = base.extend<{ opened: Opened; earlier: { lines: Line[] } }>({
   /** Answers from before the page is opened. */
-  earlier: [[], { option: true }],
+  earlier: [{ lines: [] }, { option: true }],
   // Always started, also for a test that never looks at the answers.
   opened: [
     async ({ page, earlier }, use) => {
       mkdirSync(CACHE, { recursive: true });
       const folder = mkdtempSync(join(CACHE, "check-page-"));
-      appendLines(join(folder, "dev.checks.jsonl"), earlier);
+      appendLines(join(folder, "dev.checks.jsonl"), earlier.lines);
       const server = await startServer("dev", { folder });
       const problems: string[] = [];
       page.on("request", (request) => {
@@ -327,13 +327,13 @@ test.describe("blocks that come again", () => {
     ({ planted, gold }) => !planted && gold.direction !== "none",
   );
   // Two of the first answers were a fix and an unsure.
-  const earlier = log.map((line): Line => {
+  const lines = log.map((line): Line => {
     if (!("messageId" in line)) return line;
     if (line.messageId === unsure?.id) return { ...line, verdict: "unsure" };
     if (line.messageId !== fixed?.id) return line;
     return { ...line, verdict: "fixed", fix: { ...fixed.gold, amountPaise: 12_300 } };
   });
-  test.use({ earlier });
+  test.use({ earlier: { lines } });
 
   test("show the earlier fix and unsure answer, and Enter keeps the fix", async ({
     page,
@@ -361,7 +361,7 @@ test.describe("blocks that come again", () => {
 });
 
 test.describe("a check that falls short", () => {
-  test.use({ earlier: careless(1) });
+  test.use({ earlier: { lines: careless(1) } });
   test("says plainly that it is finished and didn't reach the bar", async ({ page }) => {
     await expect(page.locator("h1")).toHaveText("Welcome back");
     for (let i = 0; i < 3; i += 1) {

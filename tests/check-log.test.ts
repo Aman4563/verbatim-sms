@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import {
   appendFileSync,
   existsSync,
+  fsyncSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -11,9 +12,14 @@ import {
   writeSync,
 } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { appendLines, lockFile, readLines } from "../src/check/log.ts";
 import type { Line } from "../src/check/types.ts";
+
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>();
+  return { ...fs, fsyncSync: vi.fn(fs.fsyncSync) };
+});
 
 const CACHE = join(import.meta.dirname, "..", ".cache");
 const made: string[] = [];
@@ -37,6 +43,14 @@ const three = [1, 2, 3].map(
 );
 
 describe("the file", () => {
+  test("is forced onto the disk at every answer, and so is its name when it is new", () => {
+    const file = join(folder(), "a.jsonl");
+    appendLines(file, three.slice(0, 1));
+    expect(fsyncSync).toHaveBeenCalledTimes(2);
+    appendLines(file, three.slice(1, 2));
+    expect(fsyncSync).toHaveBeenCalledTimes(3);
+  });
+
   test("a line cut off by a crash is dropped, and the next answer starts a new line", () => {
     const file = join(folder(), "a.jsonl");
     const lines = three;

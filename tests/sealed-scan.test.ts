@@ -77,6 +77,13 @@ test("a clean repository passes", () => {
   expect(scan()).toBe("");
 });
 
+test("wording that the public set has too is no leak", () => {
+  const { source } = loadSplit("dev");
+  const open = build(source.families, source.seed).filter(({ family }) => family === "en-atm");
+  writeFileSync(join(root, "notes.md"), open.map(({ text }) => text).join("\n"));
+  expect(scan()).toBe("");
+});
+
 describe("a leak is found in a file", () => {
   test.each<[string, () => string]>([
     ["a whole text", () => first.text],
