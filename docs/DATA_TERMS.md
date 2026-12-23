@@ -39,6 +39,10 @@ unfamiliar wording.
 | [altslate small](https://huggingface.co/altslate/indian-sms-transaction-parser-small)  | Apache-2.0, stated on the card | `d923e79aa6bf988ab02dbaf44741a39efdf9c872` | Small language model that marks the fields                                       |
 | [IndicFin-Edge v2](https://huggingface.co/anish595/indic-fin-edge-v2-onnx)             | None stated                    | `01ac17b006096de993bf5db529f1af50b20e70a2` | Small language model that marks the fields. Measured locally, never hosted by us |
 
+**Four tools are included in this repository.** The JavaScript tools are in
+[`src/tools/vendor`](../src/tools/vendor), one file each, packed from the pinned revision with its licence text at the
+top. They keep their own licences. [How the tools are run](method.md) says how they were packed.
+
 ## Rules
 
 - **The code licence covers the code only.** The [Apache License 2.0](../LICENSE) of this repository
