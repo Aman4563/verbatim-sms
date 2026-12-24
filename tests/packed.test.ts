@@ -103,7 +103,6 @@ describe("all jobs of a run", () => {
   });
   test.each([
     { machine: "ubuntu-24.04" },
-    { processor: "Other" },
     { processors: 8 },
     { node: "v26.13.2" },
     { onnxruntime: "1.31.0" },
@@ -114,5 +113,12 @@ describe("all jobs of a run", () => {
     expect(() => oneMachine([machine, { ...machine, ...over }])).toThrow(
       `another ${Object.keys(over)[0]}`,
     );
+  });
+  // GitHub gives machines of this type with more than one processor.
+  test("the processor must be the same only where times are put together", () => {
+    const other = { ...machine, processor: "Neoverse-V3" };
+    expect(oneMachine([other, machine])).toEqual(other);
+    expect(() => oneMachine([other, machine], { timed: true })).toThrow("another processor");
+    expect(oneMachine([machine, machine, machine], { timed: true })).toEqual(machine);
   });
 });

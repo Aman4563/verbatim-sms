@@ -20,6 +20,8 @@ export type CopyFile = {
 } & Omit<ReturnType<typeof shrunkResult>, "size">;
 
 export interface Extras {
+  /** Of the job that read the messages. */
+  machine?: RanOn;
   speed?: SpeedFile;
   copy?: CopyFile;
 }
@@ -30,6 +32,12 @@ const megabytes = (bytes: number, digits = 1) =>
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
+
+const machineIn = ({ machine, processor, memoryBytes }: RanOn) =>
+  `GitHub's free 4-core ARM machine (\`${machine}\`, ${processor}, ${Math.round(memoryBytes / 2 ** 30)} GB)`;
+
+export const ranOn = (machine: RanOn): string =>
+  `All tools read the messages in [one job](${RUNS}/${machine.run}) on ${machineIn(machine)}. [The rules for that](../docs/method.md#where-the-figures-come-from) were fixed before.`;
 
 /** Two digits that count. The files in data/ have more. */
 function short(value: number): string {
@@ -59,7 +67,7 @@ export function speedPart(page: Page, tools: readonly ToolInfo[], speed: SpeedFi
   const absent = tools.filter(({ id }) => speed.tools[id] === undefined);
   page.text(
     "## Speed and memory",
-    `Measured on GitHub's free 4-core ARM machine (\`${machine.machine}\`, ${machine.processor}, ${Math.round(machine.memoryBytes / 2 ** 30)} GB), so that anybody can repeat it. A phone or a page will differ. Each tool read the ${messages} messages one at a time, without a sender. [How this is measured](../docs/method.md#speed-and-memory).`,
+    `Measured on ${machineIn(machine)}, so that anybody can repeat it. A phone or a page will differ. Each tool read the ${messages} messages one at a time, without a sender. [How this is measured](../docs/method.md#speed-and-memory).`,
   );
   page.table(
     "How long a caller waits for an answer, and the most memory that a tool took",

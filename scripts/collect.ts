@@ -28,9 +28,9 @@ const write = (name: string, value: unknown) => {
 
 const timed = Array.from({ length: MACHINES }, (_, i) => `speed-${i + 1}`);
 for (const job of ["bench", ...timed]) checkSums(join(folder, job));
-const { files: _, ...machine } = oneMachine(
-  ["bench", ...timed].map((job) => json(job, "machine.json") as Machine),
-);
+const machineOf = (job: string) => json(job, "machine.json") as Machine;
+const { files: _, ...reading } = oneMachine(["bench", ...timed].map(machineOf));
+const { files: __, ...timing } = oneMachine(timed.map(machineOf), { timed: true });
 
 // Every tool must have read every message, also the ones that were late a second time.
 const results = join(folder, "bench", "results");
@@ -67,11 +67,12 @@ const shrunk = shrunkResult(read, sets, { ...sizes, runtimeGzipBytes: RUNTIME.gz
 
 rmSync(join(ROOT, "results"), { recursive: true, force: true });
 cpSync(results, join(ROOT, "results"), { recursive: true });
+cpSync(join(folder, "bench", "machine.json"), join(ROOT, "results", "machine.json"));
 console.log("results/ written");
 write("shrunk-model.json", {
   model: { sha256: model.sha256, madeFrom: original?.revision, madeWith: copy?.madeWith },
   runtime: RUNTIME,
-  machine,
+  machine: reading,
   ...shrunk,
 });
-write("speed.json", { machine, ...speeds });
+write("speed.json", { machine: timing, ...speeds });

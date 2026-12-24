@@ -3,7 +3,7 @@ import type { Status } from "../check/status.ts";
 import { FIELDS, type Field } from "../core/types.ts";
 import { FEWEST_PAYMENT_ROOTS } from "../external/load.ts";
 import { BANKS } from "../messages/values.ts";
-import { copyPart, type Extras, speedPart } from "./extras.ts";
+import { copyPart, type Extras, ranOn, speedPart } from "./extras.ts";
 import { LIMIT_PERCENT } from "./gate.ts";
 import {
   type Ends,
@@ -624,6 +624,7 @@ export function reportPage(summary: Summary, statuses: Statuses, extras: Extras 
   page.text(
     "# Results",
     "How often each tool read a message right. All messages are invented, so nothing here says how a tool does on a real inbox. This page is written by `npm run report` from the files beside it. [What counts as right](../docs/LABEL_GUIDE.md), and [how the tools are run](../docs/method.md).",
+    ...(extras.machine ? [ranOn(extras.machine)] : []),
     "- **All four fields** means that direction, amount, account and counterparty are all right. If nothing was paid, only the direction counts.\n- **95% by wording** counts messages that say the same as one, however many there are. **By bank** does the same with banks.\n- **A message that a tool can't read counts as no payment.** So does one from a sender that it refuses.\n- **Where outcomes are missing**, the table says how many. Such a tool gets no share and no interval.",
     "## Is a model of our own needed?",
     ...gateText(summary, dev?.groups.all),

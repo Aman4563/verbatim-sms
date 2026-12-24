@@ -4,6 +4,7 @@ import {
   type CopyFile,
   copyPart,
   copyResult,
+  ranOn,
   type SpeedFile,
   speedPart,
 } from "../src/bench/extras.ts";
@@ -27,6 +28,12 @@ const { files: _, ...machine }: Machine = {
   files: {},
 };
 const three = (middle: number, low = middle, high = middle) => ({ middle, low, high });
+
+test("the report says in which job the messages were read, and on what", () => {
+  const text = ranOn({ ...machine, processor: "Neoverse-V3" });
+  for (const part of ["actions/runs/123", "ubuntu-24.04-arm", "Neoverse-V3", "4-core ARM machine"])
+    expect(text).toContain(part);
+});
 
 describe("speed and memory", () => {
   const speed: SpeedFile = {

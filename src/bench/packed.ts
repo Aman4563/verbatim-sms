@@ -134,7 +134,6 @@ export interface Machine {
 }
 const MUST_AGREE = [
   "machine",
-  "processor",
   "processors",
   "node",
   "onnxruntime",
@@ -143,11 +142,14 @@ const MUST_AGREE = [
   "files",
 ] as const;
 
-/** The first one, if all jobs had the same. Figures from different machines are never compared. */
-export function oneMachine([first, ...others]: Machine[]): Machine {
+/**
+ * The first one, if all jobs ran on the same type of machine with the same code. GitHub's machines of one type may have
+ * different processors, so jobs whose times are put together must agree on that as well.
+ */
+export function oneMachine([first, ...others]: Machine[], { timed = false } = {}): Machine {
   if (first === undefined) throw new Error("no job says what it ran on");
   for (const other of others) {
-    for (const key of MUST_AGREE) {
+    for (const key of timed ? (["processor", ...MUST_AGREE] as const) : MUST_AGREE) {
       if (JSON.stringify(other[key]) !== JSON.stringify(first[key])) {
         throw new Error(`a job had another ${key}`);
       }

@@ -96,6 +96,9 @@ those files, without any tool.
 - **One type of machine for everything:** `ubuntu-24.04-arm`, which GitHub lends to public repositories for free. It has
   4 processors and 16 GB of memory. The JavaScript and Kotlin tools run there too, because the models are compared with
   them. No figure from another computer is put beside these.
+- **The processor is written down**, because GitHub's machines of this type don't all have the same one. The jobs whose times
+  are put together must have the same. We added this sentence when the files of the first run came in, before we had
+  looked at any result: the job that read the messages had a Neoverse-V3, and the three that time the tools a Neoverse-N2.
 - **One job reads all messages with all tools**, one after the other. [The workflow](../.github/workflows/runs.yml)
   starts by hand or with a push to a branch `runs/<name>`, never on a pull request.
 - **No result shows while it runs.** The logs only say how many messages were read. `npm run collect` takes in the files

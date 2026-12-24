@@ -14,14 +14,14 @@ import { hasResults, loadResults, summarise } from "../src/bench/report.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 
-/** Speed, memory and our smaller copy: what scripts/collect.ts wrote beside the results. */
+/** The machine, the speed and our smaller copy: what scripts/collect.ts wrote beside the outcomes. */
 function extras(): Extras {
-  const read = (name: string) => {
-    const path = join(ROOT, "data", name);
-    return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined;
-  };
-  const [speed, copy] = [read("speed.json"), read("shrunk-model.json")];
-  return { ...(speed && { speed }), ...(copy && { copy }) };
+  const read = (path: string) =>
+    existsSync(join(ROOT, path)) ? JSON.parse(readFileSync(join(ROOT, path), "utf8")) : undefined;
+  const machine = read("results/machine.json");
+  const speed = read("data/speed.json");
+  const copy = read("data/shrunk-model.json");
+  return { ...(machine && { machine }), ...(speed && { speed }), ...(copy && { copy }) };
 }
 
 /** What went wrong, or null. */
