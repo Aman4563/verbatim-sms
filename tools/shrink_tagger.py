@@ -189,7 +189,8 @@ What we changed, with `tools/shrink_tagger.py` of the verbatim-sms project:
 - `model_int8.onnx`, from `onnx/model.onnx`: the weights are rounded to 8 bits, and the table of pieces has only the rows
   of the pieces that stayed. It has {after["modelBytes"]:,} bytes instead of {before["modelBytes"]:,}.
 - `tokenizer.json`: {after["pieces"]:,} of {before["pieces"]:,} pieces, and {after["merges"]:,} of {before["merges"]:,} merges. Latin and
-  Devanagari letters, digits and symbols stayed. Other scripts are read byte by byte, which wasn't tested.
+  Devanagari letters, digits and symbols stayed. Other scripts are read byte by byte, and nobody chose the pieces with them
+  in mind.
 - `config.json`: the number of pieces.
 
 Nothing was trained.

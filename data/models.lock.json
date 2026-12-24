@@ -42,7 +42,23 @@
       "madeFrom": "altslate",
       "madeWith": "tools/shrink_tagger.py --max-tokens 32000",
       "licence": "Apache-2.0",
-      "files": []
+      "files": [
+        {
+          "path": "model_int8.onnx",
+          "bytes": 56660215,
+          "sha256": "043c4d9fb41b71fd78cb8a7a1ed0fc0ab0747e1c1d877eb3970b053ee2d2131b"
+        },
+        {
+          "path": "tokenizer.json",
+          "bytes": 1237572,
+          "sha256": "02c6f29423ce138fa66e5f2ab0676b94d2726c04821db986f0193b3b253e4ce6"
+        },
+        {
+          "path": "config.json",
+          "bytes": 2854,
+          "sha256": "aef928e8928e620f8edac761f561d7fe056cf938123b7addd36c26049fe13efb"
+        }
+      ]
     },
     {
       "id": "indicfin",

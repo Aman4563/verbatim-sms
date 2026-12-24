@@ -354,11 +354,11 @@ table says little about it.
 
 ## The small models
 
-| Model                        | Version             | Licence     | Model file    | Fields   | Takes the sender |
-| ---------------------------- | ------------------- | ----------- | ------------- | -------- | ---------------- |
-| altslate small               | `d923e79a`          | Apache-2.0  | 563 MB        | All four | No               |
-| altslate small, shrunk by us | `d923e79a`, changed | Apache-2.0  | 60 MB at most | All four | No               |
-| IndicFin-Edge v2             | `01ac17b0`          | None stated | 34 MB         | All four | No               |
+| Model                        | Version             | Licence     | Model file | Fields   | Takes the sender |
+| ---------------------------- | ------------------- | ----------- | ---------- | -------- | ---------------- |
+| altslate small               | `d923e79a`          | Apache-2.0  | 563 MB     | All four | No               |
+| altslate small, shrunk by us | `d923e79a`, changed | Apache-2.0  | 57 MB      | All four | No               |
+| IndicFin-Edge v2             | `01ac17b0`          | None stated | 34 MB      | All four | No               |
 
 They write no text. Each piece of a message gets a label, such as "account", and the values are cut out of the message.
 `npm run models` downloads them at the pinned revisions, and nothing is read whose SHA-256 differs from
@@ -397,6 +397,9 @@ time, in a thread of their own and with the same limit of 2 seconds. Loading a m
 **How this was checked without a model.** The pieces are the same as those of the Python package `tokenizers` 0.23.3 for
 3,318 texts: 300 published example messages of other tools, and made-up strings in many scripts. With made-up labels, the
 decoding gives the same answers as the Python code on the card for 20,000 cases, and as the code of the demo page for 3,326.
+
+**And with the real models**, before they read any message of the benchmark: both adapters give the same answers as their
+authors' own code for all 487 published examples that we tried, and altslate small gives the six answers on its card.
 
 ### The shrunk copy
 
