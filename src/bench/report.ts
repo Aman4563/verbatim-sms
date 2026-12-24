@@ -68,6 +68,8 @@ export interface Tally {
   right: number;
   /** The payments among those. The others are right if the tool says that nothing was paid. */
   paymentsRight: number;
+  /** How often the tool says that something was paid, in or out. */
+  readAsPayment: number;
   /** Right in every field that the tool offered for the message. */
   rightOnOffered: number;
   withoutCounterparty: number;
@@ -209,6 +211,12 @@ export function tally(set: string, items: CountedItem[], intervals: boolean): Ta
     waiting: count(({ waiting }) => waiting),
     right: count(({ outcome }) => outcome.right),
     paymentsRight: count(({ item, outcome }) => item.payment && outcome.right),
+    // A failure has a wrong direction, but it says nothing.
+    readAsPayment: count(({ item, outcome: { failed, fields: own } }) =>
+      item.payment
+        ? !failed && (own.direction === "right" || own.direction === "wrong")
+        : own.direction === "invented",
+    ),
     rightOnOffered: count(({ item, outcome }) => isRightOnOffered(outcome, item.payment)),
     withoutCounterparty: count(({ item, outcome }) => rightBut(outcome, item.payment)),
     lenientCounterparty: count(({ item, outcome }) => lenientlyRight(outcome, item.payment)),

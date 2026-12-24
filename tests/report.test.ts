@@ -66,6 +66,8 @@ describe("one tool on five messages, worked out by hand", () => {
       waiting: 0,
       right: 1,
       paymentsRight: 1,
+      // p1, p2 and p3, and o1 as well.
+      readAsPayment: 4,
       withoutCounterparty: 2,
       lenientCounterparty: 2,
       rightOnOffered: 1,
@@ -488,9 +490,27 @@ describe("payments and other messages apart", () => {
   };
   test("show that a tool without any answer is right about everything that isn't a payment", () => {
     const table = tableOf(results);
-    expect(table).toMatch(/\| Tool a +\| 25\.0% \(3 of 12\) +\| 100\.0% \(4 of 4\) +\|/);
-    expect(table).toMatch(/\| Tool silent +\| 0\.0% \(0 of 12\) +\| 100\.0% \(4 of 4\) +\|/);
-    expect(table).toMatch(/\| Tool eager +\| 100\.0% \(12 of 12\) +\| 0\.0% \(0 of 4\) +\|/);
+    // Then how often it says that something was paid, and how often that is right in all four fields.
+    const row = (name: string) =>
+      table
+        .split("\n")
+        .find((line) => line.startsWith(`| ${name} `))
+        ?.split("|")
+        .slice(2, -1)
+        .map((cell) => cell.trim());
+    expect(row("Tool a")).toEqual([
+      "25.0% (3 of 12)",
+      "100.0% (4 of 4)",
+      "3 of 16",
+      "100.0% (3 of 3)",
+    ]);
+    expect(row("Tool silent")).toEqual(["0.0% (0 of 12)", "100.0% (4 of 4)", "0 of 16", "–"]);
+    expect(row("Tool eager")).toEqual([
+      "100.0% (12 of 12)",
+      "0.0% (0 of 4)",
+      "16 of 16",
+      "75.0% (12 of 16)",
+    ]);
     expect(table).toContain(
       'Whoever says "no payment" to every message gets 25.0% (4 of 16) in the table above.',
     );
@@ -500,7 +520,7 @@ describe("payments and other messages apart", () => {
     const own = some.sets.dev?.outcomes;
     if (own?.a === undefined) throw new Error("no outcomes");
     own.a = own.a.filter(({ id }) => id !== "p1");
-    expect(tableOf(some)).toMatch(/\| Tool a +\| – +\| – +\|/);
+    expect(tableOf(some)).toMatch(/\| Tool a +\| – +\| – +\| – +\| – +\|/);
   });
 });
 

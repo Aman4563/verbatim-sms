@@ -185,20 +185,29 @@ function mainTables(
     `${name}: payments and other messages apart, with the sender`,
     labels,
     [
-      ["Tool", "Payments right in all four fields", "Other messages right"],
+      [
+        "Tool",
+        "Payments right in all four fields",
+        "Other messages right",
+        "Read as a payment",
+        "Of these, right in all four fields",
+      ],
       ...listed.flatMap(({ id, label }) => {
         const own = of(id)?.withSender;
         if (own === undefined) return [];
-        if (own.missing.length > 0) return [[label, "–", "–"]];
+        if (own.missing.length > 0) return [[label, "–", "–", "–", "–"]];
         return [
           [
             label,
             marked(counted(own.paymentsRight, own, payments), own),
             counted(own.right - own.paymentsRight, own, rest),
+            countOnly(own.readAsPayment, own, messages),
+            marked(counted(own.paymentsRight, own, own.readAsPayment), own),
           ],
         ];
       }),
     ],
+    "A tool that answers only when it is sure should do well in the last column, and pays for it in the first.",
     INCOMPLETE_NOTE,
     `Whoever says "no payment" to every message gets ${percent(rest / messages)} (${rest} of ${messages}) in the table above.`,
   );
