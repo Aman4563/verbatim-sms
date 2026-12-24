@@ -3,9 +3,9 @@
 Which messages from other publishers the tools read, what we changed about their labels, and how much one
 public dataset repeats itself. The rules for a right answer are in the [label guide](LABEL_GUIDE.md).
 
-**The tools have read these messages, but how each one did isn't here yet.** Their text isn't in this repository. We publish row IDs, counts and
-results. `npm run outside-sets` downloads the files to a folder that Git ignores and refuses any whose SHA-256 differs from
-[`data/sources.lock.json`](../data/sources.lock.json).
+[**How each tool did on them**](../results/report.md#messages-by-other-people) is in the report. The text of these messages
+isn't in this repository. We publish row IDs, counts and results. `npm run outside-sets` downloads the files to a folder
+that Git ignores and refuses any whose SHA-256 differs from [`data/sources.lock.json`](../data/sources.lock.json).
 
 ## The sets
 

@@ -3,9 +3,9 @@
 How each tool is connected, what we take its answers to mean, and what the code checks do. The rules for a right
 answer are in the [label guide](LABEL_GUIDE.md).
 
-**The only results here so far are those of the small models:** [what they read before and after a
-correction](#what-we-changed-after-the-first-results), and [our smaller copy of one](#the-shrunk-copy). The other tools have
-read the same messages, and a report on all of them follows.
+[**The results**](../results/report.md) are in a report of their own. Two adapters were
+[corrected after the first results](#what-we-changed-after-the-first-results). No person has checked the labels of our own
+messages yet, so every score on them may still change.
 
 The adapters were tested with the tools' own examples and a few small messages in [`tests`](../tests). Before the first run,
 the JavaScript tools had read the public messages in a trial of the program. We looked at none of their answers, and
@@ -199,6 +199,12 @@ fields, we train a model. Otherwise we don't.
 Of our 30 bank sender names, omoi-sms-parser knows 15, smsledger 4 and indian-bank-sms-parser 3. With a sender, each
 refuses all other banks, as its author intends. So results with the sender mostly show which banks a tool covers,
 and results without it show how well it reads. transaction-sms-parser takes no sender.
+
+**smsledger knows wordings, not only banks.** It reads a message only if that follows one of its 50 patterns for four banks,
+and none of our 250 payments does. So it gives no payment for any of our messages, and its share there is that of an answer
+"no payment" to everything. That shows how little of these messages it covers, and not how well it reads the ones it was
+made for. It recognises 12 of the 394 payments by other people, all of them right in all four fields. In none of the 2,117
+messages does it see a payment where there is none.
 
 **A message that a tool can't read counts as `none`.** Two of them have an answer for "looks like a payment, but I
 can't read it": `financial_unparsed` in omoi and `unparsed` in indian-bank. We count those the same way, because they

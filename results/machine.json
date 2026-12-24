@@ -1,0 +1,21 @@
+{
+  "machine": "ubuntu-24.04-arm",
+  "processor": "Neoverse-N2",
+  "processors": 4,
+  "memoryBytes": 16715862016,
+  "system": "Ubuntu 24.04.5 LTS",
+  "image": "ubuntu24-arm64, version 20261213.212.1",
+  "node": "v26.13.1",
+  "onnxruntime": "1.31.1",
+  "docker": "28.0.4",
+  "commit": "954d50ffb89f905b60b25009f3fd8af4c5e302c8",
+  "run": "51662917568",
+  "files": {
+    "adapters/jvm/Dockerfile": "a21f435a7de304207c3860c84514294c7186b01ffd66120540570800548fabec",
+    "data/dev.jsonl": "44ce27ff388318121a43ad2f258748789cc1c85613715b13e66faf7a98f97f2c",
+    "data/models.lock.json": "fb3454139bbebfb26125029cc5a639761129f732063c969351bc4e4a2ae3594b",
+    "data/sources.lock.json": "05352ff5cf619ef53fc309d9601848e328ecfd6f889e2b1ccef26606e90a53be",
+    "package-lock.json": "6e42b7c1e921593ceb812f2175f19c89d242f39f9b948abe91fe478be83936c6",
+    "tools/requirements.txt": "47482ea3bfc0d8b70cfa1c4ec13e3e0fc6bc9cfeb37e06d6af0198af68383e82"
+  }
+}

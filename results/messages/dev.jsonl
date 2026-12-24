@@ -1,0 +1,360 @@
+{"id":"en-upi-terse-1","root":"en-upi-terse","payment":true,"lang":"en","sender":"-T","family":"en-upi-terse","kind":"upi","bank":"Bank of Maharashtra"}
+{"id":"en-upi-terse-2","root":"en-upi-terse","payment":true,"lang":"en","sender":"-T","family":"en-upi-terse","kind":"upi","bank":"Punjab National Bank"}
+{"id":"en-upi-terse-3","root":"en-upi-terse","payment":true,"lang":"en","sender":"-T","family":"en-upi-terse","kind":"upi","bank":"Canara Bank"}
+{"id":"en-upi-terse-4","root":"en-upi-terse","payment":true,"lang":"en","sender":"-T","family":"en-upi-terse","kind":"upi","bank":"State Bank of India"}
+{"id":"en-upi-terse-5","root":"en-upi-terse","payment":true,"lang":"en","sender":"-T","family":"en-upi-terse","kind":"upi","bank":"South Indian Bank"}
+{"id":"en-upi-lines-1","root":"upi-lines","payment":true,"lang":"en","sender":"-T","family":"en-upi-lines","kind":"upi","bank":"Federal Bank"}
+{"id":"en-upi-lines-2","root":"upi-lines","payment":true,"lang":"en","sender":"-T","family":"en-upi-lines","kind":"upi","bank":"DCB Bank"}
+{"id":"en-upi-lines-3","root":"upi-lines","payment":true,"lang":"en","sender":"-T","family":"en-upi-lines","kind":"upi","bank":"Indian Bank"}
+{"id":"en-upi-lines-4","root":"upi-lines","payment":true,"lang":"en","sender":"-T","family":"en-upi-lines","kind":"upi","bank":"South Indian Bank"}
+{"id":"en-upi-lines-5","root":"upi-lines","payment":true,"lang":"en","sender":"-T","family":"en-upi-lines","kind":"upi","bank":"UCO Bank"}
+{"id":"en-upi-string-1","root":"en-upi-string","payment":true,"lang":"en","sender":"-T","family":"en-upi-string","kind":"upi","bank":"Bank of Baroda"}
+{"id":"en-upi-string-2","root":"en-upi-string","payment":true,"lang":"en","sender":"-T","family":"en-upi-string","kind":"upi","bank":"Karnataka Bank"}
+{"id":"en-upi-string-3","root":"en-upi-string","payment":true,"lang":"en","sender":"-T","family":"en-upi-string","kind":"upi","bank":"Bank of India"}
+{"id":"en-upi-string-4","root":"en-upi-string","payment":true,"lang":"en","sender":"-T","family":"en-upi-string","kind":"upi","bank":"South Indian Bank"}
+{"id":"en-upi-string-5","root":"en-upi-string","payment":true,"lang":"en","sender":"-T","family":"en-upi-string","kind":"upi","bank":"Canara Bank"}
+{"id":"en-upi-qr-1","root":"upi-sent","payment":true,"lang":"en","sender":"-T","family":"en-upi-qr","kind":"upi","bank":"Union Bank of India"}
+{"id":"en-upi-qr-2","root":"upi-sent","payment":true,"lang":"en","sender":"-T","family":"en-upi-qr","kind":"upi","bank":"Bank of India"}
+{"id":"en-upi-qr-3","root":"upi-sent","payment":true,"lang":"en","sender":"-T","family":"en-upi-qr","kind":"upi","bank":"IDFC FIRST Bank"}
+{"id":"en-upi-qr-4","root":"upi-sent","payment":true,"lang":"en","sender":"-T","family":"en-upi-qr","kind":"upi","bank":"Indian Bank"}
+{"id":"en-upi-qr-5","root":"upi-sent","payment":true,"lang":"en","sender":"-T","family":"en-upi-qr","kind":"upi","bank":"Bank of Baroda"}
+{"id":"en-upi-received-1","root":"upi-received","payment":true,"lang":"en","sender":"-S","family":"en-upi-received","kind":"upi","bank":"Canara Bank"}
+{"id":"en-upi-received-2","root":"upi-received","payment":true,"lang":"en","sender":"-S","family":"en-upi-received","kind":"upi","bank":"IndusInd Bank"}
+{"id":"en-upi-received-3","root":"upi-received","payment":true,"lang":"en","sender":"-S","family":"en-upi-received","kind":"upi","bank":"Karnataka Bank"}
+{"id":"en-upi-received-4","root":"upi-received","payment":true,"lang":"en","sender":"-S","family":"en-upi-received","kind":"upi","bank":"Bandhan Bank"}
+{"id":"en-upi-received-5","root":"upi-received","payment":true,"lang":"en","sender":"-S","family":"en-upi-received","kind":"upi","bank":"Indian Bank"}
+{"id":"en-upi-received-terse-1","root":"upi-credit","payment":true,"lang":"en","sender":"-S","family":"en-upi-received-terse","kind":"upi","bank":"HDFC Bank"}
+{"id":"en-upi-received-terse-2","root":"upi-credit","payment":true,"lang":"en","sender":"-S","family":"en-upi-received-terse","kind":"upi","bank":"Punjab National Bank"}
+{"id":"en-upi-received-terse-3","root":"upi-credit","payment":true,"lang":"en","sender":"-S","family":"en-upi-received-terse","kind":"upi","bank":"J&K Bank"}
+{"id":"en-upi-received-terse-4","root":"upi-credit","payment":true,"lang":"en","sender":"-S","family":"en-upi-received-terse","kind":"upi","bank":"State Bank of India"}
+{"id":"en-upi-received-terse-5","root":"upi-credit","payment":true,"lang":"en","sender":"-S","family":"en-upi-received-terse","kind":"upi","bank":"Karnataka Bank"}
+{"id":"en-credit-card-1","root":"credit-card","payment":true,"lang":"en","sender":"-T","family":"en-credit-card","kind":"card","bank":"HDFC Bank"}
+{"id":"en-credit-card-2","root":"credit-card","payment":true,"lang":"en","sender":"-T","family":"en-credit-card","kind":"card","bank":"UCO Bank"}
+{"id":"en-credit-card-3","root":"credit-card","payment":true,"lang":"en","sender":"-T","family":"en-credit-card","kind":"card","bank":"Indian Overseas Bank"}
+{"id":"en-credit-card-4","root":"credit-card","payment":true,"lang":"en","sender":"-T","family":"en-credit-card","kind":"card","bank":"Karnataka Bank"}
+{"id":"en-credit-card-5","root":"credit-card","payment":true,"lang":"en","sender":"-T","family":"en-credit-card","kind":"card","bank":"IndusInd Bank"}
+{"id":"en-debit-card-pos-1","root":"en-debit-card-pos","payment":true,"lang":"en","sender":"-T","family":"en-debit-card-pos","kind":"card","bank":"Karnataka Bank"}
+{"id":"en-debit-card-pos-2","root":"en-debit-card-pos","payment":true,"lang":"en","sender":"-T","family":"en-debit-card-pos","kind":"card","bank":"Indian Overseas Bank"}
+{"id":"en-debit-card-pos-3","root":"en-debit-card-pos","payment":true,"lang":"en","sender":"-T","family":"en-debit-card-pos","kind":"card","bank":"Punjab & Sind Bank"}
+{"id":"en-debit-card-pos-4","root":"en-debit-card-pos","payment":true,"lang":"en","sender":"-T","family":"en-debit-card-pos","kind":"card","bank":"Indian Bank"}
+{"id":"en-debit-card-pos-5","root":"en-debit-card-pos","payment":true,"lang":"en","sender":"-T","family":"en-debit-card-pos","kind":"card","bank":"Union Bank of India"}
+{"id":"en-card-lines-1","root":"en-card-lines","payment":true,"lang":"en","sender":"-T","family":"en-card-lines","kind":"card","bank":"Federal Bank"}
+{"id":"en-card-lines-2","root":"en-card-lines","payment":true,"lang":"en","sender":"-T","family":"en-card-lines","kind":"card","bank":"UCO Bank"}
+{"id":"en-card-lines-3","root":"en-card-lines","payment":true,"lang":"en","sender":"-T","family":"en-card-lines","kind":"card","bank":"Bank of India"}
+{"id":"en-card-lines-4","root":"en-card-lines","payment":true,"lang":"en","sender":"-T","family":"en-card-lines","kind":"card","bank":"HDFC Bank"}
+{"id":"en-card-lines-5","root":"en-card-lines","payment":true,"lang":"en","sender":"-T","family":"en-card-lines","kind":"card","bank":"Punjab & Sind Bank"}
+{"id":"en-card-online-1","root":"en-card-online","payment":true,"lang":"en","sender":"-T","family":"en-card-online","kind":"card","bank":"South Indian Bank"}
+{"id":"en-card-online-2","root":"en-card-online","payment":true,"lang":"en","sender":"-T","family":"en-card-online","kind":"card","bank":"Indian Bank"}
+{"id":"en-card-online-3","root":"en-card-online","payment":true,"lang":"en","sender":"-T","family":"en-card-online","kind":"card","bank":"State Bank of India"}
+{"id":"en-card-online-4","root":"en-card-online","payment":true,"lang":"en","sender":"-T","family":"en-card-online","kind":"card","bank":"IndusInd Bank"}
+{"id":"en-card-online-5","root":"en-card-online","payment":true,"lang":"en","sender":"-T","family":"en-card-online","kind":"card","bank":"Punjab National Bank"}
+{"id":"en-atm-1","root":"atm","payment":true,"lang":"en","sender":"-T","family":"en-atm","kind":"atm","bank":"Bandhan Bank"}
+{"id":"en-atm-2","root":"atm","payment":true,"lang":"en","sender":"-T","family":"en-atm","kind":"atm","bank":"Bank of Maharashtra"}
+{"id":"en-atm-3","root":"atm","payment":true,"lang":"en","sender":"-T","family":"en-atm","kind":"atm","bank":"Indian Bank"}
+{"id":"en-atm-4","root":"atm","payment":true,"lang":"en","sender":"-T","family":"en-atm","kind":"atm","bank":"Bank of India"}
+{"id":"en-atm-5","root":"atm","payment":true,"lang":"en","sender":"-T","family":"en-atm","kind":"atm","bank":"HDFC Bank"}
+{"id":"en-atm-terse-1","root":"en-atm-terse","payment":true,"lang":"en","sender":"-T","family":"en-atm-terse","kind":"atm","bank":"UCO Bank"}
+{"id":"en-atm-terse-2","root":"en-atm-terse","payment":true,"lang":"en","sender":"-T","family":"en-atm-terse","kind":"atm","bank":"State Bank of India"}
+{"id":"en-atm-terse-3","root":"en-atm-terse","payment":true,"lang":"en","sender":"-T","family":"en-atm-terse","kind":"atm","bank":"Axis Bank"}
+{"id":"en-atm-terse-4","root":"en-atm-terse","payment":true,"lang":"en","sender":"-T","family":"en-atm-terse","kind":"atm","bank":"Karnataka Bank"}
+{"id":"en-atm-terse-5","root":"en-atm-terse","payment":true,"lang":"en","sender":"-T","family":"en-atm-terse","kind":"atm","bank":"Indian Bank"}
+{"id":"en-neft-out-1","root":"neft-out","payment":true,"lang":"en","sender":"-T","family":"en-neft-out","kind":"transfer","bank":"Bank of India"}
+{"id":"en-neft-out-2","root":"neft-out","payment":true,"lang":"en","sender":"-T","family":"en-neft-out","kind":"transfer","bank":"Bandhan Bank"}
+{"id":"en-neft-out-3","root":"neft-out","payment":true,"lang":"en","sender":"-T","family":"en-neft-out","kind":"transfer","bank":"HDFC Bank"}
+{"id":"en-neft-out-4","root":"neft-out","payment":true,"lang":"en","sender":"-T","family":"en-neft-out","kind":"transfer","bank":"UCO Bank"}
+{"id":"en-neft-out-5","root":"neft-out","payment":true,"lang":"en","sender":"-T","family":"en-neft-out","kind":"transfer","bank":"Union Bank of India"}
+{"id":"en-imps-out-1","root":"en-imps-out","payment":true,"lang":"en","sender":"-T","family":"en-imps-out","kind":"transfer","bank":"DCB Bank"}
+{"id":"en-imps-out-2","root":"en-imps-out","payment":true,"lang":"en","sender":"-T","family":"en-imps-out","kind":"transfer","bank":"Axis Bank"}
+{"id":"en-imps-out-3","root":"en-imps-out","payment":true,"lang":"en","sender":"-T","family":"en-imps-out","kind":"transfer","bank":"Punjab & Sind Bank"}
+{"id":"en-imps-out-4","root":"en-imps-out","payment":true,"lang":"en","sender":"-T","family":"en-imps-out","kind":"transfer","bank":"State Bank of India"}
+{"id":"en-imps-out-5","root":"en-imps-out","payment":true,"lang":"en","sender":"-T","family":"en-imps-out","kind":"transfer","bank":"Punjab National Bank"}
+{"id":"en-imps-in-1","root":"en-imps-in","payment":true,"lang":"en","sender":"-S","family":"en-imps-in","kind":"transfer","bank":"Union Bank of India"}
+{"id":"en-imps-in-2","root":"en-imps-in","payment":true,"lang":"en","sender":"-S","family":"en-imps-in","kind":"transfer","bank":"Bank of Baroda"}
+{"id":"en-imps-in-3","root":"en-imps-in","payment":true,"lang":"en","sender":"-S","family":"en-imps-in","kind":"transfer","bank":"UCO Bank"}
+{"id":"en-imps-in-4","root":"en-imps-in","payment":true,"lang":"en","sender":"-S","family":"en-imps-in","kind":"transfer","bank":"J&K Bank"}
+{"id":"en-imps-in-5","root":"en-imps-in","payment":true,"lang":"en","sender":"-S","family":"en-imps-in","kind":"transfer","bank":"Axis Bank"}
+{"id":"en-salary-1","root":"salary","payment":true,"lang":"en","sender":"-S","family":"en-salary","kind":"salary","bank":"Union Bank of India"}
+{"id":"en-salary-2","root":"salary","payment":true,"lang":"en","sender":"-S","family":"en-salary","kind":"salary","bank":"Canara Bank"}
+{"id":"en-salary-3","root":"salary","payment":true,"lang":"en","sender":"-S","family":"en-salary","kind":"salary","bank":"South Indian Bank"}
+{"id":"en-salary-4","root":"salary","payment":true,"lang":"en","sender":"-S","family":"en-salary","kind":"salary","bank":"Axis Bank"}
+{"id":"en-salary-5","root":"salary","payment":true,"lang":"en","sender":"-S","family":"en-salary","kind":"salary","bank":"J&K Bank"}
+{"id":"en-autopay-done-1","root":"autopay-done","payment":true,"lang":"en","sender":"-S","family":"en-autopay-done","kind":"autopay","bank":"ICICI Bank"}
+{"id":"en-autopay-done-2","root":"autopay-done","payment":true,"lang":"en","sender":"-S","family":"en-autopay-done","kind":"autopay","bank":"Axis Bank"}
+{"id":"en-autopay-done-3","root":"autopay-done","payment":true,"lang":"en","sender":"-S","family":"en-autopay-done","kind":"autopay","bank":"State Bank of India"}
+{"id":"en-autopay-done-4","root":"autopay-done","payment":true,"lang":"en","sender":"-S","family":"en-autopay-done","kind":"autopay","bank":"HDFC Bank"}
+{"id":"en-autopay-done-5","root":"autopay-done","payment":true,"lang":"en","sender":"-S","family":"en-autopay-done","kind":"autopay","bank":"Bank of Baroda"}
+{"id":"en-nach-emi-1","root":"en-nach-emi","payment":true,"lang":"en","sender":"-S","family":"en-nach-emi","kind":"autopay","bank":"Bandhan Bank"}
+{"id":"en-nach-emi-2","root":"en-nach-emi","payment":true,"lang":"en","sender":"-S","family":"en-nach-emi","kind":"autopay","bank":"Indian Bank"}
+{"id":"en-nach-emi-3","root":"en-nach-emi","payment":true,"lang":"en","sender":"-S","family":"en-nach-emi","kind":"autopay","bank":"J&K Bank"}
+{"id":"en-nach-emi-4","root":"en-nach-emi","payment":true,"lang":"en","sender":"-S","family":"en-nach-emi","kind":"autopay","bank":"HDFC Bank"}
+{"id":"en-nach-emi-5","root":"en-nach-emi","payment":true,"lang":"en","sender":"-S","family":"en-nach-emi","kind":"autopay","bank":"IndusInd Bank"}
+{"id":"en-refund-card-1","root":"refund","payment":true,"lang":"en","sender":"-S","family":"en-refund-card","kind":"refund","bank":"Indian Overseas Bank"}
+{"id":"en-refund-card-2","root":"refund","payment":true,"lang":"en","sender":"-S","family":"en-refund-card","kind":"refund","bank":"Punjab & Sind Bank"}
+{"id":"en-refund-card-3","root":"refund","payment":true,"lang":"en","sender":"-S","family":"en-refund-card","kind":"refund","bank":"Union Bank of India"}
+{"id":"en-refund-card-4","root":"refund","payment":true,"lang":"en","sender":"-S","family":"en-refund-card","kind":"refund","bank":"Bank of Baroda"}
+{"id":"en-refund-card-5","root":"refund","payment":true,"lang":"en","sender":"-S","family":"en-refund-card","kind":"refund","bank":"Axis Bank"}
+{"id":"en-reversal-done-1","root":"en-reversal-done","payment":true,"lang":"en","sender":"-S","family":"en-reversal-done","kind":"refund","bank":"IDFC FIRST Bank"}
+{"id":"en-reversal-done-2","root":"en-reversal-done","payment":true,"lang":"en","sender":"-S","family":"en-reversal-done","kind":"refund","bank":"Punjab National Bank"}
+{"id":"en-reversal-done-3","root":"en-reversal-done","payment":true,"lang":"en","sender":"-S","family":"en-reversal-done","kind":"refund","bank":"Indian Overseas Bank"}
+{"id":"en-reversal-done-4","root":"en-reversal-done","payment":true,"lang":"en","sender":"-S","family":"en-reversal-done","kind":"refund","bank":"State Bank of India"}
+{"id":"en-reversal-done-5","root":"en-reversal-done","payment":true,"lang":"en","sender":"-S","family":"en-reversal-done","kind":"refund","bank":"Bank of India"}
+{"id":"en-interest-1","root":"en-interest","payment":true,"lang":"en","sender":"-S","family":"en-interest","kind":"interest","bank":"Bank of Maharashtra"}
+{"id":"en-interest-2","root":"en-interest","payment":true,"lang":"en","sender":"-S","family":"en-interest","kind":"interest","bank":"Bandhan Bank"}
+{"id":"en-interest-3","root":"en-interest","payment":true,"lang":"en","sender":"-S","family":"en-interest","kind":"interest","bank":"State Bank of India"}
+{"id":"en-interest-4","root":"en-interest","payment":true,"lang":"en","sender":"-S","family":"en-interest","kind":"interest","bank":"HDFC Bank"}
+{"id":"en-interest-5","root":"en-interest","payment":true,"lang":"en","sender":"-S","family":"en-interest","kind":"interest","bank":"IndusInd Bank"}
+{"id":"en-cheque-1","root":"en-cheque","payment":true,"lang":"en","sender":"-S","family":"en-cheque","kind":"cheque","bank":"South Indian Bank"}
+{"id":"en-cheque-2","root":"en-cheque","payment":true,"lang":"en","sender":"-S","family":"en-cheque","kind":"cheque","bank":"Federal Bank"}
+{"id":"en-cheque-3","root":"en-cheque","payment":true,"lang":"en","sender":"-S","family":"en-cheque","kind":"cheque","bank":"HDFC Bank"}
+{"id":"en-cheque-4","root":"en-cheque","payment":true,"lang":"en","sender":"-S","family":"en-cheque","kind":"cheque","bank":"Punjab National Bank"}
+{"id":"en-cheque-5","root":"en-cheque","payment":true,"lang":"en","sender":"-S","family":"en-cheque","kind":"cheque","bank":"DCB Bank"}
+{"id":"en-cash-deposit-1","root":"cash-deposit","payment":true,"lang":"en","sender":"-T","family":"en-cash-deposit","kind":"cash-deposit","bank":"State Bank of India"}
+{"id":"en-cash-deposit-2","root":"cash-deposit","payment":true,"lang":"en","sender":"-T","family":"en-cash-deposit","kind":"cash-deposit","bank":"Indian Overseas Bank"}
+{"id":"en-cash-deposit-3","root":"cash-deposit","payment":true,"lang":"en","sender":"-T","family":"en-cash-deposit","kind":"cash-deposit","bank":"J&K Bank"}
+{"id":"en-cash-deposit-4","root":"cash-deposit","payment":true,"lang":"en","sender":"-T","family":"en-cash-deposit","kind":"cash-deposit","bank":"Union Bank of India"}
+{"id":"en-cash-deposit-5","root":"cash-deposit","payment":true,"lang":"en","sender":"-T","family":"en-cash-deposit","kind":"cash-deposit","bank":"Bank of India"}
+{"id":"hg-upi-sent-1","root":"upi-sent","payment":true,"lang":"hinglish","sender":"-T","family":"hg-upi-sent","kind":"upi","bank":"Canara Bank"}
+{"id":"hg-upi-sent-2","root":"upi-sent","payment":true,"lang":"hinglish","sender":"-T","family":"hg-upi-sent","kind":"upi","bank":"Federal Bank"}
+{"id":"hg-upi-sent-3","root":"upi-sent","payment":true,"lang":"hinglish","sender":"-T","family":"hg-upi-sent","kind":"upi","bank":"Indian Overseas Bank"}
+{"id":"hg-upi-sent-4","root":"upi-sent","payment":true,"lang":"hinglish","sender":"-T","family":"hg-upi-sent","kind":"upi","bank":"J&K Bank"}
+{"id":"hg-upi-sent-5","root":"upi-sent","payment":true,"lang":"hinglish","sender":"-T","family":"hg-upi-sent","kind":"upi","bank":"South Indian Bank"}
+{"id":"hg-upi-lines-1","root":"upi-lines","payment":true,"lang":"hinglish","sender":"-T","family":"hg-upi-lines","kind":"upi","bank":"Canara Bank"}
+{"id":"hg-upi-lines-2","root":"upi-lines","payment":true,"lang":"hinglish","sender":"-T","family":"hg-upi-lines","kind":"upi","bank":"Federal Bank"}
+{"id":"hg-upi-lines-3","root":"upi-lines","payment":true,"lang":"hinglish","sender":"-T","family":"hg-upi-lines","kind":"upi","bank":"Karnataka Bank"}
+{"id":"hg-upi-lines-4","root":"upi-lines","payment":true,"lang":"hinglish","sender":"-T","family":"hg-upi-lines","kind":"upi","bank":"Axis Bank"}
+{"id":"hg-upi-lines-5","root":"upi-lines","payment":true,"lang":"hinglish","sender":"-T","family":"hg-upi-lines","kind":"upi","bank":"Punjab National Bank"}
+{"id":"hg-upi-received-1","root":"upi-received","payment":true,"lang":"hinglish","sender":"-S","family":"hg-upi-received","kind":"upi","bank":"UCO Bank"}
+{"id":"hg-upi-received-2","root":"upi-received","payment":true,"lang":"hinglish","sender":"-S","family":"hg-upi-received","kind":"upi","bank":"South Indian Bank"}
+{"id":"hg-upi-received-3","root":"upi-received","payment":true,"lang":"hinglish","sender":"-S","family":"hg-upi-received","kind":"upi","bank":"ICICI Bank"}
+{"id":"hg-upi-received-4","root":"upi-received","payment":true,"lang":"hinglish","sender":"-S","family":"hg-upi-received","kind":"upi","bank":"Union Bank of India"}
+{"id":"hg-upi-received-5","root":"upi-received","payment":true,"lang":"hinglish","sender":"-S","family":"hg-upi-received","kind":"upi","bank":"Axis Bank"}
+{"id":"hg-credit-plain-1","root":"upi-credit","payment":true,"lang":"hinglish","sender":"-S","family":"hg-credit-plain","kind":"upi","bank":"Punjab & Sind Bank"}
+{"id":"hg-credit-plain-2","root":"upi-credit","payment":true,"lang":"hinglish","sender":"-S","family":"hg-credit-plain","kind":"upi","bank":"Federal Bank"}
+{"id":"hg-credit-plain-3","root":"upi-credit","payment":true,"lang":"hinglish","sender":"-S","family":"hg-credit-plain","kind":"upi","bank":"Canara Bank"}
+{"id":"hg-credit-plain-4","root":"upi-credit","payment":true,"lang":"hinglish","sender":"-S","family":"hg-credit-plain","kind":"upi","bank":"Bank of Maharashtra"}
+{"id":"hg-credit-plain-5","root":"upi-credit","payment":true,"lang":"hinglish","sender":"-S","family":"hg-credit-plain","kind":"upi","bank":"Punjab National Bank"}
+{"id":"hg-credit-card-1","root":"credit-card","payment":true,"lang":"hinglish","sender":"-T","family":"hg-credit-card","kind":"card","bank":"IndusInd Bank"}
+{"id":"hg-credit-card-2","root":"credit-card","payment":true,"lang":"hinglish","sender":"-T","family":"hg-credit-card","kind":"card","bank":"Bank of India"}
+{"id":"hg-credit-card-3","root":"credit-card","payment":true,"lang":"hinglish","sender":"-T","family":"hg-credit-card","kind":"card","bank":"ICICI Bank"}
+{"id":"hg-credit-card-4","root":"credit-card","payment":true,"lang":"hinglish","sender":"-T","family":"hg-credit-card","kind":"card","bank":"Punjab & Sind Bank"}
+{"id":"hg-credit-card-5","root":"credit-card","payment":true,"lang":"hinglish","sender":"-T","family":"hg-credit-card","kind":"card","bank":"Indian Bank"}
+{"id":"hg-atm-1","root":"atm","payment":true,"lang":"hinglish","sender":"-T","family":"hg-atm","kind":"atm","bank":"Bandhan Bank"}
+{"id":"hg-atm-2","root":"atm","payment":true,"lang":"hinglish","sender":"-T","family":"hg-atm","kind":"atm","bank":"IDFC FIRST Bank"}
+{"id":"hg-atm-3","root":"atm","payment":true,"lang":"hinglish","sender":"-T","family":"hg-atm","kind":"atm","bank":"DCB Bank"}
+{"id":"hg-atm-4","root":"atm","payment":true,"lang":"hinglish","sender":"-T","family":"hg-atm","kind":"atm","bank":"HDFC Bank"}
+{"id":"hg-atm-5","root":"atm","payment":true,"lang":"hinglish","sender":"-T","family":"hg-atm","kind":"atm","bank":"Indian Overseas Bank"}
+{"id":"hg-autopay-done-1","root":"autopay-done","payment":true,"lang":"hinglish","sender":"-S","family":"hg-autopay-done","kind":"autopay","bank":"Bank of India"}
+{"id":"hg-autopay-done-2","root":"autopay-done","payment":true,"lang":"hinglish","sender":"-S","family":"hg-autopay-done","kind":"autopay","bank":"Bank of Baroda"}
+{"id":"hg-autopay-done-3","root":"autopay-done","payment":true,"lang":"hinglish","sender":"-S","family":"hg-autopay-done","kind":"autopay","bank":"Indian Overseas Bank"}
+{"id":"hg-autopay-done-4","root":"autopay-done","payment":true,"lang":"hinglish","sender":"-S","family":"hg-autopay-done","kind":"autopay","bank":"Federal Bank"}
+{"id":"hg-autopay-done-5","root":"autopay-done","payment":true,"lang":"hinglish","sender":"-S","family":"hg-autopay-done","kind":"autopay","bank":"DCB Bank"}
+{"id":"hg-refund-1","root":"refund","payment":true,"lang":"hinglish","sender":"-S","family":"hg-refund","kind":"refund","bank":"South Indian Bank"}
+{"id":"hg-refund-2","root":"refund","payment":true,"lang":"hinglish","sender":"-S","family":"hg-refund","kind":"refund","bank":"UCO Bank"}
+{"id":"hg-refund-3","root":"refund","payment":true,"lang":"hinglish","sender":"-S","family":"hg-refund","kind":"refund","bank":"Bandhan Bank"}
+{"id":"hg-refund-4","root":"refund","payment":true,"lang":"hinglish","sender":"-S","family":"hg-refund","kind":"refund","bank":"Axis Bank"}
+{"id":"hg-refund-5","root":"refund","payment":true,"lang":"hinglish","sender":"-S","family":"hg-refund","kind":"refund","bank":"J&K Bank"}
+{"id":"hg-bill-paid-1","root":"autopay-done","payment":true,"lang":"hinglish","sender":"-T","family":"hg-bill-paid","kind":"bill-payment","bank":"Bandhan Bank"}
+{"id":"hg-bill-paid-2","root":"autopay-done","payment":true,"lang":"hinglish","sender":"-T","family":"hg-bill-paid","kind":"bill-payment","bank":"IDFC FIRST Bank"}
+{"id":"hg-bill-paid-3","root":"autopay-done","payment":true,"lang":"hinglish","sender":"-T","family":"hg-bill-paid","kind":"bill-payment","bank":"Karnataka Bank"}
+{"id":"hg-bill-paid-4","root":"autopay-done","payment":true,"lang":"hinglish","sender":"-T","family":"hg-bill-paid","kind":"bill-payment","bank":"Union Bank of India"}
+{"id":"hg-bill-paid-5","root":"autopay-done","payment":true,"lang":"hinglish","sender":"-T","family":"hg-bill-paid","kind":"bill-payment","bank":"Axis Bank"}
+{"id":"hg-neft-out-1","root":"neft-out","payment":true,"lang":"hinglish","sender":"-T","family":"hg-neft-out","kind":"transfer","bank":"South Indian Bank"}
+{"id":"hg-neft-out-2","root":"neft-out","payment":true,"lang":"hinglish","sender":"-T","family":"hg-neft-out","kind":"transfer","bank":"Union Bank of India"}
+{"id":"hg-neft-out-3","root":"neft-out","payment":true,"lang":"hinglish","sender":"-T","family":"hg-neft-out","kind":"transfer","bank":"Bank of Maharashtra"}
+{"id":"hg-neft-out-4","root":"neft-out","payment":true,"lang":"hinglish","sender":"-T","family":"hg-neft-out","kind":"transfer","bank":"Punjab & Sind Bank"}
+{"id":"hg-neft-out-5","root":"neft-out","payment":true,"lang":"hinglish","sender":"-T","family":"hg-neft-out","kind":"transfer","bank":"Federal Bank"}
+{"id":"hg-salary-1","root":"salary","payment":true,"lang":"hinglish","sender":"-S","family":"hg-salary","kind":"salary","bank":"HDFC Bank"}
+{"id":"hg-salary-2","root":"salary","payment":true,"lang":"hinglish","sender":"-S","family":"hg-salary","kind":"salary","bank":"ICICI Bank"}
+{"id":"hg-salary-3","root":"salary","payment":true,"lang":"hinglish","sender":"-S","family":"hg-salary","kind":"salary","bank":"Bandhan Bank"}
+{"id":"hg-salary-4","root":"salary","payment":true,"lang":"hinglish","sender":"-S","family":"hg-salary","kind":"salary","bank":"UCO Bank"}
+{"id":"hg-salary-5","root":"salary","payment":true,"lang":"hinglish","sender":"-S","family":"hg-salary","kind":"salary","bank":"Indian Bank"}
+{"id":"hi-upi-sent-1","root":"upi-sent","payment":true,"lang":"hi","sender":"-T","family":"hi-upi-sent","kind":"upi","bank":"ICICI Bank"}
+{"id":"hi-upi-sent-2","root":"upi-sent","payment":true,"lang":"hi","sender":"-T","family":"hi-upi-sent","kind":"upi","bank":"Axis Bank"}
+{"id":"hi-upi-sent-3","root":"upi-sent","payment":true,"lang":"hi","sender":"-T","family":"hi-upi-sent","kind":"upi","bank":"Canara Bank"}
+{"id":"hi-upi-sent-4","root":"upi-sent","payment":true,"lang":"hi","sender":"-T","family":"hi-upi-sent","kind":"upi","bank":"Federal Bank"}
+{"id":"hi-upi-sent-5","root":"upi-sent","payment":true,"lang":"hi","sender":"-T","family":"hi-upi-sent","kind":"upi","bank":"State Bank of India"}
+{"id":"hi-upi-received-1","root":"upi-received","payment":true,"lang":"hi","sender":"-S","family":"hi-upi-received","kind":"upi","bank":"Karnataka Bank"}
+{"id":"hi-upi-received-2","root":"upi-received","payment":true,"lang":"hi","sender":"-S","family":"hi-upi-received","kind":"upi","bank":"Indian Bank"}
+{"id":"hi-upi-received-3","root":"upi-received","payment":true,"lang":"hi","sender":"-S","family":"hi-upi-received","kind":"upi","bank":"Indian Overseas Bank"}
+{"id":"hi-upi-received-4","root":"upi-received","payment":true,"lang":"hi","sender":"-S","family":"hi-upi-received","kind":"upi","bank":"IndusInd Bank"}
+{"id":"hi-upi-received-5","root":"upi-received","payment":true,"lang":"hi","sender":"-S","family":"hi-upi-received","kind":"upi","bank":"Canara Bank"}
+{"id":"hi-atm-1","root":"atm","payment":true,"lang":"hi","sender":"-T","family":"hi-atm","kind":"atm","bank":"Bank of Maharashtra"}
+{"id":"hi-atm-2","root":"atm","payment":true,"lang":"hi","sender":"-T","family":"hi-atm","kind":"atm","bank":"South Indian Bank"}
+{"id":"hi-atm-3","root":"atm","payment":true,"lang":"hi","sender":"-T","family":"hi-atm","kind":"atm","bank":"IndusInd Bank"}
+{"id":"hi-atm-4","root":"atm","payment":true,"lang":"hi","sender":"-T","family":"hi-atm","kind":"atm","bank":"ICICI Bank"}
+{"id":"hi-atm-5","root":"atm","payment":true,"lang":"hi","sender":"-T","family":"hi-atm","kind":"atm","bank":"Union Bank of India"}
+{"id":"hi-debit-card-1","root":"credit-card","payment":true,"lang":"hi","sender":"-T","family":"hi-debit-card","kind":"card","bank":"DCB Bank"}
+{"id":"hi-debit-card-2","root":"credit-card","payment":true,"lang":"hi","sender":"-T","family":"hi-debit-card","kind":"card","bank":"IDFC FIRST Bank"}
+{"id":"hi-debit-card-3","root":"credit-card","payment":true,"lang":"hi","sender":"-T","family":"hi-debit-card","kind":"card","bank":"South Indian Bank"}
+{"id":"hi-debit-card-4","root":"credit-card","payment":true,"lang":"hi","sender":"-T","family":"hi-debit-card","kind":"card","bank":"Canara Bank"}
+{"id":"hi-debit-card-5","root":"credit-card","payment":true,"lang":"hi","sender":"-T","family":"hi-debit-card","kind":"card","bank":"Indian Overseas Bank"}
+{"id":"hi-cash-deposit-1","root":"cash-deposit","payment":true,"lang":"hi","sender":"-T","family":"hi-cash-deposit","kind":"cash-deposit","bank":"South Indian Bank"}
+{"id":"hi-cash-deposit-2","root":"cash-deposit","payment":true,"lang":"hi","sender":"-T","family":"hi-cash-deposit","kind":"cash-deposit","bank":"IndusInd Bank"}
+{"id":"hi-cash-deposit-3","root":"cash-deposit","payment":true,"lang":"hi","sender":"-T","family":"hi-cash-deposit","kind":"cash-deposit","bank":"UCO Bank"}
+{"id":"hi-cash-deposit-4","root":"cash-deposit","payment":true,"lang":"hi","sender":"-T","family":"hi-cash-deposit","kind":"cash-deposit","bank":"DCB Bank"}
+{"id":"hi-cash-deposit-5","root":"cash-deposit","payment":true,"lang":"hi","sender":"-T","family":"hi-cash-deposit","kind":"cash-deposit","bank":"Punjab & Sind Bank"}
+{"id":"hi-bill-autopay-1","root":"autopay-done","payment":true,"lang":"hi","sender":"-S","family":"hi-bill-autopay","kind":"autopay","bank":"Bank of Maharashtra"}
+{"id":"hi-bill-autopay-2","root":"autopay-done","payment":true,"lang":"hi","sender":"-S","family":"hi-bill-autopay","kind":"autopay","bank":"Bandhan Bank"}
+{"id":"hi-bill-autopay-3","root":"autopay-done","payment":true,"lang":"hi","sender":"-S","family":"hi-bill-autopay","kind":"autopay","bank":"Canara Bank"}
+{"id":"hi-bill-autopay-4","root":"autopay-done","payment":true,"lang":"hi","sender":"-S","family":"hi-bill-autopay","kind":"autopay","bank":"South Indian Bank"}
+{"id":"hi-bill-autopay-5","root":"autopay-done","payment":true,"lang":"hi","sender":"-S","family":"hi-bill-autopay","kind":"autopay","bank":"Indian Overseas Bank"}
+{"id":"en-otp-card-1","root":"otp-shop","payment":false,"lang":"en","sender":"-T","family":"en-otp-card","kind":"otp","bank":"Punjab National Bank"}
+{"id":"en-otp-card-2","root":"otp-shop","payment":false,"lang":"en","sender":"-T","family":"en-otp-card","kind":"otp","bank":"Bank of Maharashtra"}
+{"id":"en-otp-card-3","root":"otp-shop","payment":false,"lang":"en","sender":"-T","family":"en-otp-card","kind":"otp","bank":"Indian Bank"}
+{"id":"en-otp-card-4","root":"otp-shop","payment":false,"lang":"en","sender":"-T","family":"en-otp-card","kind":"otp","bank":"HDFC Bank"}
+{"id":"en-otp-card-5","root":"otp-shop","payment":false,"lang":"en","sender":"-T","family":"en-otp-card","kind":"otp","bank":"IndusInd Bank"}
+{"id":"en-otp-transfer-1","root":"en-otp-transfer","payment":false,"lang":"en","sender":"-T","family":"en-otp-transfer","kind":"otp","bank":"Canara Bank"}
+{"id":"en-otp-transfer-2","root":"en-otp-transfer","payment":false,"lang":"en","sender":"-T","family":"en-otp-transfer","kind":"otp","bank":"State Bank of India"}
+{"id":"en-otp-transfer-3","root":"en-otp-transfer","payment":false,"lang":"en","sender":"-T","family":"en-otp-transfer","kind":"otp","bank":"Indian Overseas Bank"}
+{"id":"en-otp-transfer-4","root":"en-otp-transfer","payment":false,"lang":"en","sender":"-T","family":"en-otp-transfer","kind":"otp","bank":"Union Bank of India"}
+{"id":"en-otp-transfer-5","root":"en-otp-transfer","payment":false,"lang":"en","sender":"-T","family":"en-otp-transfer","kind":"otp","bank":"IDFC FIRST Bank"}
+{"id":"en-declined-card-1","root":"declined","payment":false,"lang":"en","sender":"-T","family":"en-declined-card","kind":"declined","bank":"UCO Bank"}
+{"id":"en-declined-card-2","root":"declined","payment":false,"lang":"en","sender":"-T","family":"en-declined-card","kind":"declined","bank":"J&K Bank"}
+{"id":"en-declined-card-3","root":"declined","payment":false,"lang":"en","sender":"-T","family":"en-declined-card","kind":"declined","bank":"Indian Bank"}
+{"id":"en-declined-card-4","root":"declined","payment":false,"lang":"en","sender":"-T","family":"en-declined-card","kind":"declined","bank":"Bank of Baroda"}
+{"id":"en-declined-card-5","root":"declined","payment":false,"lang":"en","sender":"-T","family":"en-declined-card","kind":"declined","bank":"State Bank of India"}
+{"id":"en-reversal-pending-1","root":"reversal-pending","payment":false,"lang":"en","sender":"-T","family":"en-reversal-pending","kind":"reversal-pending","bank":"Bank of India"}
+{"id":"en-reversal-pending-2","root":"reversal-pending","payment":false,"lang":"en","sender":"-T","family":"en-reversal-pending","kind":"reversal-pending","bank":"IDFC FIRST Bank"}
+{"id":"en-reversal-pending-3","root":"reversal-pending","payment":false,"lang":"en","sender":"-T","family":"en-reversal-pending","kind":"reversal-pending","bank":"Indian Bank"}
+{"id":"en-reversal-pending-4","root":"reversal-pending","payment":false,"lang":"en","sender":"-T","family":"en-reversal-pending","kind":"reversal-pending","bank":"State Bank of India"}
+{"id":"en-reversal-pending-5","root":"reversal-pending","payment":false,"lang":"en","sender":"-T","family":"en-reversal-pending","kind":"reversal-pending","bank":"ICICI Bank"}
+{"id":"en-upcoming-autopay-1","root":"en-upcoming-autopay","payment":false,"lang":"en","sender":"-S","family":"en-upcoming-autopay","kind":"upcoming","bank":"Karnataka Bank"}
+{"id":"en-upcoming-autopay-2","root":"en-upcoming-autopay","payment":false,"lang":"en","sender":"-S","family":"en-upcoming-autopay","kind":"upcoming","bank":"Punjab & Sind Bank"}
+{"id":"en-upcoming-autopay-3","root":"en-upcoming-autopay","payment":false,"lang":"en","sender":"-S","family":"en-upcoming-autopay","kind":"upcoming","bank":"Bank of India"}
+{"id":"en-upcoming-autopay-4","root":"en-upcoming-autopay","payment":false,"lang":"en","sender":"-S","family":"en-upcoming-autopay","kind":"upcoming","bank":"Bank of Maharashtra"}
+{"id":"en-upcoming-autopay-5","root":"en-upcoming-autopay","payment":false,"lang":"en","sender":"-S","family":"en-upcoming-autopay","kind":"upcoming","bank":"Union Bank of India"}
+{"id":"en-collect-1","root":"collect","payment":false,"lang":"en","sender":"-S","family":"en-collect","kind":"collect-request","bank":"State Bank of India"}
+{"id":"en-collect-2","root":"collect","payment":false,"lang":"en","sender":"-S","family":"en-collect","kind":"collect-request","bank":"Karnataka Bank"}
+{"id":"en-collect-3","root":"collect","payment":false,"lang":"en","sender":"-S","family":"en-collect","kind":"collect-request","bank":"Indian Bank"}
+{"id":"en-collect-4","root":"collect","payment":false,"lang":"en","sender":"-S","family":"en-collect","kind":"collect-request","bank":"Bandhan Bank"}
+{"id":"en-collect-5","root":"collect","payment":false,"lang":"en","sender":"-S","family":"en-collect","kind":"collect-request","bank":"Union Bank of India"}
+{"id":"en-limit-offer-1","root":"en-limit-offer","payment":false,"lang":"en","sender":"-S","family":"en-limit-offer","kind":"limit","bank":"Union Bank of India"}
+{"id":"en-limit-offer-2","root":"en-limit-offer","payment":false,"lang":"en","sender":"-S","family":"en-limit-offer","kind":"limit","bank":"State Bank of India"}
+{"id":"en-limit-offer-3","root":"en-limit-offer","payment":false,"lang":"en","sender":"-S","family":"en-limit-offer","kind":"limit","bank":"ICICI Bank"}
+{"id":"en-limit-offer-4","root":"en-limit-offer","payment":false,"lang":"en","sender":"-S","family":"en-limit-offer","kind":"limit","bank":"Indian Overseas Bank"}
+{"id":"en-limit-offer-5","root":"en-limit-offer","payment":false,"lang":"en","sender":"-S","family":"en-limit-offer","kind":"limit","bank":"UCO Bank"}
+{"id":"en-card-bill-1","root":"en-card-bill","payment":false,"lang":"en","sender":"-S","family":"en-card-bill","kind":"bill-due","bank":"Bank of Maharashtra"}
+{"id":"en-card-bill-2","root":"en-card-bill","payment":false,"lang":"en","sender":"-S","family":"en-card-bill","kind":"bill-due","bank":"ICICI Bank"}
+{"id":"en-card-bill-3","root":"en-card-bill","payment":false,"lang":"en","sender":"-S","family":"en-card-bill","kind":"bill-due","bank":"Punjab & Sind Bank"}
+{"id":"en-card-bill-4","root":"en-card-bill","payment":false,"lang":"en","sender":"-S","family":"en-card-bill","kind":"bill-due","bank":"South Indian Bank"}
+{"id":"en-card-bill-5","root":"en-card-bill","payment":false,"lang":"en","sender":"-S","family":"en-card-bill","kind":"bill-due","bank":"State Bank of India"}
+{"id":"en-offer-1","root":"en-offer","payment":false,"lang":"en","sender":"-P","family":"en-offer","kind":"offer","bank":"Karnataka Bank"}
+{"id":"en-offer-2","root":"en-offer","payment":false,"lang":"en","sender":"-P","family":"en-offer","kind":"offer","bank":"Bandhan Bank"}
+{"id":"en-offer-3","root":"en-offer","payment":false,"lang":"en","sender":"-P","family":"en-offer","kind":"offer","bank":"Punjab National Bank"}
+{"id":"en-offer-4","root":"en-offer","payment":false,"lang":"en","sender":"-P","family":"en-offer","kind":"offer","bank":"IDFC FIRST Bank"}
+{"id":"en-offer-5","root":"en-offer","payment":false,"lang":"en","sender":"-P","family":"en-offer","kind":"offer","bank":"Punjab & Sind Bank"}
+{"id":"en-fraud-warning-1","root":"en-fraud-warning","payment":false,"lang":"en","sender":"-S","family":"en-fraud-warning","kind":"fraud-warning","bank":"Unnamed bank"}
+{"id":"en-fraud-warning-2","root":"en-fraud-warning","payment":false,"lang":"en","sender":"-S","family":"en-fraud-warning","kind":"fraud-warning","bank":"Unnamed bank"}
+{"id":"en-fraud-warning-3","root":"en-fraud-warning","payment":false,"lang":"en","sender":"-S","family":"en-fraud-warning","kind":"fraud-warning","bank":"Unnamed bank"}
+{"id":"en-fraud-warning-4","root":"en-fraud-warning","payment":false,"lang":"en","sender":"-S","family":"en-fraud-warning","kind":"fraud-warning","bank":"Unnamed bank"}
+{"id":"en-fraud-warning-5","root":"en-fraud-warning","payment":false,"lang":"en","sender":"-S","family":"en-fraud-warning","kind":"fraud-warning","bank":"Unnamed bank"}
+{"id":"en-fake-credit-1","root":"en-fake-credit","payment":false,"lang":"en","sender":"phone","family":"en-fake-credit","kind":"fake-credit","bank":"Unnamed bank"}
+{"id":"en-fake-credit-2","root":"en-fake-credit","payment":false,"lang":"en","sender":"phone","family":"en-fake-credit","kind":"fake-credit","bank":"Unnamed bank"}
+{"id":"en-fake-credit-3","root":"en-fake-credit","payment":false,"lang":"en","sender":"phone","family":"en-fake-credit","kind":"fake-credit","bank":"Unnamed bank"}
+{"id":"en-fake-credit-4","root":"en-fake-credit","payment":false,"lang":"en","sender":"phone","family":"en-fake-credit","kind":"fake-credit","bank":"Unnamed bank"}
+{"id":"en-fake-credit-5","root":"en-fake-credit","payment":false,"lang":"en","sender":"phone","family":"en-fake-credit","kind":"fake-credit","bank":"Unnamed bank"}
+{"id":"hg-otp-1","root":"otp-shop","payment":false,"lang":"hinglish","sender":"-T","family":"hg-otp","kind":"otp","bank":"Federal Bank"}
+{"id":"hg-otp-2","root":"otp-shop","payment":false,"lang":"hinglish","sender":"-T","family":"hg-otp","kind":"otp","bank":"Bandhan Bank"}
+{"id":"hg-otp-3","root":"otp-shop","payment":false,"lang":"hinglish","sender":"-T","family":"hg-otp","kind":"otp","bank":"Union Bank of India"}
+{"id":"hg-otp-4","root":"otp-shop","payment":false,"lang":"hinglish","sender":"-T","family":"hg-otp","kind":"otp","bank":"IDFC FIRST Bank"}
+{"id":"hg-otp-5","root":"otp-shop","payment":false,"lang":"hinglish","sender":"-T","family":"hg-otp","kind":"otp","bank":"Karnataka Bank"}
+{"id":"hg-declined-upi-1","root":"declined","payment":false,"lang":"hinglish","sender":"-T","family":"hg-declined-upi","kind":"declined","bank":"Indian Overseas Bank"}
+{"id":"hg-declined-upi-2","root":"declined","payment":false,"lang":"hinglish","sender":"-T","family":"hg-declined-upi","kind":"declined","bank":"Bank of Baroda"}
+{"id":"hg-declined-upi-3","root":"declined","payment":false,"lang":"hinglish","sender":"-T","family":"hg-declined-upi","kind":"declined","bank":"UCO Bank"}
+{"id":"hg-declined-upi-4","root":"declined","payment":false,"lang":"hinglish","sender":"-T","family":"hg-declined-upi","kind":"declined","bank":"Punjab & Sind Bank"}
+{"id":"hg-declined-upi-5","root":"declined","payment":false,"lang":"hinglish","sender":"-T","family":"hg-declined-upi","kind":"declined","bank":"Axis Bank"}
+{"id":"hg-upcoming-emi-1","root":"hg-upcoming-emi","payment":false,"lang":"hinglish","sender":"-S","family":"hg-upcoming-emi","kind":"upcoming","bank":"Karnataka Bank"}
+{"id":"hg-upcoming-emi-2","root":"hg-upcoming-emi","payment":false,"lang":"hinglish","sender":"-S","family":"hg-upcoming-emi","kind":"upcoming","bank":"ICICI Bank"}
+{"id":"hg-upcoming-emi-3","root":"hg-upcoming-emi","payment":false,"lang":"hinglish","sender":"-S","family":"hg-upcoming-emi","kind":"upcoming","bank":"Canara Bank"}
+{"id":"hg-upcoming-emi-4","root":"hg-upcoming-emi","payment":false,"lang":"hinglish","sender":"-S","family":"hg-upcoming-emi","kind":"upcoming","bank":"Federal Bank"}
+{"id":"hg-upcoming-emi-5","root":"hg-upcoming-emi","payment":false,"lang":"hinglish","sender":"-S","family":"hg-upcoming-emi","kind":"upcoming","bank":"IndusInd Bank"}
+{"id":"hg-collect-1","root":"collect","payment":false,"lang":"hinglish","sender":"-S","family":"hg-collect","kind":"collect-request","bank":"Union Bank of India"}
+{"id":"hg-collect-2","root":"collect","payment":false,"lang":"hinglish","sender":"-S","family":"hg-collect","kind":"collect-request","bank":"Punjab & Sind Bank"}
+{"id":"hg-collect-3","root":"collect","payment":false,"lang":"hinglish","sender":"-S","family":"hg-collect","kind":"collect-request","bank":"UCO Bank"}
+{"id":"hg-collect-4","root":"collect","payment":false,"lang":"hinglish","sender":"-S","family":"hg-collect","kind":"collect-request","bank":"Canara Bank"}
+{"id":"hg-collect-5","root":"collect","payment":false,"lang":"hinglish","sender":"-S","family":"hg-collect","kind":"collect-request","bank":"IDFC FIRST Bank"}
+{"id":"hg-utility-bill-1","root":"hg-utility-bill","payment":false,"lang":"hinglish","sender":"-S","family":"hg-utility-bill","kind":"bill-due","bank":"Bank of India"}
+{"id":"hg-utility-bill-2","root":"hg-utility-bill","payment":false,"lang":"hinglish","sender":"-S","family":"hg-utility-bill","kind":"bill-due","bank":"Bandhan Bank"}
+{"id":"hg-utility-bill-3","root":"hg-utility-bill","payment":false,"lang":"hinglish","sender":"-S","family":"hg-utility-bill","kind":"bill-due","bank":"UCO Bank"}
+{"id":"hg-utility-bill-4","root":"hg-utility-bill","payment":false,"lang":"hinglish","sender":"-S","family":"hg-utility-bill","kind":"bill-due","bank":"State Bank of India"}
+{"id":"hg-utility-bill-5","root":"hg-utility-bill","payment":false,"lang":"hinglish","sender":"-S","family":"hg-utility-bill","kind":"bill-due","bank":"Canara Bank"}
+{"id":"hg-fake-cashback-1","root":"hg-fake-cashback","payment":false,"lang":"hinglish","sender":"phone","family":"hg-fake-cashback","kind":"fake-credit","bank":"Unnamed bank"}
+{"id":"hg-fake-cashback-2","root":"hg-fake-cashback","payment":false,"lang":"hinglish","sender":"phone","family":"hg-fake-cashback","kind":"fake-credit","bank":"Unnamed bank"}
+{"id":"hg-fake-cashback-3","root":"hg-fake-cashback","payment":false,"lang":"hinglish","sender":"phone","family":"hg-fake-cashback","kind":"fake-credit","bank":"Unnamed bank"}
+{"id":"hg-fake-cashback-4","root":"hg-fake-cashback","payment":false,"lang":"hinglish","sender":"phone","family":"hg-fake-cashback","kind":"fake-credit","bank":"Unnamed bank"}
+{"id":"hg-fake-cashback-5","root":"hg-fake-cashback","payment":false,"lang":"hinglish","sender":"phone","family":"hg-fake-cashback","kind":"fake-credit","bank":"Unnamed bank"}
+{"id":"hi-reversal-pending-1","root":"reversal-pending","payment":false,"lang":"hi","sender":"-T","family":"hi-reversal-pending","kind":"reversal-pending","bank":"Indian Overseas Bank"}
+{"id":"hi-reversal-pending-2","root":"reversal-pending","payment":false,"lang":"hi","sender":"-T","family":"hi-reversal-pending","kind":"reversal-pending","bank":"ICICI Bank"}
+{"id":"hi-reversal-pending-3","root":"reversal-pending","payment":false,"lang":"hi","sender":"-T","family":"hi-reversal-pending","kind":"reversal-pending","bank":"South Indian Bank"}
+{"id":"hi-reversal-pending-4","root":"reversal-pending","payment":false,"lang":"hi","sender":"-T","family":"hi-reversal-pending","kind":"reversal-pending","bank":"Union Bank of India"}
+{"id":"hi-reversal-pending-5","root":"reversal-pending","payment":false,"lang":"hi","sender":"-T","family":"hi-reversal-pending","kind":"reversal-pending","bank":"Bank of Maharashtra"}
+{"id":"hi-atm-limit-1","root":"hi-atm-limit","payment":false,"lang":"hi","sender":"-S","family":"hi-atm-limit","kind":"limit","bank":"Karnataka Bank"}
+{"id":"hi-atm-limit-2","root":"hi-atm-limit","payment":false,"lang":"hi","sender":"-S","family":"hi-atm-limit","kind":"limit","bank":"Union Bank of India"}
+{"id":"hi-atm-limit-3","root":"hi-atm-limit","payment":false,"lang":"hi","sender":"-S","family":"hi-atm-limit","kind":"limit","bank":"Bank of Baroda"}
+{"id":"hi-atm-limit-4","root":"hi-atm-limit","payment":false,"lang":"hi","sender":"-S","family":"hi-atm-limit","kind":"limit","bank":"Axis Bank"}
+{"id":"hi-atm-limit-5","root":"hi-atm-limit","payment":false,"lang":"hi","sender":"-S","family":"hi-atm-limit","kind":"limit","bank":"Bandhan Bank"}
+{"id":"hi-fraud-warning-1","root":"hi-fraud-warning","payment":false,"lang":"hi","sender":"-S","family":"hi-fraud-warning","kind":"fraud-warning","bank":"Unnamed bank"}
+{"id":"hi-fraud-warning-2","root":"hi-fraud-warning","payment":false,"lang":"hi","sender":"-S","family":"hi-fraud-warning","kind":"fraud-warning","bank":"Unnamed bank"}
+{"id":"hi-fraud-warning-3","root":"hi-fraud-warning","payment":false,"lang":"hi","sender":"-S","family":"hi-fraud-warning","kind":"fraud-warning","bank":"Unnamed bank"}
+{"id":"hi-fraud-warning-4","root":"hi-fraud-warning","payment":false,"lang":"hi","sender":"-S","family":"hi-fraud-warning","kind":"fraud-warning","bank":"Unnamed bank"}
+{"id":"hi-fraud-warning-5","root":"hi-fraud-warning","payment":false,"lang":"hi","sender":"-S","family":"hi-fraud-warning","kind":"fraud-warning","bank":"Unnamed bank"}
+{"id":"en-upi-party-credited-1","root":"upi-sent","payment":true,"lang":"en","sender":"-T","family":"en-upi-party-credited","kind":"upi","bank":"Indian Overseas Bank"}
+{"id":"en-upi-party-credited-2","root":"upi-sent","payment":true,"lang":"en","sender":"-T","family":"en-upi-party-credited","kind":"upi","bank":"Bank of Maharashtra"}
+{"id":"en-upi-party-credited-3","root":"upi-sent","payment":true,"lang":"en","sender":"-T","family":"en-upi-party-credited","kind":"upi","bank":"South Indian Bank"}
+{"id":"en-upi-party-credited-4","root":"upi-sent","payment":true,"lang":"en","sender":"-T","family":"en-upi-party-credited","kind":"upi","bank":"Bandhan Bank"}
+{"id":"en-upi-party-credited-5","root":"upi-sent","payment":true,"lang":"en","sender":"-T","family":"en-upi-party-credited","kind":"upi","bank":"ICICI Bank"}
+{"id":"en-upi-trf-vpa-1","root":"en-upi-trf-vpa","payment":true,"lang":"en","sender":"-T","family":"en-upi-trf-vpa","kind":"upi","bank":"HDFC Bank"}
+{"id":"en-upi-trf-vpa-2","root":"en-upi-trf-vpa","payment":true,"lang":"en","sender":"-T","family":"en-upi-trf-vpa","kind":"upi","bank":"IDFC FIRST Bank"}
+{"id":"en-upi-trf-vpa-3","root":"en-upi-trf-vpa","payment":true,"lang":"en","sender":"-T","family":"en-upi-trf-vpa","kind":"upi","bank":"Indian Bank"}
+{"id":"en-upi-trf-vpa-4","root":"en-upi-trf-vpa","payment":true,"lang":"en","sender":"-T","family":"en-upi-trf-vpa","kind":"upi","bank":"IndusInd Bank"}
+{"id":"en-upi-trf-vpa-5","root":"en-upi-trf-vpa","payment":true,"lang":"en","sender":"-T","family":"en-upi-trf-vpa","kind":"upi","bank":"Canara Bank"}
+{"id":"en-upi-credit-vpa-1","root":"upi-credit","payment":true,"lang":"en","sender":"-S","family":"en-upi-credit-vpa","kind":"upi","bank":"UCO Bank"}
+{"id":"en-upi-credit-vpa-2","root":"upi-credit","payment":true,"lang":"en","sender":"-S","family":"en-upi-credit-vpa","kind":"upi","bank":"Canara Bank"}
+{"id":"en-upi-credit-vpa-3","root":"upi-credit","payment":true,"lang":"en","sender":"-S","family":"en-upi-credit-vpa","kind":"upi","bank":"Federal Bank"}
+{"id":"en-upi-credit-vpa-4","root":"upi-credit","payment":true,"lang":"en","sender":"-S","family":"en-upi-credit-vpa","kind":"upi","bank":"Indian Overseas Bank"}
+{"id":"en-upi-credit-vpa-5","root":"upi-credit","payment":true,"lang":"en","sender":"-S","family":"en-upi-credit-vpa","kind":"upi","bank":"South Indian Bank"}
+{"id":"en-card-spent-limit-1","root":"credit-card","payment":true,"lang":"en","sender":"-T","family":"en-card-spent-limit","kind":"card","bank":"Punjab National Bank"}
+{"id":"en-card-spent-limit-2","root":"credit-card","payment":true,"lang":"en","sender":"-T","family":"en-card-spent-limit","kind":"card","bank":"Indian Overseas Bank"}
+{"id":"en-card-spent-limit-3","root":"credit-card","payment":true,"lang":"en","sender":"-T","family":"en-card-spent-limit","kind":"card","bank":"Axis Bank"}
+{"id":"en-card-spent-limit-4","root":"credit-card","payment":true,"lang":"en","sender":"-T","family":"en-card-spent-limit","kind":"card","bank":"State Bank of India"}
+{"id":"en-card-spent-limit-5","root":"credit-card","payment":true,"lang":"en","sender":"-T","family":"en-card-spent-limit","kind":"card","bank":"Bandhan Bank"}
+{"id":"en-card-bill-received-1","root":"en-card-bill-received","payment":true,"lang":"en","sender":"-S","family":"en-card-bill-received","kind":"card-bill-payment","bank":"ICICI Bank"}
+{"id":"en-card-bill-received-2","root":"en-card-bill-received","payment":true,"lang":"en","sender":"-S","family":"en-card-bill-received","kind":"card-bill-payment","bank":"South Indian Bank"}
+{"id":"en-card-bill-received-3","root":"en-card-bill-received","payment":true,"lang":"en","sender":"-S","family":"en-card-bill-received","kind":"card-bill-payment","bank":"DCB Bank"}
+{"id":"en-card-bill-received-4","root":"en-card-bill-received","payment":true,"lang":"en","sender":"-S","family":"en-card-bill-received","kind":"card-bill-payment","bank":"Punjab National Bank"}
+{"id":"en-card-bill-received-5","root":"en-card-bill-received","payment":true,"lang":"en","sender":"-S","family":"en-card-bill-received","kind":"card-bill-payment","bank":"UCO Bank"}
+{"id":"en-neft-credit-info-1","root":"en-neft-credit-info","payment":true,"lang":"en","sender":"-S","family":"en-neft-credit-info","kind":"transfer","bank":"Bandhan Bank"}
+{"id":"en-neft-credit-info-2","root":"en-neft-credit-info","payment":true,"lang":"en","sender":"-S","family":"en-neft-credit-info","kind":"transfer","bank":"Bank of Baroda"}
+{"id":"en-neft-credit-info-3","root":"en-neft-credit-info","payment":true,"lang":"en","sender":"-S","family":"en-neft-credit-info","kind":"transfer","bank":"Punjab & Sind Bank"}
+{"id":"en-neft-credit-info-4","root":"en-neft-credit-info","payment":true,"lang":"en","sender":"-S","family":"en-neft-credit-info","kind":"transfer","bank":"IDFC FIRST Bank"}
+{"id":"en-neft-credit-info-5","root":"en-neft-credit-info","payment":true,"lang":"en","sender":"-S","family":"en-neft-credit-info","kind":"transfer","bank":"Punjab National Bank"}
+{"id":"en-charge-taken-1","root":"en-charge-taken","payment":true,"lang":"en","sender":"-S","family":"en-charge-taken","kind":"charge","bank":"DCB Bank"}
+{"id":"en-charge-taken-2","root":"en-charge-taken","payment":true,"lang":"en","sender":"-S","family":"en-charge-taken","kind":"charge","bank":"Axis Bank"}
+{"id":"en-charge-taken-3","root":"en-charge-taken","payment":true,"lang":"en","sender":"-S","family":"en-charge-taken","kind":"charge","bank":"Union Bank of India"}
+{"id":"en-charge-taken-4","root":"en-charge-taken","payment":true,"lang":"en","sender":"-S","family":"en-charge-taken","kind":"charge","bank":"J&K Bank"}
+{"id":"en-charge-taken-5","root":"en-charge-taken","payment":true,"lang":"en","sender":"-S","family":"en-charge-taken","kind":"charge","bank":"Punjab & Sind Bank"}
+{"id":"en-standing-instruction-1","root":"en-standing-instruction","payment":true,"lang":"en","sender":"-S","family":"en-standing-instruction","kind":"standing-instruction","bank":"Union Bank of India"}
+{"id":"en-standing-instruction-2","root":"en-standing-instruction","payment":true,"lang":"en","sender":"-S","family":"en-standing-instruction","kind":"standing-instruction","bank":"Canara Bank"}
+{"id":"en-standing-instruction-3","root":"en-standing-instruction","payment":true,"lang":"en","sender":"-S","family":"en-standing-instruction","kind":"standing-instruction","bank":"IndusInd Bank"}
+{"id":"en-standing-instruction-4","root":"en-standing-instruction","payment":true,"lang":"en","sender":"-S","family":"en-standing-instruction","kind":"standing-instruction","bank":"State Bank of India"}
+{"id":"en-standing-instruction-5","root":"en-standing-instruction","payment":true,"lang":"en","sender":"-S","family":"en-standing-instruction","kind":"standing-instruction","bank":"Federal Bank"}
+{"id":"hg-upi-payment-debit-1","root":"upi-sent","payment":true,"lang":"hinglish","sender":"-T","family":"hg-upi-payment-debit","kind":"upi","bank":"Bandhan Bank"}
+{"id":"hg-upi-payment-debit-2","root":"upi-sent","payment":true,"lang":"hinglish","sender":"-T","family":"hg-upi-payment-debit","kind":"upi","bank":"State Bank of India"}
+{"id":"hg-upi-payment-debit-3","root":"upi-sent","payment":true,"lang":"hinglish","sender":"-T","family":"hg-upi-payment-debit","kind":"upi","bank":"Indian Overseas Bank"}
+{"id":"hg-upi-payment-debit-4","root":"upi-sent","payment":true,"lang":"hinglish","sender":"-T","family":"hg-upi-payment-debit","kind":"upi","bank":"Bank of Baroda"}
+{"id":"hg-upi-payment-debit-5","root":"upi-sent","payment":true,"lang":"hinglish","sender":"-T","family":"hg-upi-payment-debit","kind":"upi","bank":"ICICI Bank"}
+{"id":"hg-upi-credit-mile-1","root":"upi-received","payment":true,"lang":"hinglish","sender":"-S","family":"hg-upi-credit-mile","kind":"upi","bank":"HDFC Bank"}
+{"id":"hg-upi-credit-mile-2","root":"upi-received","payment":true,"lang":"hinglish","sender":"-S","family":"hg-upi-credit-mile","kind":"upi","bank":"Punjab National Bank"}
+{"id":"hg-upi-credit-mile-3","root":"upi-received","payment":true,"lang":"hinglish","sender":"-S","family":"hg-upi-credit-mile","kind":"upi","bank":"IndusInd Bank"}
+{"id":"hg-upi-credit-mile-4","root":"upi-received","payment":true,"lang":"hinglish","sender":"-S","family":"hg-upi-credit-mile","kind":"upi","bank":"IDFC FIRST Bank"}
+{"id":"hg-upi-credit-mile-5","root":"upi-received","payment":true,"lang":"hinglish","sender":"-S","family":"hg-upi-credit-mile","kind":"upi","bank":"Indian Overseas Bank"}
+{"id":"en-balance-only-1","root":"en-balance-only","payment":false,"lang":"en","sender":"-S","family":"en-balance-only","kind":"balance","bank":"DCB Bank"}
+{"id":"en-balance-only-2","root":"en-balance-only","payment":false,"lang":"en","sender":"-S","family":"en-balance-only","kind":"balance","bank":"J&K Bank"}
+{"id":"en-balance-only-3","root":"en-balance-only","payment":false,"lang":"en","sender":"-S","family":"en-balance-only","kind":"balance","bank":"South Indian Bank"}
+{"id":"en-balance-only-4","root":"en-balance-only","payment":false,"lang":"en","sender":"-S","family":"en-balance-only","kind":"balance","bank":"Bank of India"}
+{"id":"en-balance-only-5","root":"en-balance-only","payment":false,"lang":"en","sender":"-S","family":"en-balance-only","kind":"balance","bank":"IndusInd Bank"}
+{"id":"en-min-balance-notice-1","root":"en-min-balance-notice","payment":false,"lang":"en","sender":"-S","family":"en-min-balance-notice","kind":"low-balance","bank":"Axis Bank"}
+{"id":"en-min-balance-notice-2","root":"en-min-balance-notice","payment":false,"lang":"en","sender":"-S","family":"en-min-balance-notice","kind":"low-balance","bank":"ICICI Bank"}
+{"id":"en-min-balance-notice-3","root":"en-min-balance-notice","payment":false,"lang":"en","sender":"-S","family":"en-min-balance-notice","kind":"low-balance","bank":"Bandhan Bank"}
+{"id":"en-min-balance-notice-4","root":"en-min-balance-notice","payment":false,"lang":"en","sender":"-S","family":"en-min-balance-notice","kind":"low-balance","bank":"IndusInd Bank"}
+{"id":"en-min-balance-notice-5","root":"en-min-balance-notice","payment":false,"lang":"en","sender":"-S","family":"en-min-balance-notice","kind":"low-balance","bank":"Federal Bank"}
