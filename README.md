@@ -3,8 +3,9 @@
 How well do existing tools read Indian bank and UPI SMS? A benchmark, and a page that runs them
 privately.
 
-> **Status:** early stage. The public messages and the program that runs the tools are here. The only result so far is
-> about [our smaller copy of a model](docs/method.md#the-shrunk-copy).
+> **Status:** early stage. The public messages and the program that runs the tools are here. The only results so far are
+> about [two small models](docs/method.md#what-we-changed-after-the-first-results) and
+> [our smaller copy of one](docs/method.md#the-shrunk-copy).
 
 ## The idea
 

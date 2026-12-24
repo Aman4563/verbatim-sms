@@ -171,6 +171,20 @@ describe("our smaller copy", () => {
     const published = JSON.parse(readFileSync("data/shrunk-model.json", "utf8"));
     expect(flat(readFileSync("docs/method.md", "utf8"))).toContain(flat(copyResult(published)));
   });
+  test("and it has the same figures where it compares them with those of the first run", () => {
+    const { all }: CopyFile = JSON.parse(readFileSync("data/shrunk-model.json", "utf8"));
+    const page = readFileSync("docs/method.md", "utf8");
+    const part = page.slice(
+      page.indexOf("### What we changed after the first results"),
+      page.indexOf("### Speed and memory"),
+    );
+    const now = (name: string) => {
+      const row = part.split("\n").find((line) => line.startsWith(`| ${name} `));
+      return row?.split("|").map((cell) => cell.trim())[3];
+    };
+    expect(now("altslate small")).toBe(all.originalRight.toLocaleString("en"));
+    expect(now("altslate small, shrunk by us")).toBe(all.copyRight.toLocaleString("en"));
+  });
   test("no heading names a model", () => {
     for (const line of textOf()
       .split("\n")
