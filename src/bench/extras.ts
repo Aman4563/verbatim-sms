@@ -90,6 +90,7 @@ export function speedPart(page: Page, tools: readonly ToolInfo[], speed: SpeedFi
   if (absent.length > 0) page.text(`Not timed: ${absent.map(({ label }) => label).join(", ")}.`);
 }
 
+const NO_COPY = "So a page runs the rule libraries only, and links to the model.";
 const points = ({ messages, originalRight, copyRight }: Compared): string => {
   const lost = (100 * (copyRight - originalRight)) / messages;
   return `${lost > 0 ? "+" : ""}${lost.toFixed(1)}`;
@@ -121,7 +122,7 @@ export function copyPart(page: Page, file: CopyFile, labels: string): void {
     `[The limits](../docs/method.md#the-shrunk-copy) were fixed on 2026-12-24, before any model ran: at most ${limits.modelBytes / 1e6} MB for the file, at most ${limits.pageBytes / 1e6} MB for a page, and at most ${limits.pointsLost} point fewer right than the original, over all messages together.`,
     accepted
       ? "**It is accepted.**"
-      : `**It isn't accepted:** ${problems.join(", and ")}. So a page runs the rule libraries only, and links to the model.`,
+      : `**It isn't accepted:** ${problems.join(", and ")}. ${NO_COPY}`,
   );
   page.table("The copy against its original, by the label guide", labels, [
     [
@@ -144,4 +145,25 @@ export function copyPart(page: Page, file: CopyFile, labels: string): void {
   page.text(
     `The copy has no pieces for Tamil letters and reads them byte by byte. Messages that fill all the pieces that a model reads, so that their end may be missing: ${all.originalAtLimit} for the original, ${all.copyAtLimit} for the copy.`,
   );
+}
+
+/** The result in words. docs/method.md holds this text, and a test compares the two. */
+export function copyResult({ accepted, problems, all, apart, size }: CopyFile): string {
+  const { messages, originalRight, copyRight, pieces, sameAnswer } = all;
+  const lost = originalRight - copyRight;
+  const change =
+    lost === 0
+      ? "the same"
+      : `${((100 * Math.abs(lost)) / messages).toFixed(1)} points ${lost > 0 ? "fewer" : "more"}`;
+  const tamil = apart.withTamilLetters;
+  return [
+    accepted
+      ? "**Result: the copy is accepted.**"
+      : `**Result: the copy isn't accepted, because ${problems.join(", and ")}.** ${NO_COPY}`,
+    `Of all ${messages} messages the original reads ${originalRight} right and the copy ${copyRight}, which is ${change}.`,
+    `${((100 * pieces.same) / pieces.all).toFixed(1)}% of the pieces get the same field, and ${sameAnswer} messages the same answer.`,
+    `Of the ${tamil.messages} messages with Tamil letters, the original reads ${tamil.originalRight} right and the copy ${tamil.copyRight}.`,
+    `The file has ${megabytes(size.modelBytes)} MB, and a page would load ${megabytes(size.pageBytes)} MB.`,
+    "No person has checked the labels yet.",
+  ].join(" ");
 }

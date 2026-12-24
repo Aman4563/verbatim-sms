@@ -1,6 +1,12 @@
 /** The two parts of the report that don't come from outcomes alone: speed and memory, and our smaller copy. */
 import { describe, expect, test } from "vitest";
-import { type CopyFile, copyPart, type SpeedFile, speedPart } from "../src/bench/extras.ts";
+import {
+  type CopyFile,
+  copyPart,
+  copyResult,
+  type SpeedFile,
+  speedPart,
+} from "../src/bench/extras.ts";
 import type { Machine } from "../src/bench/packed.ts";
 import { Page } from "../src/bench/page.ts";
 import { LIMITS, RUNTIME } from "../src/bench/shrunk.ts";
@@ -137,6 +143,19 @@ describe("our smaller copy", () => {
     expect(text).toContain("**It isn't accepted:** it loses more than 1 point.");
     expect(text).toContain("runs the rule libraries only");
     expect(text).not.toContain("It is accepted");
+  });
+  test("the result in words, for the page on the method", () => {
+    expect(copyResult(file)).toBe(
+      "**Result: the copy is accepted.** Of all 2117 messages the original reads 1000 right and the copy 990, which is 0.5 points fewer. 96.0% of the pieces get the same field, and 1900 messages the same answer. Of the 208 messages with Tamil letters, the original reads 100 right and the copy 40. The file has 56.1 MB, and a page would load 60.3 MB. No person has checked the labels yet.",
+    );
+    const worse = { ...file, accepted: false, problems: ["it loses more than 1 point"] };
+    expect(copyResult(worse)).toMatch(
+      /^\*\*Result: the copy isn't accepted, because it loses more than 1 point\.\*\* So a page runs the rule libraries only/,
+    );
+    const better = { ...file, all: { ...file.all, copyRight: 1021 } };
+    expect(copyResult(better)).toContain("the copy 1021, which is 1.0 points more.");
+    const same = { ...file, all: { ...file.all, copyRight: 1000 } };
+    expect(copyResult(same)).toContain("the copy 1000, which is the same.");
   });
   test("no heading names a model", () => {
     for (const line of textOf()

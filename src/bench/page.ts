@@ -665,7 +665,8 @@ export function reportPage(summary: Summary, statuses: Statuses, extras: Extras 
   }
   if (extras.speed) speedPart(page, tools, extras.speed);
   if (extras.copy) {
-    const labels = `Our public messages: ${labelsOf("all")} Messages by other people: ${OUTSIDE_LABELS}`;
+    const others = OUTSIDE_LABELS.replace("Labels: ", "");
+    const labels = `${labelsOf("all")} For the messages by other people: ${others}`;
     copyPart(page, extras.copy, labels);
   }
   page.text("## Missing outcomes");
