@@ -1,6 +1,7 @@
 /** What the pages say about the results, compared with results/. The report itself is checked by `npm run report`. */
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import { DRAWN } from "../src/bench/draw.ts";
 import { CORRECTED } from "../src/bench/page.ts";
 import { MAIN_PART, type Summary, type Tally } from "../src/bench/report.ts";
 import { parser } from "../src/tools/vendor/smsledger.js";
@@ -31,6 +32,52 @@ test("the later figures of the corrected tools are those of the results", () => 
     expect(cells[3], id).toBe(right.toLocaleString("en"));
     expect(cells[5], id).toBe(String(tallyOf(id, "dev", MAIN_PART).right));
   }
+});
+
+test("the strict rule on a name with its ID changes no tool's place, as the page on the method says", () => {
+  const now = new Map(
+    summary.tools.map(({ id, label }) => [label, tallyOf(id, "dev", MAIN_PART).right]),
+  );
+  const gains = [...flat.matchAll(/([\w-][\w ,-]*?) (\d+) instead of (\d+)(?=[,.]| and )/g)];
+  const named = gains.map(([, name = "", would, is]) => {
+    const label = name.replace(/^and /, "").trim();
+    const known = {
+      "our copy": labelOf("altslate-shrunk"),
+      "our own dozen lines": labelOf("naive"),
+    }[label];
+    return { label: known ?? label, would: Number(would), is: Number(is) };
+  });
+  expect(named.map(({ label }) => label)).toEqual(
+    ["altslate", "altslate-shrunk", "txnparse", "naive"].map(labelOf),
+  );
+  for (const { label, is } of named) expect(is, label).toBe(now.get(label));
+  const would = new Map([...now, ...named.map((one) => [one.label, one.would] as const)]);
+  const order = (list: Map<string, number>) =>
+    [...list].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1)).map(([label]) => label);
+  expect(order(would)).toEqual(order(now));
+  expect(flat).toContain("The order of the tools would stay the same.");
+});
+
+test("the report says who read wrong answers, and links to what came out", () => {
+  const report = readFileSync("results/report.md", "utf8");
+  expect(report).toContain("AI, not a person, read 20 wrong answers of each tool except our own");
+  expect(report).toContain("](../docs/method.md#which-wrong-answers-we-look-at)");
+  expect(method).toContain("\n### Which wrong answers we look at\n");
+  const read = summary.tools.filter(({ id }) => id !== "naive").length * DRAWN;
+  expect(flat).toContain(`has read ${read} wrong answers one by one: ${DRAWN} for each tool`);
+});
+
+test("the copy would fail its limit without the two strict rules too", () => {
+  const right = (id: string) => sum(id, every, (tally) => tally.right);
+  const all = sum("altslate", every, (tally) => tally.messages);
+  // Counted by reading the wrong answers again: 12 and 2 messages for the original, 12 and 14 for the copy.
+  const [original, copy] = [right("altslate") + 14, right("altslate-shrunk") + 26];
+  const points = ((original - copy) / all) * 100;
+  expect(flat).toContain(
+    `would read ${original.toLocaleString("en")} of all ${all.toLocaleString("en")} messages right and our copy ${copy.toLocaleString("en")}`,
+  );
+  expect(flat).toContain(`would still lose ${points.toFixed(1)} points`);
+  expect(points).toBeGreaterThan(1);
 });
 
 test("the report links to the page of every tool that isn't ours", () => {

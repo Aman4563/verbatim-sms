@@ -748,6 +748,7 @@ export function reportPage(summary: Summary, statuses: Statuses, extras: Extras 
     ...(tools.some(({ id }) => CORRECTED.has(id))
       ? [
           "The corrected tools read all messages again, and the figures here are the later ones. The adapters of all other tools are those of the first run. [What was corrected and why, with the earlier figures](../docs/method.md#what-we-changed-after-the-first-results).",
+          "To find more such mistakes, AI, not a person, read 20 wrong answers of each tool except our own dozen lines. [What came out](../docs/method.md#which-wrong-answers-we-look-at).",
         ]
       : []),
   );

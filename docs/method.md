@@ -179,6 +179,28 @@ rule was fixed on 2026-12-24, before any result:
 
 `npm run wrong-answers` writes them to `.cache/`, because they hold other people's texts.
 
+**What came out.** AI, not a person, has read 180 wrong answers one by one: 20 for each tool except our own dozen lines. Those
+of the four JavaScript tools come from the first run, and their outcomes are the same in the second. All others come from the
+second run. None shows another mistake in an adapter, and none raised a doubt about one of our labels.
+[The two mistakes that we corrected](#what-we-changed-after-the-first-results) had been found before, by comparing the
+adapters with their authors' code.
+
+**Two strict rules cost some tools right answers.** Both were written down before any result, so we changed nothing:
+
+- **A name and its payment ID in one answer count as wrong**, as in "NAME (VPA ID)". The label guide accepts either, but not
+  both together. **This treats two tools differently.** For one bank PennyWise itself writes "UPI - NAME (ID)", and there our
+  adapter takes the name. With the sender, that gave PennyWise no right answer in our messages. If every tool were treated
+  that way, these would read more of our 315 messages in English and Hinglish right: altslate small 226 instead of 214, our
+  copy 206 instead of 194, txnparse 105 instead of 103, and our own dozen lines 87 instead of 85. The order of the tools
+  would stay the same. The report's lenient figure counts such answers as right.
+- **An amount that begins inside the currency word counts as wrong**, such as "R 877.00" from "INR 877.00", although the
+  number is complete. This concerns 3 of the 644 payments for altslate small and 27 for our copy. 2 and 14 messages would
+  become right.
+
+If both counted, altslate small would read 1,806 of all 2,117 messages right and our copy 1,699. The copy would still lose
+5.1 points, and 1 is allowed. These numbers come from reading the messages again on our own computer, because the published
+files hold no answers.
+
 ## When we would train a model
 
 The rule was fixed before any tool ran. It looks at the English and Hinglish public messages with their sender, and at
@@ -435,7 +457,7 @@ time, in a thread of their own and with the same limit of 2 seconds. Loading a m
   the money went: `debit`, `credit` or `none`.
 - It reads the first 192 pieces of a message, as on its card.
 - Values count as the message writes them. If the amount is cut off, as in "Rs 8" for "Rs 899.00" on its card, it stays
-  cut off and counts as wrong.
+  cut off and counts as wrong. [What two such strict rules cost it](#which-wrong-answers-we-look-at) is counted.
 - **Ours:** an amount may be written as "Rs 500/-", "ரூ. 500" or "Rs . 500" too. The model marks it in the message, and turning
   it into a number is our part. [Our code refused these three forms at first](#what-we-changed-after-the-first-results).
 

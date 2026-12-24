@@ -644,3 +644,5 @@ None: every tool has an outcome for every message that it should have read.
 - **[IndicFin-Edge v2](https://huggingface.co/anish595/indic-fin-edge-v2-onnx)**, version v2 (01ac17b0), no licence stated. Reports: direction, amount, account, counterparty. Its adapter was corrected after the first results were known.
 
 The corrected tools read all messages again, and the figures here are the later ones. The adapters of all other tools are those of the first run. [What was corrected and why, with the earlier figures](../docs/method.md#what-we-changed-after-the-first-results).
+
+To find more such mistakes, AI, not a person, read 20 wrong answers of each tool except our own dozen lines. [What came out](../docs/method.md#which-wrong-answers-we-look-at).
