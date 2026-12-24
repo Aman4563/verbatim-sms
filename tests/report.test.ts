@@ -667,6 +667,7 @@ describe("the page", () => {
     expect(line("- **Tool indicfin**")).toContain(corrected);
     expect(line("- **Tool omoi**")).not.toContain("corrected");
     expect(page).toContain("docs/method.md#what-we-changed-after-the-first-results");
+    expect(page).toContain("The adapters of all other tools are those of the first run.");
     // Without such a tool there is nothing to explain.
     expect(text).not.toContain("corrected");
   });
@@ -677,11 +678,35 @@ describe("the page", () => {
     ]);
     const page = reportPage(summarise(some), some.statuses);
     expect(page).toContain(
-      "- **[altslate small, shrunk by us](https://huggingface.co/altslate/indian-sms-transaction-parser-small)** 1.0",
+      "- **[altslate small, shrunk by us](https://huggingface.co/altslate/indian-sms-transaction-parser-small)**, version 1.0",
     );
     expect(page).toContain(
-      "- **[smsledger (repository version)](https://github.com/safwanpp/smsledger)** 1.0",
+      "- **[smsledger (repository version)](https://github.com/safwanpp/smsledger)**, version 1.0",
     );
+  });
+  test("says in words that a tool has no licence", () => {
+    const some = resultsOf({ dev: messages }, [
+      [info("x", { licence: "none stated" }), perfect],
+      [info("y", { licence: "MIT" }), perfect],
+    ]);
+    const page = reportPage(summarise(some), some.statuses);
+    expect(page).toContain("- **Tool x**, version 1.0, no licence stated. Reports:");
+    expect(page).toContain("- **Tool y**, version 1.0, MIT. Reports:");
+  });
+  test("explains why a tool that says nothing gets some of the fields right", () => {
+    const start = text.indexOf("each field, with the sender");
+    expect(text.slice(start, text.indexOf("\n\n**", start))).toContain(
+      "If a payment names no account or no counterparty, it is right to leave that out.",
+    );
+  });
+  test("says that a set has no payment, and not that it has 0 in 0", () => {
+    const part = text.slice(text.indexOf("**`scam-text`**"), text.indexOf("## Missing"));
+    expect(part).toContain("4 messages in 4 independent wordings, and none is a payment.");
+    expect(text).not.toContain("0 payments");
+  });
+  test("has no share of nothing, also in a language without messages", () => {
+    expect(text).toContain("Public messages, Hindi");
+    expect(text).not.toContain("NaN");
   });
   test("tells names with a comma in them apart", () => {
     const some = resultsOf({ dev: messages }, [
@@ -698,7 +723,7 @@ describe("the page", () => {
   });
   test("another tool, such as a small model, needs nothing but its results", () => {
     expect(text).toContain("| A small model");
-    expect(text).toContain("- **A small model** 1.0, MIT.");
+    expect(text).toContain("- **A small model**, version 1.0, MIT.");
     expect(text).toContain("These say that they read Hindi: A small model.");
     // The report must never depend on the code of a tool.
     for (const name of ["report", "page", "gate"]) {

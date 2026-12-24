@@ -216,7 +216,11 @@ function mainTables(
     ],
     "A tool that answers only when it is sure should do well in the last column, and pays for it in the first.",
     INCOMPLETE_NOTE,
-    `Whoever says "no payment" to every message gets ${percent(rest / messages)} (${rest} of ${messages}) in the table above.`,
+    ...(messages === 0
+      ? []
+      : [
+          `Whoever says "no payment" to every message gets ${percent(rest / messages)} (${rest} of ${messages}) in the table above.`,
+        ]),
   );
   page.table(
     `${name}: the same with looser rules, with the sender`,
@@ -298,7 +302,7 @@ function fieldTable(
       ],
       ...rows,
     ],
-    "The direction is counted over all messages, and the other fields over payments.",
+    "The direction is counted over all messages, and the other fields over payments. If a payment names no account or no counterparty, it is right to leave that out. So even a tool that says nothing gets some of these fields right.",
   );
 }
 
@@ -583,7 +587,7 @@ function outsideSet(page: Page, tools: ToolInfo[], name: string, result: SetResu
     ...(informed ? [String(result.informedBy[id] ?? 0)] : []),
   ]);
   const about = [
-    `${plural(messages, "message")} in ${roots} independent wordings, ${plural(payments, "payment")} in ${paymentRoots}.`,
+    `${plural(messages, "message")} in ${roots} independent wordings, ${payments === 0 ? "and none is a payment" : `${plural(payments, "payment")} in ${paymentRoots}`}.`,
     ...(paymentRoots >= FEWEST_PAYMENT_ROOTS || payments === 0
       ? []
       : [
@@ -738,12 +742,12 @@ export function reportPage(summary: Summary, statuses: Statuses, extras: Extras 
     tools
       .map(
         ({ id, label, version, licence, offered }) =>
-          `- **${linked(label)}** ${version}, ${licence}. Reports: ${offered.map((field) => FIELD_NAMES[field]).join(", ")}.${CORRECTED.has(id) ? " Its adapter was corrected after the first results were known." : ""}`,
+          `- **${linked(label)}**, version ${version}, ${licence === "none stated" ? "no licence stated" : licence}. Reports: ${offered.map((field) => FIELD_NAMES[field]).join(", ")}.${CORRECTED.has(id) ? " Its adapter was corrected after the first results were known." : ""}`,
       )
       .join("\n"),
     ...(tools.some(({ id }) => CORRECTED.has(id))
       ? [
-          "The corrected tools read all messages again, and the figures here are the later ones. [What was corrected and why, with the earlier figures](../docs/method.md#what-we-changed-after-the-first-results).",
+          "The corrected tools read all messages again, and the figures here are the later ones. The adapters of all other tools are those of the first run. [What was corrected and why, with the earlier figures](../docs/method.md#what-we-changed-after-the-first-results).",
         ]
       : []),
   );

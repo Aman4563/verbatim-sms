@@ -168,7 +168,7 @@ If the interval includes 0, there is no clear difference.
 
 _Labels: written by AI and checked by AI, not by a person._
 
-The direction is counted over all messages, and the other fields over payments.
+The direction is counted over all messages, and the other fields over payments. If a payment names no account or no counterparty, it is right to leave that out. So even a tool that says nothing gets some of these fields right.
 
 **Public messages, Hindi: all four fields right, 45 messages, 30 of them payments**
 
@@ -466,7 +466,7 @@ No tool crashed, or failed by the 2 seconds, on any of these messages that it re
 
 _Labels: the publisher's. AI, not a person, compared them with our guide, for some sets only in part._
 
-60 messages in 15 independent wordings, 0 payments in 0. None comes with a sender.
+60 messages in 15 independent wordings, and none is a payment. None comes with a sender.
 
 No tool crashed, or failed by the 2 seconds, on any of these messages that it read.
 
@@ -572,7 +572,7 @@ _Labels: the publisher's. AI, not a person, compared them with our guide, for so
 
 _Labels: the publisher's. AI, not a person, compared them with our guide, for some sets only in part._
 
-790 messages in 8 independent wordings, 0 payments in 0. None comes with a sender.
+790 messages in 8 independent wordings, and none is a payment. None comes with a sender.
 
 No tool crashed, or failed by the 2 seconds, on any of these messages that it read.
 
@@ -632,15 +632,15 @@ None: every tool has an outcome for every message that it should have read.
 
 ## The tools
 
-- **A dozen lines of our own** 1, Apache-2.0. Reports: direction, amount, account, counterparty.
-- **[transaction-sms-parser](https://github.com/saurabhgupta050890/transaction-sms-parser)** 3.3.3 (9626d168), MIT. Reports: direction, amount, account, counterparty.
-- **[omoi-sms-parser](https://github.com/abhirajsinha/omoi-sms-parser)** 0.1.0 (7a865eea), MIT. Reports: direction, amount, counterparty.
-- **[indian-bank-sms-parser](https://github.com/harshsingh-io/indian-bank-sms-parser)** 0.1.0 (e5363133), MIT. Reports: direction, amount, account, counterparty.
-- **[smsledger (repository version)](https://github.com/safwanpp/smsledger)** 0.1.0 (4b15e490), MIT. Reports: direction, amount, account, counterparty.
-- **[PennyWise](https://github.com/sarim2000/pennywiseai-tracker)** 0.1.0-SNAPSHOT (158fa6ff), AGPL-3.0. Reports: direction, amount, account, counterparty.
-- **[txnparse](https://github.com/akshar2324/txnparse)** 0.2.1 (0f23d666), MIT. Reports: direction, amount, account, counterparty.
-- **[altslate small](https://huggingface.co/altslate/indian-sms-transaction-parser-small)** small (d923e79a), Apache-2.0. Reports: direction, amount, account, counterparty. Its adapter was corrected after the first results were known.
-- **[altslate small, shrunk by us](https://huggingface.co/altslate/indian-sms-transaction-parser-small)** small-shrunk (d923e79a), Apache-2.0. Reports: direction, amount, account, counterparty. Its adapter was corrected after the first results were known.
-- **[IndicFin-Edge v2](https://huggingface.co/anish595/indic-fin-edge-v2-onnx)** v2 (01ac17b0), none stated. Reports: direction, amount, account, counterparty. Its adapter was corrected after the first results were known.
+- **A dozen lines of our own**, version 1, Apache-2.0. Reports: direction, amount, account, counterparty.
+- **[transaction-sms-parser](https://github.com/saurabhgupta050890/transaction-sms-parser)**, version 3.3.3 (9626d168), MIT. Reports: direction, amount, account, counterparty.
+- **[omoi-sms-parser](https://github.com/abhirajsinha/omoi-sms-parser)**, version 0.1.0 (7a865eea), MIT. Reports: direction, amount, counterparty.
+- **[indian-bank-sms-parser](https://github.com/harshsingh-io/indian-bank-sms-parser)**, version 0.1.0 (e5363133), MIT. Reports: direction, amount, account, counterparty.
+- **[smsledger (repository version)](https://github.com/safwanpp/smsledger)**, version 0.1.0 (4b15e490), MIT. Reports: direction, amount, account, counterparty.
+- **[PennyWise](https://github.com/sarim2000/pennywiseai-tracker)**, version 0.1.0-SNAPSHOT (158fa6ff), AGPL-3.0. Reports: direction, amount, account, counterparty.
+- **[txnparse](https://github.com/akshar2324/txnparse)**, version 0.2.1 (0f23d666), MIT. Reports: direction, amount, account, counterparty.
+- **[altslate small](https://huggingface.co/altslate/indian-sms-transaction-parser-small)**, version small (d923e79a), Apache-2.0. Reports: direction, amount, account, counterparty. Its adapter was corrected after the first results were known.
+- **[altslate small, shrunk by us](https://huggingface.co/altslate/indian-sms-transaction-parser-small)**, version small-shrunk (d923e79a), Apache-2.0. Reports: direction, amount, account, counterparty. Its adapter was corrected after the first results were known.
+- **[IndicFin-Edge v2](https://huggingface.co/anish595/indic-fin-edge-v2-onnx)**, version v2 (01ac17b0), no licence stated. Reports: direction, amount, account, counterparty. Its adapter was corrected after the first results were known.
 
-The corrected tools read all messages again, and the figures here are the later ones. [What was corrected and why, with the earlier figures](../docs/method.md#what-we-changed-after-the-first-results).
+The corrected tools read all messages again, and the figures here are the later ones. The adapters of all other tools are those of the first run. [What was corrected and why, with the earlier figures](../docs/method.md#what-we-changed-after-the-first-results).
