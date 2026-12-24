@@ -24,7 +24,15 @@ import { bpeTokenizer } from "../src/tools/bpe.ts";
 import { cutWords, indicfinReader, wordsOf } from "../src/tools/indicfin.ts";
 import { MODELS } from "../src/tools/models.ts";
 import { publishedTexts } from "./examples.ts";
-import { type Cut, demoPage, inTwoLines, isSame, LENGTH, reference } from "./reference.ts";
+import {
+  type Cut,
+  demoPage,
+  inTwoLines,
+  isSame,
+  LENGTH,
+  reference,
+  sayCount,
+} from "./reference.ts";
 import { writeJson } from "./write-json.ts";
 
 const FIXTURE = join(import.meta.dirname, "..", "tests", "fixtures", "indicfin-pieces.json");
@@ -49,11 +57,8 @@ const inOrder = (answer: object) => Object.entries(answer).sort();
 const namesIn = (byNumber: Record<string, string>) =>
   Object.keys(byNumber).map((_, i) => byNumber[i] ?? "");
 
-function say(id: string, right: readonly boolean[], what: string): void {
-  const same = right.filter(Boolean).length;
-  console.log(`check: ${id}, ${same} of ${right.length} ${what}`);
-  if (same < right.length) process.exitCode = 1;
-}
+const say = (id: string, right: readonly boolean[], what: string) =>
+  sayCount(id, right.filter(Boolean).length, right.length, what);
 
 /** A string of known pieces, single characters of any script, words of the fixture, and spaces. */
 function madeUpString(pieces: string[], characters: string[], words: string[]): string {

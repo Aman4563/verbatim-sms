@@ -22,7 +22,7 @@ import { MODELS, openAltslate, openIndicFin } from "../src/tools/models.ts";
 import fixture from "../tests/fixtures/indicfin-pieces.json" with { type: "json" };
 import { labelReader } from "./compare-pieces.ts";
 import { examples } from "./examples.ts";
-import { type Cut, demoPage, isSame, LENGTH, reference } from "./reference.ts";
+import { type Cut, demoPage, isSame, LENGTH, reference, sayCheck, sayCount } from "./reference.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -101,14 +101,9 @@ const texts = [
   ...new Set([...(await Promise.all(lists)).flat(), ...fixture.texts].map(({ text }) => text)),
 ];
 const original = await openAltslate("altslate");
-const say = (id: string, same: number) => {
-  console.log(
-    `check: ${id}, ${same} of ${texts.length} answers are those of the author's own code`,
-  );
-  if (same < texts.length) process.exitCode = 1;
-};
+const say = (id: string, same: number) =>
+  sayCount(id, same, texts.length, "answers are those of the author's own code");
 say("altslate", await sameAsCard(texts, original));
 say("indicfin", await sameAsAuthor(texts));
 const works = await copyWorks(texts, original);
-console.log(`check: the copy ${works ? "works" : "is broken"}`);
-if (!works) process.exitCode = 1;
+sayCheck(`the copy ${works ? "works" : "is broken"}`, works);
