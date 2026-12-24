@@ -2,9 +2,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { DRAWN } from "../src/bench/draw.ts";
-import { CORRECTED } from "../src/bench/page.ts";
+import { CORRECTED, changedSince } from "../src/bench/page.ts";
 import { MAIN_PART, type Summary, type Tally } from "../src/bench/report.ts";
-import { codeHash, commonHash, type Manifest, type Run } from "../src/bench/run.ts";
+import { codeHash, type Manifest } from "../src/bench/run.ts";
 import { ENTRIES } from "../src/bench/tools.ts";
 import { parser } from "../src/tools/vendor/smsledger.js";
 
@@ -24,17 +24,34 @@ const sum = (id: string, sets: string[], of: (tally: Tally) => number) =>
 const every = Object.keys(summary.sets);
 const outside = every.filter((set) => set !== "dev");
 
-test("the results come from the code that is here, so a changed tool needs another run", () => {
+describe("the report and the code that is here now", () => {
   const { runs }: Manifest = JSON.parse(readFileSync("results/manifest.json", "utf8"));
-  expect(Object.keys(runs).sort()).toEqual([...every].sort());
-  const common = commonHash();
-  const changed = ENTRIES.flatMap((entry) => {
-    const { id } = entry.info;
-    const code = codeHash(entry);
-    const isSame = (run?: Run) => run?.code === code && run.common === common;
-    return every.filter((set) => !isSame(runs[set]?.[id])).map((set) => `${id} on ${set}`);
+  const report = readFileSync("results/report.md", "utf8");
+  const measured = Object.fromEntries(
+    ENTRIES.map((entry) => {
+      const version = runs.dev?.[entry.info.id]?.code ?? "";
+      return [entry.info.id, { version, hasChanged: version !== codeHash(entry) }];
+    }),
+  );
+  test("it names the version of the code that each tool was measured with", () => {
+    const list = report.slice(report.indexOf("\n## The tools\n")).split("\n");
+    for (const { id, label } of summary.tools) {
+      const line = list.find(
+        (one) => one.startsWith(`- **${label}**`) || one.startsWith(`- **[${label}](`),
+      );
+      expect(line, id).toContain(`Code: \`${measured[id]?.version.slice(0, 8)}\`.`);
+    }
   });
-  expect(changed).toEqual([]);
+  test("if a tool's code has changed since, a sentence under every table says so, and otherwise none does", () => {
+    const expected = changedSince(summary.tools, measured);
+    const under = report
+      .split("\n\n")
+      .flatMap((part, i, parts) => (part.startsWith("| ") ? [parts[i + 2] ?? ""] : []));
+    expect(under.length).toBeGreaterThan(20);
+    const said = under.filter((text) => /^The code for .+ changed since /.test(text));
+    const hint = "npm run report writes the page again, without a new run";
+    expect(said, hint).toEqual(under.flatMap(() => expected));
+  });
 });
 
 describe("the page on the method gives the figures of the corrected tools", () => {

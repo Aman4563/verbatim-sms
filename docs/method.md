@@ -83,8 +83,11 @@ those files, without any tool.
   gave. For each message there is also its root, its language and whether something was paid.
 - **It saves after every message** and goes on from there, with the same files at the end. If the messages, a tool's
   version or the code have changed since, it refuses to go on. Each run records a hash of the code it used and of the
-  file it wrote, so results from different code are never mixed and an edited file is caught. A test compares the hash of
-  the code with the code that is here now. So nobody can change a tool and leave its old results standing.
+  file it wrote, so results from different code are never mixed and an edited file is caught.
+- **The report names the version of the code that each tool was measured with.** If a tool's code has changed since, one
+  sentence under every table says so. `npm run report` writes it without a new run, and CI fails as long as it is missing.
+  This hash covers neither Node nor the runtime of the models. Their versions are in
+  [`results/machine.json`](../results/machine.json).
 - **The report trusts nothing it can work out.** Whether a reading was right is derived from the fields, not read from
   the file; a second sender form must fit the sender, and a one-more-try must follow a reading that was really late.
   A report built on impossible figures is refused. Against a forgery that is consistent throughout, the git history of

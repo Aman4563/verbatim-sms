@@ -119,13 +119,34 @@ function tableText(rows: string[][]): string {
   return [line(head), line(widths.map((width) => "-".repeat(width))), ...body.map(line)].join("\n");
 }
 
+/** One sentence on the tools whose code isn't the one any more that they were measured with, or none. */
+export function changedSince(tools: readonly ToolInfo[], code: Extras["code"] = {}): string[] {
+  const changed = tools.filter(({ id }) => code[id]?.hasChanged).map(({ label }) => label);
+  if (changed.length === 0) return [];
+  if (changed.length === 1) {
+    return [
+      `The code for ${changed[0]} has changed since it was measured, so its figures may be different now.`,
+    ];
+  }
+  const [which, names] =
+    changed.length === tools.length ? ["all", ""] : ["these", `: ${changed.join("; ")}`];
+  return [
+    `The code for ${which} tools has changed since they were measured, so their figures may be different now${names}.`,
+  ];
+}
+
 export class Page {
   readonly parts: string[] = [];
+  readonly #underTables: readonly string[];
+  /** What it says under every table, after the line on the labels. */
+  constructor(...underTables: string[]) {
+    this.#underTables = underTables;
+  }
   text(...paragraphs: string[]): void {
     this.parts.push(...paragraphs);
   }
   table(title: string, labels: string, rows: string[][], ...notes: string[]): void {
-    this.parts.push(`**${title}**`, tableText(rows), `_${labels}_`, ...notes);
+    this.parts.push(`**${title}**`, tableText(rows), `_${labels}_`, ...this.#underTables, ...notes);
   }
   toString(): string {
     return `${this.parts.join("\n\n")}\n`;
@@ -672,7 +693,8 @@ function gateTable(page: Page, tools: ToolInfo[], group: GroupResult, labels: st
 
 export function reportPage(summary: Summary, statuses: Statuses, extras: Extras = {}): string {
   const { tools, sets, missing } = summary;
-  const page = new Page();
+  const changed = changedSince(tools, extras.code);
+  const page = new Page(...changed);
   const dev = sets.dev;
   const labelsOf = (part: "all" | "both" | "hi") => devLabels(statuses[part]);
   page.text(
@@ -680,6 +702,7 @@ export function reportPage(summary: Summary, statuses: Statuses, extras: Extras 
     "How often each tool read a message right. All messages are invented, so nothing here says how a tool does on a real inbox. This page is written by `npm run report` from the files beside it. [What counts as right](../docs/LABEL_GUIDE.md), and [how the tools are run](../docs/method.md).",
     ...warningOf(statuses.all),
     ...(extras.machine ? [ranOn(extras.machine)] : []),
+    ...changed,
     "- **All four fields** means that direction, amount, account and counterparty are all right. If nothing was paid, only the direction counts.\n- **95% by wording** counts messages that say the same as one, however many there are. **By bank** does the same with banks.\n- **A message that a tool can't read counts as no payment.** So does one from a sender that it refuses.\n- **Where outcomes are missing**, the table says how many. Such a tool gets no share and no interval.",
     "## Is a model of our own needed?",
     ...gateText(summary, dev?.groups.all),
@@ -737,14 +760,23 @@ export function reportPage(summary: Summary, statuses: Statuses, extras: Extras 
           })
           .join("\n"),
   );
+  const codeOf = (id: string) => {
+    const code = extras.code?.[id];
+    return code === undefined ? "" : ` Code: \`${code.version.slice(0, 8)}\`.`;
+  };
   page.text(
     "## The tools",
     tools
       .map(
         ({ id, label, version, licence, offered }) =>
-          `- **${linked(label)}**, version ${version}, ${licence === "none stated" ? "no licence stated" : licence}. Reports: ${offered.map((field) => FIELD_NAMES[field]).join(", ")}.${CORRECTED.has(id) ? " Its adapter was corrected after the first results were known." : ""}`,
+          `- **${linked(label)}**, version ${version}, ${licence === "none stated" ? "no licence stated" : licence}. Reports: ${offered.map((field) => FIELD_NAMES[field]).join(", ")}.${codeOf(id)}${CORRECTED.has(id) ? " Its adapter was corrected after the first results were known." : ""}`,
       )
       .join("\n"),
+    ...(tools.some(({ id }) => codeOf(id))
+      ? [
+          "**Code** names the version of the code that a tool was measured with. It is the start of a hash over its adapter and everything else here that decides its answers.",
+        ]
+      : []),
     ...(tools.some(({ id }) => CORRECTED.has(id))
       ? [
           "The corrected tools read all messages again, and the figures here are the later ones. The adapters of all other tools are those of the first run. [What was corrected and why, with the earlier figures](../docs/method.md#what-we-changed-after-the-first-results).",

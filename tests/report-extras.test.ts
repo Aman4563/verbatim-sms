@@ -30,10 +30,13 @@ const { files: _, ...machine }: Machine = {
 };
 const three = (middle: number, low = middle, high = middle) => ({ middle, low, high });
 
-test("the report says in which job the messages were read, and on what", () => {
+test("the report says in which job the messages were read, on what, and with which code", () => {
   const text = ranOn({ ...machine, processor: "Neoverse-V3" });
   for (const part of ["actions/runs/123", "ubuntu-24.04-arm", "Neoverse-V3", "4-core ARM machine"])
     expect(text).toContain(part);
+  expect(text).toContain(
+    `the code of [commit \`ccccccc\`](https://github.com/Aman4563/verbatim-sms/tree/${"c".repeat(40)})`,
+  );
 });
 
 describe("speed and memory", () => {
@@ -88,6 +91,12 @@ describe("speed and memory", () => {
     expect(row("Tool slow")).toContain("1,620 MB");
     expect(row("Tool slow")).toMatch(/\| 3 +\|$/);
     expect(row("The same program without a tool")).toContain("91 MB (91 to 92)");
+  });
+  test("what a page says under every table is said here too", () => {
+    const own = new Page("The code has changed.");
+    speedPart(own, [info("slow")], speed);
+    expect(own.parts.filter((part) => part === "The code has changed.")).toHaveLength(1);
+    expect(own.parts.at(-1)).toMatch(/^The Kotlin tools run/);
   });
   test("a tool that wasn't timed is named", () =>
     expect(text).toContain("Not timed: Tool absent."));
@@ -159,6 +168,11 @@ describe("our smaller copy", () => {
     expect(text).toMatch(/\| Of these, with Tamil letters +\| 208 +\| 100 +\| 40 +\| -28\.8 +\|/);
     expect(text).toContain("96.0%");
     expect(text).toContain("_Labels: made up._");
+  });
+  test("what a page says under every table is said here too", () => {
+    const page = new Page("The code has changed.");
+    copyPart(page, file, "Labels: made up.");
+    expect(page.parts.filter((part) => part === "The code has changed.")).toHaveLength(1);
   });
   test("a copy that isn't accepted is said to be so, and why", () => {
     const text = textOf({ accepted: false, problems: ["it loses more than 1 point"] });

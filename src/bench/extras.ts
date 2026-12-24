@@ -18,11 +18,21 @@ export type CopyFile = ReturnType<typeof pinnedCopy> & {
   machine: RanOn;
 } & ReturnType<typeof shrunkResult>;
 
+/** The code that a tool was measured with. */
+export interface MeasuredCode {
+  /** The hash that the run recorded. */
+  version: string;
+  /** Whether the code here is another one by now. */
+  hasChanged: boolean;
+}
+
 export interface Extras {
   /** Of the job that read the messages. */
   machine?: RanOn;
   speed?: SpeedFile;
   copy?: CopyFile;
+  /** By tool. */
+  code?: Record<string, MeasuredCode>;
 }
 
 const pinned = (id: string) => (lock.models as LockedModel[]).find((model) => model.id === id);
@@ -78,7 +88,8 @@ export function copyAddsUp({ machine: _, model, runtime, ...result }: CopyFile):
   );
 }
 
-const RUNS = "https://github.com/Aman4563/verbatim-sms/actions/runs";
+const HOME = "https://github.com/Aman4563/verbatim-sms";
+const RUNS = `${HOME}/actions/runs`;
 const megabytes = (bytes: number, digits = 1) =>
   (bytes / 1e6).toLocaleString("en", {
     minimumFractionDigits: digits,
@@ -89,7 +100,7 @@ const machineIn = ({ machine, processor, memoryBytes }: RanOn) =>
   `GitHub's free 4-core ARM machine (\`${machine}\`, ${processor}, ${Math.round(memoryBytes / 2 ** 30)} GB)`;
 
 export const ranOn = (machine: RanOn): string =>
-  `All tools read the messages in [one job](${RUNS}/${machine.run}) on ${machineIn(machine)}. [The rules for that](../docs/method.md#where-the-figures-come-from) were fixed before.`;
+  `All tools read the messages in [one job](${RUNS}/${machine.run}) on ${machineIn(machine)}, with the code of [commit \`${machine.commit.slice(0, 7)}\`](${HOME}/tree/${machine.commit}). [The rules for that](../docs/method.md#where-the-figures-come-from) were fixed before.`;
 
 /** Two digits that count. The files in data/ have more. */
 function short(value: number): string {

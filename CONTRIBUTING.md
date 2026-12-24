@@ -60,6 +60,9 @@ The second command needs Docker. The third downloads 615 MB. `npm run bench` sav
 `--set`, `--tool` and `--limit` run a part of it. `--late` reads messages once more that failed only by the time limit, and
 refuses on a busy computer. CI repeats the report with `npm run report -- --check`.
 
+**After a change in `src/core`, `src/external` or a tool's own files, run `npm run report` and commit the page.** That takes a
+few seconds and needs no new run. The page then says beside the figures that the code has changed since they were measured.
+
 **The published figures come from GitHub's machines**, not from anybody's own computer. In a fork, a push to a branch
 `runs/<name>` starts the jobs of [`runs.yml`](.github/workflows/runs.yml), and these commands take in what they gave:
 

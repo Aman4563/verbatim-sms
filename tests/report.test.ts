@@ -782,6 +782,65 @@ describe("the page", () => {
   });
 });
 
+describe("the code that the tools were measured with", () => {
+  const some = resultsOf({ dev: messages, "scam-text": others }, [
+    [info("a"), perfect],
+    [info("b", { label: "Small" }), perfect],
+    [info("c", { label: "Small, cut down" }), knows("p1")],
+  ]);
+  const summary = summarise(some);
+  /** The page, if the code for some of the three is another one now. */
+  const pageWith = (...changed: string[]) => {
+    const code = ["a", "b", "c"].map((id) => [
+      id,
+      { version: id.repeat(64), hasChanged: changed.includes(id) },
+    ]);
+    return reportPage(summary, some.statuses, { code: Object.fromEntries(code) });
+  };
+  test("is named for each of them", () => {
+    const page = pageWith();
+    expect(page).toContain(
+      "- **Tool a**, version 1.0, MIT. Reports: direction, amount, account, counterparty. Code: `aaaaaaaa`.",
+    );
+    expect(page).toContain("- **Small, cut down**");
+    expect(page).toContain("Code: `cccccccc`.");
+    expect(page).toContain("**Code** names the version of the code");
+    // Results without a hash have nothing to name.
+    expect(reportPage(summary, some.statuses)).not.toMatch(/Code:|\*\*Code\*\*/);
+  });
+  test("isn't spoken of beside the figures for as long as it is the same", () => {
+    expect(pageWith()).not.toContain("changed since");
+    expect(reportPage(summary, some.statuses)).not.toContain("changed since");
+  });
+  test.each([
+    [
+      ["b"],
+      "The code for Small has changed since it was measured, so its figures may be different now.",
+    ],
+    [
+      ["b", "c"],
+      "The code for these tools has changed since they were measured, so their figures may be different now: Small; Small, cut down.",
+    ],
+    [
+      ["a", "b", "c"],
+      "The code for all tools has changed since they were measured, so their figures may be different now.",
+    ],
+  ])(
+    "if that of %j has changed, one sentence says so before any figure and under every table",
+    (changed, sentence) => {
+      const page = pageWith(...changed);
+      // The line on the labels comes first.
+      const under = page
+        .split("\n\n")
+        .flatMap((part, i, parts) => (part.startsWith("| ") ? [parts[i + 2]] : []));
+      expect(under.length).toBeGreaterThan(10);
+      expect(new Set(under)).toEqual(new Set([sentence]));
+      expect(page.slice(0, page.indexOf("## "))).toContain(sentence);
+      expect(page.split("changed since")).toHaveLength(under.length + 2);
+    },
+  );
+});
+
 describe("outcomes that don't belong are refused", () => {
   const tool = info("a");
   const results = resultsOf({ dev: messages }, [[tool, perfect]]);
