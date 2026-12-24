@@ -1,0 +1,147 @@
+/**
+ * Two parts of the report that need more than outcomes: how fast the tools are, and how our smaller copy of a model
+ * compares with its original. scripts/collect.ts writes both files into data/.
+ */
+import lock from "../../data/models.lock.json" with { type: "json" };
+import type { Machine } from "./packed.ts";
+import type { Page } from "./page.ts";
+import type { Compared, RUNTIME, shrunkResult } from "./shrunk.ts";
+import type { OverMachines, speedResult } from "./speed.ts";
+import type { ToolInfo } from "./tools.ts";
+
+type RanOn = Omit<Machine, "files">;
+export type SpeedFile = { machine: RanOn } & ReturnType<typeof speedResult>;
+type Size = ReturnType<typeof shrunkResult>["size"];
+export type CopyFile = {
+  model: { sha256: string; madeFrom: string | undefined; madeWith: string | undefined };
+  runtime: typeof RUNTIME;
+  machine: RanOn;
+  size: Size;
+} & Omit<ReturnType<typeof shrunkResult>, "size">;
+
+export interface Extras {
+  speed?: SpeedFile;
+  copy?: CopyFile;
+}
+
+const RUNS = "https://github.com/Aman4563/verbatim-sms/actions/runs";
+const megabytes = (bytes: number, digits = 1) =>
+  (bytes / 1e6).toLocaleString("en", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+
+/** Two digits that count. The files in data/ have more. */
+function short(value: number): string {
+  const text = value.toPrecision(2);
+  return text.includes("e") ? String(Number(text)) : text;
+}
+
+/** The middle one of three jobs, and the lowest and the highest if they look different. */
+function spread({ middle, low, high }: OverMachines, unit: string, write: (n: number) => string) {
+  const [own, least, most] = [middle, low, high].map(write);
+  return `${own} ${unit}${least === own && most === own ? "" : ` (${least} to ${most})`}`;
+}
+const time = (over: OverMachines) =>
+  over.middle < 1000
+    ? spread(over, "ms", short)
+    : spread(over, "s", (milliseconds) => short(milliseconds / 1000));
+const memory = (over: OverMachines) => spread(over, "MB", (bytes) => megabytes(bytes, 0));
+
+export function speedPart(page: Page, tools: readonly ToolInfo[], speed: SpeedFile): void {
+  const { machine, messages, withoutTool } = speed;
+  const timed = tools
+    .flatMap(({ id, label }) => {
+      const own = speed.tools[id];
+      return own === undefined ? [] : [{ label, own }];
+    })
+    .sort((a, b) => a.own.middle.middle - b.own.middle.middle);
+  const absent = tools.filter(({ id }) => speed.tools[id] === undefined);
+  page.text(
+    "## Speed and memory",
+    `Measured on GitHub's free 4-core ARM machine (\`${machine.machine}\`, ${machine.processor}, ${Math.round(machine.memoryBytes / 2 ** 30)} GB), so that anybody can repeat it. A phone or a page will differ. Each tool read the ${messages} messages one at a time, without a sender. [How this is measured](../docs/method.md#speed-and-memory).`,
+  );
+  page.table(
+    "How long a caller waits for an answer, and the most memory that a tool took",
+    `The middle one of [three jobs](${RUNS}/${machine.run}), with the lowest and the highest.`,
+    [
+      [
+        "Tool",
+        "Half of the messages within",
+        "95% within",
+        "The longest",
+        "From the start to the first answer",
+        "Memory",
+        "Without an answer, in three jobs",
+      ],
+      ...timed.map(({ label, own }) => [
+        label,
+        time(own.middle),
+        time(own.most),
+        time(own.longest),
+        time(own.startMs),
+        memory(own.memoryBytes),
+        String(own.failed),
+      ]),
+      ["The same program without a tool", "–", "–", "–", "–", memory(withoutTool), "–"],
+    ],
+    "The Kotlin tools run in a container of their own. Their memory is that of the Java process alone, while the others include all of Node.",
+  );
+  if (absent.length > 0) page.text(`Not timed: ${absent.map(({ label }) => label).join(", ")}.`);
+}
+
+const points = ({ messages, originalRight, copyRight }: Compared): string => {
+  const lost = (100 * (copyRight - originalRight)) / messages;
+  return `${lost > 0 ? "+" : ""}${lost.toFixed(1)}`;
+};
+
+export function copyPart(page: Page, file: CopyFile, labels: string): void {
+  const { size, limits, all, sets, apart, accepted, problems } = file;
+  const original = lock.models.find(({ id }) => id === "altslate")?.files[0]?.bytes ?? 0;
+  const { dev, ...outside } = sets;
+  const row = (
+    name: string,
+    counts: Compared & { sameAnswer?: number; pieces?: { same: number; all: number } },
+  ) => [
+    name,
+    String(counts.messages),
+    String(counts.originalRight),
+    String(counts.copyRight),
+    points(counts),
+    String(counts.onlyOriginalRight),
+    String(counts.onlyCopyRight),
+    counts.sameAnswer === undefined ? "–" : String(counts.sameAnswer),
+    counts.pieces === undefined
+      ? "–"
+      : `${((100 * counts.pieces.same) / counts.pieces.all).toFixed(1)}%`,
+  ];
+  page.text(
+    "## Our smaller copy of a model",
+    `We made it from altslate small, so that a page could load it. The file has ${megabytes(size.modelBytes)} MB instead of ${megabytes(original)} MB. A page would load ${megabytes(size.pageBytes)} MB: the model, and the tokenizer and the runtime in compressed form.`,
+    `[The limits](../docs/method.md#the-shrunk-copy) were fixed on 2026-12-24, before any model ran: at most ${limits.modelBytes / 1e6} MB for the file, at most ${limits.pageBytes / 1e6} MB for a page, and at most ${limits.pointsLost} point fewer right than the original, over all messages together.`,
+    accepted
+      ? "**It is accepted.**"
+      : `**It isn't accepted:** ${problems.join(", and ")}. So a page runs the rule libraries only, and links to the model.`,
+  );
+  page.table("The copy against its original, by the label guide", labels, [
+    [
+      "Messages",
+      "Number",
+      "Original right",
+      "Copy right",
+      "Points",
+      "Only the original right",
+      "Only the copy right",
+      "Same answer",
+      "Pieces with the same field",
+    ],
+    row("All together", all),
+    ...(dev === undefined ? [] : [row("Our public messages", dev)]),
+    ...Object.entries(outside).map(([name, counts]) => row(`\`${name}\``, counts)),
+    row("Of these, with Tamil letters", apart.withTamilLetters),
+    row("Of these, all others", apart.others),
+  ]);
+  page.text(
+    `The copy has no pieces for Tamil letters and reads them byte by byte. Messages that fill all the pieces that a model reads, so that their end may be missing: ${all.originalAtLimit} for the original, ${all.copyAtLimit} for the copy.`,
+  );
+}

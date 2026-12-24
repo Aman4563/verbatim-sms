@@ -3,6 +3,7 @@ import type { Status } from "../check/status.ts";
 import { FIELDS, type Field } from "../core/types.ts";
 import { FEWEST_PAYMENT_ROOTS } from "../external/load.ts";
 import { BANKS } from "../messages/values.ts";
+import { copyPart, type Extras, speedPart } from "./extras.ts";
 import { LIMIT_PERCENT } from "./gate.ts";
 import {
   type Ends,
@@ -99,7 +100,7 @@ function tableText(rows: string[][]): string {
   return [line(head), line(widths.map((width) => "-".repeat(width))), ...body.map(line)].join("\n");
 }
 
-class Page {
+export class Page {
   readonly parts: string[] = [];
   text(...paragraphs: string[]): void {
     this.parts.push(...paragraphs);
@@ -615,7 +616,7 @@ function gateTable(page: Page, tools: ToolInfo[], group: GroupResult, labels: st
   );
 }
 
-export function reportPage(summary: Summary, statuses: Statuses): string {
+export function reportPage(summary: Summary, statuses: Statuses, extras: Extras = {}): string {
   const { tools, sets, missing } = summary;
   const page = new Page();
   const dev = sets.dev;
@@ -661,6 +662,11 @@ export function reportPage(summary: Summary, statuses: Statuses): string {
       page.text(`### ${which}`);
       ownSet(page, own, closed, group, which, () => CLOSED_LABELS);
     }
+  }
+  if (extras.speed) speedPart(page, tools, extras.speed);
+  if (extras.copy) {
+    const labels = `Our public messages: ${labelsOf("all")} Messages by other people: ${OUTSIDE_LABELS}`;
+    copyPart(page, extras.copy, labels);
   }
   page.text("## Missing outcomes");
   page.text(

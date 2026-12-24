@@ -8,10 +8,21 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import type { Extras } from "../src/bench/extras.ts";
 import { reportPage } from "../src/bench/page.ts";
 import { hasResults, loadResults, summarise } from "../src/bench/report.ts";
 
 const ROOT = join(import.meta.dirname, "..");
+
+/** Speed, memory and our smaller copy: what scripts/collect.ts wrote beside the results. */
+function extras(): Extras {
+  const read = (name: string) => {
+    const path = join(ROOT, "data", name);
+    return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined;
+  };
+  const [speed, copy] = [read("speed.json"), read("shrunk-model.json")];
+  return { ...(speed && { speed }), ...(copy && { copy }) };
+}
 
 /** What went wrong, or null. */
 export function report(args: string[], say: (line: string) => void = console.log): string | null {
@@ -31,7 +42,12 @@ export function report(args: string[], say: (line: string) => void = console.log
   }
   const results = loadResults(folder);
   const summary = summarise(results);
-  const texts = [`${JSON.stringify(summary, null, 2)}\n`, reportPage(summary, results.statuses)];
+  // They belong to the results of this repository, not to those of another folder.
+  const beside = values.from === undefined ? extras() : {};
+  const texts = [
+    `${JSON.stringify(summary, null, 2)}\n`,
+    reportPage(summary, results.statuses, beside),
+  ];
   const stale = names.filter((name, i) => {
     const path = join(folder, name);
     return !existsSync(path) || readFileSync(path, "utf8") !== texts[i];
