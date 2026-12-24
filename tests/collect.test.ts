@@ -19,16 +19,40 @@ import { report } from "../scripts/report.ts";
 import type { CopyFile } from "../src/bench/extras.ts";
 import type { Machine } from "../src/bench/packed.ts";
 import { runTool, writeResults } from "../src/bench/run.ts";
-import { loadOpen } from "../src/bench/sets.ts";
+import type * as Sets from "../src/bench/sets.ts";
+import { type Indexed, loadOpen, type OpenSet } from "../src/bench/sets.ts";
 import { ENTRIES, type Entry } from "../src/bench/tools.ts";
 import type { ToolInput } from "../src/core/tool.ts";
 import type { Reading } from "../src/core/types.ts";
 import { LOCKED } from "../src/tools/models.ts";
 import { NOTHING, PAID } from "./fixtures/bench.ts";
 
+/**
+ * Other people's messages aren't downloaded for the tests. So one of their sets is made up here, with as many messages,
+ * payments and roots as the real one, because these counts are published and compared.
+ */
+vi.mock("../src/bench/sets.ts", async (original) => {
+  const real = await original<typeof Sets>();
+  const { default: counts } = await import("../data/outside-sets.json", { with: { type: "json" } });
+  const { other, payment, setOf } = await import("./fixtures/bench.ts");
+  const { messages, payments, roots } = counts["paisaparse-hard"];
+  const theirs = setOf(
+    Array.from({ length: messages }, (_, i) =>
+      i < payments
+        ? payment(`theirs-${i}`, { root: `root-${i % roots.payments}` })
+        : other(`theirs-${i}`, { root: `root-${i % roots.all}` }),
+    ),
+    { name: "paisaparse-hard", mark: "a".repeat(64) },
+  );
+  const load = (name: OpenSet) => (name === theirs.name ? theirs : real.loadOpen(name));
+  return { ...real, loadOpen: load };
+});
+
 // The report works out many intervals.
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 const quiet = { sets: ["dev"] as const, say: () => {} };
+const both = { ...quiet, sets: ["dev", "paisaparse-hard"] as const };
+type Asked = { sets: readonly OpenSet[] };
 const MACHINE: Machine = {
   machine: "ubuntu-24.04-arm",
   processor: "Neoverse-N2",
@@ -46,7 +70,8 @@ const MACHINE: Machine = {
 
 const dev = loadOpen("dev");
 const ids = ["altslate", "altslate-shrunk"];
-const goldOf = new Map(dev.messages.map(({ text, gold }, i) => [text, { gold, i }]));
+const messages = both.sets.flatMap((name) => loadOpen(name).messages);
+const goldOf = new Map(messages.map(({ text, gold }, i) => [text, { gold, i }]));
 /** Right but for the first messages. */
 const wrongOn = (first: number) => (input: ToolInput) => {
   const { gold, i } = goldOf.get(input.text) ?? {};
@@ -60,7 +85,7 @@ const wrongOn = (first: number) => (input: ToolInput) => {
 
 let folder: string;
 /** The files of four jobs, with a copy that is wrong on so many messages. The original is wrong on 10. */
-async function run(name: string, copyWrong: number): Promise<string> {
+async function run(name: string, copyWrong: number, { sets } = quiet as Asked): Promise<string> {
   const out = join(folder, name);
   const entries = ids.map((id): Entry => {
     const entry = ENTRIES.find(({ info }) => info.id === id) as Entry;
@@ -68,9 +93,11 @@ async function run(name: string, copyWrong: number): Promise<string> {
     return { ...entry, open: () => ({ ...entry.info, read, close: async () => {} }) };
   });
   const places = { progress: join(out, "progress") };
-  for (const entry of entries) await runTool(entry, dev, places);
   const all = { ran: entries, expected: entries, all: entries };
-  writeResults(join(out, "bench", "results"), dev, all, places);
+  for (const set of sets.map((name) => loadOpen(name))) {
+    for (const entry of entries) await runTool(entry, set, places);
+    writeResults(join(out, "bench", "results"), set, all, places);
+  }
   const put = (path: string, value: unknown) => {
     mkdirSync(dirname(join(out, path)), { recursive: true });
     writeFileSync(join(out, path), JSON.stringify(value));
@@ -79,7 +106,10 @@ async function run(name: string, copyWrong: number): Promise<string> {
   const pieces = { same: 9, all: 10, sameAnswer: 8, tamil, originalAtLimit: 0, copyAtLimit: 0 };
   const model = LOCKED.find(({ id }) => id === "altslate-shrunk")?.files ?? [];
   const modelBytes = model.find(({ path }) => path === "model_int8.onnx")?.bytes;
-  put("bench/pieces.json", { sizes: { modelBytes, tokenizerGzipBytes: 1 }, sets: { dev: pieces } });
+  put("bench/pieces.json", {
+    sizes: { modelBytes, tokenizerGzipBytes: 1 },
+    sets: Object.fromEntries(sets.map((name) => [name, pieces])),
+  });
   const time = {
     messages: 360,
     startMs: 1,
@@ -95,15 +125,19 @@ async function run(name: string, copyWrong: number): Promise<string> {
       ["none", ...ids].map((id) => ({ id, ...time })),
     );
   for (const job of ["bench", "speed-1", "speed-2", "speed-3"])
-    pack(join(out, job), { ...quiet, machine: () => MACHINE });
+    pack(join(out, job), { ...quiet, sets, machine: () => MACHINE });
   return out;
 }
 
 /** What `collect` makes of a run, in a folder of its own. */
-function collected(from: string, name: string): { root: string; copy: CopyFile } {
+function collected(
+  from: string,
+  name: string,
+  { sets } = quiet as Asked,
+): { root: string; copy: CopyFile } {
   const root = join(folder, name);
   mkdirSync(join(root, "data"), { recursive: true });
-  collect(from, { ...quiet, tools: ids, root });
+  collect(from, { ...quiet, sets, tools: ids, root });
   return { root, copy: JSON.parse(readFileSync(join(root, "data", "shrunk-model.json"), "utf8")) };
 }
 
@@ -144,6 +178,60 @@ describe("the verdict", () => {
       collect(worse, { ...quiet, sets: ["dev", "scam-text"], tools: ids, root }),
     ).toThrow("scam-text");
     expect(existsSync(join(root, "results"))).toBe(false);
+  });
+});
+
+describe("a run must have read other people's messages with the labels that they have here", () => {
+  let theirs: string;
+  beforeAll(async () => {
+    theirs = await run("theirs", 60, both);
+  });
+  /** The same run, as if its job had read other labels. That job packs its files itself, so every hash fits. */
+  function relabelled(name: string, change: (items: Indexed[]) => void): string {
+    const out = join(folder, name);
+    const job = join(out, "bench");
+    cpSync(theirs, out, { recursive: true });
+    rmSync(join(job, "machine.json"));
+    const place = join(job, "results", "messages", "paisaparse-hard.jsonl");
+    const items = readFileSync(place, "utf8")
+      .trim()
+      .split("\n")
+      .map((line): Indexed => JSON.parse(line));
+    change(items);
+    writeFileSync(place, items.map((item) => `${JSON.stringify(item)}\n`).join(""));
+    pack(job, { ...both, machine: () => MACHINE });
+    return out;
+  }
+  test("with the same ones it is taken in", () => {
+    const { copy } = collected(
+      relabelled("same", () => {}),
+      "same labels",
+      both,
+    );
+    expect(copy.all.messages).toBe(messages.length);
+  });
+  test.each([
+    [
+      "payments",
+      (items: Indexed[]) => {
+        const paid = items.find(({ payment }) => payment);
+        const unpaid = items.find(({ payment, root }) => !payment && root === paid?.root);
+        if (paid === undefined || unpaid === undefined) throw new Error("no such pair");
+        [paid.payment, unpaid.payment] = [false, true];
+      },
+    ],
+    [
+      "languages",
+      ([first]: Indexed[]) => {
+        if (first !== undefined) first.lang = "hinglish";
+      },
+    ],
+  ])("with other %s it is refused, although every count fits", (what, change) => {
+    const from = relabelled(`other ${what}`, change);
+    expect(() => collected(from, `refused ${what}`, both)).toThrow(
+      "paisaparse-hard: these are other messages",
+    );
+    expect(existsSync(join(folder, `refused ${what}`, "results"))).toBe(false);
   });
 });
 

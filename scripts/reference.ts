@@ -27,6 +27,16 @@ export function reference(tasks: ({ do: string } & Record<string, unknown>)[]): 
   }
 }
 
+/** A line for the log about a comparison: no text of a message. If it went wrong, the script fails and stops its job. */
+export function sayCheck(line: string, isRight: boolean): void {
+  console.log(`check: ${line}`);
+  if (!isRight) process.exitCode = 1;
+}
+
+/** The same with counts. All must be the same, and there must be something to compare. */
+export const sayCount = (id: string, same: number, of: number, what: string): void =>
+  sayCheck(`${id}, ${same} of ${of} ${what}`, same === of && of > 0);
+
 /** The words of a text, the pieces of all words, and the word of each piece, as tools/reference.py gives them. */
 export type Cut = [words: string[], ids: number[], wordIds: (number | null)[]];
 

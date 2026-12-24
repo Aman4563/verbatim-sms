@@ -1,14 +1,23 @@
 /** How the small models are pinned, checked and started. The real ones aren't downloaded here, and none is run. */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
-import { afterAll, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import lock from "../data/models.lock.json" with { type: "json" };
 import sources from "../data/sources.lock.json" with { type: "json" };
 import { fetchModel } from "../scripts/models.ts";
 import type { ToolInput } from "../src/core/tool.ts";
 import { FIELDS, type Reading } from "../src/core/types.ts";
 import { guarded } from "../src/tools/guard.ts";
+import type * as Models from "../src/tools/models.ts";
 import { LOCKED, modelFile, openAltslate, repeated, tools } from "../src/tools/models.ts";
 import { openTiny, tools as tinyTools, writeTiny } from "./fixtures/tiny-model.ts";
 
@@ -17,7 +26,7 @@ mkdirSync(join(ROOT, ".cache"), { recursive: true });
 const folder = mkdtempSync(join(ROOT, ".cache", "models-"));
 afterAll(() => rmSync(folder, { recursive: true }));
 
-const sha256 = (data: string) => createHash("sha256").update(data).digest("hex");
+const sha256 = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
 const input = (text: string) => ({ sender: null, text }) as ToolInput;
 
 describe("the lock file", () => {
@@ -161,6 +170,55 @@ describe("altslate small and our copy are opened with what belongs to each", () 
   test("the copy reads 512, because its pieces are shorter", async () => {
     const { maxPieces, labels, model } = await opened("altslate-shrunk");
     expect([maxPieces, labels, model]).toEqual([512, ["O", "B-account"], "model_int8.onnx"]);
+  });
+});
+
+describe("a model is opened only if each file that it reads has the pinned hash", () => {
+  const READ: Record<string, string[]> = {
+    altslate: ["config.json", "tokenizer.json", "onnx/model.onnx"],
+    "altslate-shrunk": ["config.json", "tokenizer.json", "model_int8.onnx"],
+    indicfin: ["label_map.json", "tokenizer.json", "model_int8.onnx"],
+  };
+  const each = Object.entries(READ).flatMap(([id, paths]) => paths.map((path) => [id, path]));
+  // The code looks for the models beside itself. So it runs from a folder of its own here, with files that are made up.
+  const own = mkdtempSync(join(folder, "code-"));
+  const placeOf = (id = "", path = "") => join(own, ".cache", "models", id, path);
+  let open: (id?: string) => Promise<unknown>;
+  beforeAll(async () => {
+    const names = { id2label: {}, id2notif_label: {}, id2bio_tag: {}, model: { vocab: {} } };
+    for (const [id, path = ""] of each) {
+      mkdirSync(dirname(placeOf(id, path)), { recursive: true });
+      if (path.endsWith(".onnx")) writeTiny(placeOf(id, path));
+      else writeFileSync(placeOf(id, path), JSON.stringify(names));
+    }
+    const models = Object.entries(READ).map(([id, paths]) => ({
+      id,
+      files: paths.map((path) => ({ path, sha256: sha256(readFileSync(placeOf(id, path))) })),
+    }));
+    mkdirSync(join(own, "data"));
+    writeFileSync(join(own, "data", "models.lock.json"), JSON.stringify({ models }));
+    cpSync(join(ROOT, "src"), join(own, "src"), { recursive: true });
+    const code: typeof Models = await import(join(own, "src", "tools", "models.ts"));
+    open = async (id) =>
+      id === "indicfin" ? code.openIndicFin() : code.openAltslate(id as "altslate");
+  });
+
+  test.each(Object.keys(READ))("%s: it opens with the pinned files", async (id) => {
+    await expect(open(id)).resolves.toHaveProperty("run");
+  });
+  test.each(each)("%s: it doesn't with another %s", async (id, path) => {
+    const place = placeOf(id, path);
+    const pinned = readFileSync(place);
+    // One more space at the end, which changes nothing but the hash.
+    writeFileSync(place, Buffer.concat([pinned, Buffer.from(" ")]));
+    try {
+      await expect(open(id)).rejects.toMatchObject({
+        name: "SetupError",
+        message: `${id}: ${path} doesn't have the pinned SHA-256`,
+      });
+    } finally {
+      writeFileSync(place, pinned);
+    }
   });
 });
 

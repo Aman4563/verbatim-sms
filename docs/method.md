@@ -127,9 +127,10 @@ message:**
 - **IndicFin-Edge v2 got other pieces of text than those it was trained with.** We had copied the way its author's demo page
   cuts words. The author's tokenizer and training code do it differently for 571 of the 2,117 messages, among them 541 of the
   546 with Hindi or Tamil letters. Now we do it as they do.
-- **Our code refused three ordinary ways to write an amount:** "Rs 500/-", "ரூ. 500" and "Rs . 500". 32 of the 644 payments
-  have one. If a model marked such an amount, our code couldn't make a number of it. This concerns altslate small and our
-  copy, because their answer is a piece of the message.
+- **Our code refused three ordinary ways to write an amount:** "Rs 500/-", "ரூ. 500" and "Rs . 500". 23 of the 644 payments
+  have one, and in 16 of them it is the payment's own amount. If a model marked such an amount, our code couldn't make a
+  number of it. This concerns altslate small and our copy, because their answer is a piece of the message. **We corrected
+  this count after the run.** Before, it said 32, because it also took in 9 payments with a reference number before a slash.
 
 No message, no label and no limit was changed. Then [all tools read all messages
 again](https://github.com/Aman4563/verbatim-sms/actions/runs/51662917568). **The later figures count, whichever way they
@@ -443,6 +444,9 @@ time, in a thread of their own and with the same limit of 2 seconds. Loading a m
 - Its card says nothing about decoding. There we follow the code of
   [the demo page](https://huggingface.co/spaces/anish595/indic-fin-edge-v2-demo/blob/790205f3219c160ad2ff95842bcd611438b1374e/app.js):
   every message is filled up to 128 pieces, and the first span of a kind counts. The Python code does the same.
+- **An amount may have the digits of any script**, as in the author's Python code. The demo page reads only 0 to 9, and so
+  did we in the first run. This changed no outcome: on our own computer we read all 2,117 messages both ways, and every
+  answer was the same. Only 7 of them have such digits. In the checks below, the demo page gets plain digits.
 - **Ours:** `EXPENSE` is `debit` and `INCOME` is `credit`. `BILL_OR_ORDER_ALERT` and `SPAM_PROMO_OTP` are `none`.
 - As on that page, a message of the last kind gives no values.
 
