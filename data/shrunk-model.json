@@ -74,6 +74,8 @@
       "onlyOriginalRight": 55,
       "onlyCopyRight": 25,
       "sameAnswer": 202,
+      "originalAtLimit": 0,
+      "copyAtLimit": 0,
       "pieces": {
         "same": 23782,
         "all": 25183
@@ -86,6 +88,8 @@
       "onlyOriginalRight": 79,
       "onlyCopyRight": 14,
       "sameAnswer": 328,
+      "originalAtLimit": 0,
+      "copyAtLimit": 0,
       "pieces": {
         "same": 27513,
         "all": 30237
@@ -98,6 +102,8 @@
       "onlyOriginalRight": 19,
       "onlyCopyRight": 5,
       "sameAnswer": 85,
+      "originalAtLimit": 0,
+      "copyAtLimit": 0,
       "pieces": {
         "same": 6188,
         "all": 6793
@@ -110,6 +116,8 @@
       "onlyOriginalRight": 0,
       "onlyCopyRight": 0,
       "sameAnswer": 57,
+      "originalAtLimit": 0,
+      "copyAtLimit": 0,
       "pieces": {
         "same": 2226,
         "all": 2361
@@ -122,6 +130,8 @@
       "onlyOriginalRight": 16,
       "onlyCopyRight": 6,
       "sameAnswer": 111,
+      "originalAtLimit": 0,
+      "copyAtLimit": 0,
       "pieces": {
         "same": 6845,
         "all": 7118
@@ -134,6 +144,8 @@
       "onlyOriginalRight": 12,
       "onlyCopyRight": 18,
       "sameAnswer": 549,
+      "originalAtLimit": 0,
+      "copyAtLimit": 0,
       "pieces": {
         "same": 37276,
         "all": 38912

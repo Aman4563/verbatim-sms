@@ -2,6 +2,7 @@
  * Whether our smaller copy of altslate small reads as well as its original. The limits, and how each figure is counted,
  * were written down here and in docs/method.md before any model ran.
  */
+import { isDeepStrictEqual } from "node:util";
 import type { BenchOutcome } from "./outcomes.ts";
 import { countAll } from "./report.ts";
 import type { Indexed } from "./sets.ts";
@@ -134,49 +135,82 @@ export interface BothRead {
   copy: BenchOutcome[];
 }
 
-/** Everything that is published about the copy, and whether it is accepted. All sets count together. */
-export function shrunkResult(
-  sets: Record<string, BothRead>,
-  pieces: Record<string, Pieces>,
-  sizes: { modelBytes: number; tokenizerGzipBytes: number; runtimeGzipBytes: number },
-) {
-  const parts = Object.entries(sets).map(([name, { index, original, copy }]) => {
-    const own = pieces[name];
-    if (own === undefined) throw new Error(`the pieces of ${name} weren't compared`);
-    const only = (tamil: boolean) => index.filter(({ id }) => own.tamil.includes(id) === tamil);
-    return {
-      name,
-      own,
-      counts: compared(index, original, copy),
-      tamil: compared(only(true), original, copy),
-      others: compared(only(false), original, copy),
-    };
-  });
-  const sum = (of: (own: Pieces) => number) => parts.reduce((all, { own }) => all + of(own), 0);
-  const all = added(parts.map(({ counts }) => counts));
+/** What is published about a set of messages. */
+export interface Counts extends Compared, Omit<Pieces, "same" | "all" | "tamil"> {
+  pieces: Pick<Pieces, "same" | "all">;
+}
+type Apart = Record<"withTamilLetters" | "others", Compared>;
+interface Sizes {
+  modelBytes: number;
+  tokenizerGzipBytes: number;
+  runtimeGzipBytes: number;
+}
+
+/** The totals and the verdict, which follow from the sets. All sets count together. */
+function concluded(sets: Record<string, Counts>, apart: Apart, sizes: Sizes) {
+  const parts = Object.values(sets);
+  const sum = (of: (part: Counts) => number) => parts.reduce((all, part) => all + of(part), 0);
+  const all: Counts = {
+    ...added(parts),
+    sameAnswer: sum(({ sameAnswer }) => sameAnswer),
+    pieces: { same: sum(({ pieces }) => pieces.same), all: sum(({ pieces }) => pieces.all) },
+    originalAtLimit: sum(({ originalAtLimit }) => originalAtLimit),
+    copyAtLimit: sum(({ copyAtLimit }) => copyAtLimit),
+  };
   const { modelBytes, tokenizerGzipBytes, runtimeGzipBytes } = sizes;
-  const size = { ...sizes, pageBytes: modelBytes + tokenizerGzipBytes + runtimeGzipBytes };
+  const pageBytes = modelBytes + tokenizerGzipBytes + runtimeGzipBytes;
+  const size = { modelBytes, tokenizerGzipBytes, runtimeGzipBytes, pageBytes };
   return {
     labels: "generated together with the messages, not yet checked by a person",
     size,
     limits: LIMITS,
     ...verdict(all, size),
-    all: {
-      ...all,
-      sameAnswer: sum(({ sameAnswer }) => sameAnswer),
-      pieces: { same: sum(({ same }) => same), all: sum((own) => own.all) },
-      originalAtLimit: sum(({ originalAtLimit }) => originalAtLimit),
-      copyAtLimit: sum(({ copyAtLimit }) => copyAtLimit),
-    },
-    apart: {
-      withTamilLetters: added(parts.map(({ tamil }) => tamil)),
+    all,
+    apart,
+    sets,
+  };
+}
+
+/** Everything that is published about the copy, and whether it is accepted. */
+export function shrunkResult(
+  sets: Record<string, BothRead>,
+  pieces: Record<string, Pieces>,
+  sizes: Sizes,
+) {
+  const parts = Object.entries(sets).map(([name, { index, original, copy }]) => {
+    const own = pieces[name];
+    if (own === undefined) throw new Error(`the pieces of ${name} weren't compared`);
+    const { same, all, tamil, ...others } = own;
+    const only = (isTamil: boolean) => index.filter(({ id }) => tamil.includes(id) === isTamil);
+    return {
+      name,
+      counts: { ...compared(index, original, copy), ...others, pieces: { same, all } },
+      withTamilLetters: compared(only(true), original, copy),
+      others: compared(only(false), original, copy),
+    };
+  });
+  return concluded(
+    Object.fromEntries(parts.map(({ name, counts }) => [name, counts])),
+    {
+      withTamilLetters: added(parts.map(({ withTamilLetters }) => withTamilLetters)),
       others: added(parts.map(({ others }) => others)),
     },
-    sets: Object.fromEntries(
-      parts.map(({ name, counts, own: { sameAnswer, same, all: of } }) => [
-        name,
-        { ...counts, sameAnswer, pieces: { same, all: of } },
-      ]),
-    ),
-  };
+    sizes,
+  );
+}
+
+/** Whether a published result follows from its own figures. Without the outcomes nobody can tell more. */
+export function addsUp(result: ReturnType<typeof shrunkResult>): boolean {
+  const { size, apart, sets, all } = result;
+  const { runtimeGzipBytes: _, ...own } = size;
+  const again = concluded(sets, apart, { ...own, runtimeGzipBytes: RUNTIME.gzipBytes });
+  const parts = Object.values(apart);
+  return (
+    isDeepStrictEqual({ ...result, ...again }, result) &&
+    isDeepStrictEqual(added(parts), added([all])) &&
+    [...Object.values(sets), ...parts].every(
+      ({ originalRight, copyRight, onlyOriginalRight, onlyCopyRight }) =>
+        originalRight - copyRight === onlyOriginalRight - onlyCopyRight,
+    )
+  );
 }

@@ -9,8 +9,8 @@ import { fetchModel } from "../scripts/models.ts";
 import type { ToolInput } from "../src/core/tool.ts";
 import { FIELDS, type Reading } from "../src/core/types.ts";
 import { guarded } from "../src/tools/guard.ts";
-import { LOCKED, modelFile, repeated, tools } from "../src/tools/models.ts";
-import { openTiny, tools as tinyTools } from "./fixtures/tiny-model.ts";
+import { LOCKED, modelFile, openAltslate, repeated, tools } from "../src/tools/models.ts";
+import { openTiny, tools as tinyTools, writeTiny } from "./fixtures/tiny-model.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 mkdirSync(join(ROOT, ".cache"), { recursive: true });
@@ -134,6 +134,33 @@ describe("a pinned file", () => {
     await expect(fetchModel(published, { folder, get: gone, say })).rejects.toThrow("404");
     expect(existsSync(place)).toBe(false);
     expect(existsSync(`${place}.part`)).toBe(false);
+  });
+});
+
+describe("altslate small and our copy are opened with what belongs to each", () => {
+  const files: Record<string, string> = {
+    "config.json": JSON.stringify({ id2label: { 1: "B-account", 0: "O" } }),
+    "tokenizer.json": "{}",
+  };
+  const opened = async (id: "altslate" | "altslate-shrunk") => {
+    const own = mkdtempSync(join(folder, `${id}-`));
+    const asked: string[] = [];
+    const model = await openAltslate(id, async (path) => {
+      asked.push(path);
+      const place = join(own, path.replace("/", "-"));
+      if (path.endsWith(".onnx")) writeTiny(place);
+      else writeFileSync(place, files[path] ?? "");
+      return place;
+    });
+    return { ...model, model: asked.at(-1) };
+  };
+  test("the original reads 192 pieces of a message, as on its card", async () => {
+    const { maxPieces, labels, model } = await opened("altslate");
+    expect([maxPieces, labels, model]).toEqual([192, ["O", "B-account"], "onnx/model.onnx"]);
+  });
+  test("the copy reads 512, because its pieces are shorter", async () => {
+    const { maxPieces, labels, model } = await opened("altslate-shrunk");
+    expect([maxPieces, labels, model]).toEqual([512, ["O", "B-account"], "model_int8.onnx"]);
   });
 });
 

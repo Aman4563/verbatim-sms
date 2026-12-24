@@ -61,8 +61,13 @@ export async function modelFile(
   return place;
 }
 
-const json = async (id: string, path: string) =>
-  JSON.parse(await readFile(await modelFile(locked(id), path), "utf8"));
+/** Where a file of a model is. */
+type Find = (path: string) => Promise<string>;
+const pinnedOnly =
+  (id: string): Find =>
+  (path) =>
+    modelFile(locked(id), path);
+const json = async (place: Promise<string>) => JSON.parse(await readFile(await place, "utf8"));
 
 /** A model from a file. One text at a time, as a phone would do it. */
 export async function openModel(path: string): Promise<Run> {
@@ -91,24 +96,28 @@ const byNumber = (names: Record<string, string>): string[] =>
  * The original as on its card, or our copy. The copy may use more pieces for one text, because its pieces are shorter
  * and a letter of another script takes up to three of them.
  */
-export async function openAltslate(id: "altslate" | "altslate-shrunk"): Promise<Altslate> {
+export async function openAltslate(
+  id: "altslate" | "altslate-shrunk",
+  find = pinnedOnly(id),
+): Promise<Altslate> {
   const copy = id === "altslate-shrunk";
-  const { id2label } = await json(id, "config.json");
+  const { id2label } = await json(find("config.json"));
   return {
-    tokenizer: await json(id, "tokenizer.json"),
+    tokenizer: await json(find("tokenizer.json")),
     labels: byNumber(id2label),
     maxPieces: copy ? 512 : 192,
-    run: await openModel(await modelFile(locked(id), copy ? "model_int8.onnx" : "onnx/model.onnx")),
+    run: await openModel(await find(copy ? "model_int8.onnx" : "onnx/model.onnx")),
   };
 }
 
 export async function openIndicFin(): Promise<IndicFin> {
-  const { id2notif_label, id2bio_tag } = await json("indicfin", "label_map.json");
+  const find = pinnedOnly("indicfin");
+  const { id2notif_label, id2bio_tag } = await json(find("label_map.json"));
   return {
-    vocabulary: (await json("indicfin", "tokenizer.json")).model.vocab,
+    vocabulary: (await json(find("tokenizer.json"))).model.vocab,
     kinds: byNumber(id2notif_label),
     labels: byNumber(id2bio_tag),
-    run: await openModel(await modelFile(locked("indicfin"), "model_int8.onnx")),
+    run: await openModel(await find("model_int8.onnx")),
   };
 }
 

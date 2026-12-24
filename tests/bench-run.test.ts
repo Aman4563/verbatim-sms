@@ -1,6 +1,7 @@
 /** The run itself, on made-up messages: that it saves, goes on, refuses and stops as it should. */
 import {
   appendFileSync,
+  cpSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -8,7 +9,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
   codeHash,
@@ -24,6 +25,7 @@ import { ENTRIES, type Entry } from "../src/bench/tools.ts";
 import { SetupError } from "../src/core/tool.ts";
 import { FIELDS } from "../src/core/types.ts";
 import { jvmTools } from "../src/tools/jvm.ts";
+import { LOCKED } from "../src/tools/models.ts";
 import { fakeEntry, NOTHING, other, PAID, payment, setOf } from "./fixtures/bench.ts";
 
 let folder: string;
@@ -292,6 +294,39 @@ describe("the tools and the sets", () => {
       expect(codeHash({ files: [rel] })).not.toBe(one);
     } finally {
       rmSync(dir, { recursive: true });
+    }
+  });
+  test("the code hash covers every file of ours that a tool's adapter runs", () => {
+    const repo = join(import.meta.dirname, "..");
+    const copy = join(folder, "repo");
+    for (const path of ["src", "tools", "adapters", "data/models.lock.json"])
+      cpSync(join(repo, path), join(copy, path), { recursive: true });
+    /** What a file imports, and what that imports. A type decides no answer. */
+    const importedBy = (path: string, seen = new Set<string>()): string[] => {
+      const code = readFileSync(join(repo, path), "utf8");
+      for (const [, from = ""] of code.matchAll(/^import (?!type )[^;]*? from "(\.[^"]+)"/gm)) {
+        const file = join(dirname(path), from);
+        if (!seen.has(file)) importedBy(file, seen.add(file));
+      }
+      return [...seen];
+    };
+    const adapters: Record<string, string> = {
+      "altslate-shrunk": "altslate",
+      pennywise: "jvm",
+      txnparse: "jvm",
+    };
+    for (const entry of ENTRIES) {
+      const { id } = entry.info;
+      const adapter = `src/tools/${adapters[id] ?? id}.ts`;
+      const before = codeHash(entry, copy);
+      const starts = LOCKED.some((model) => model.id === id) ? ["src/tools/models.ts"] : [];
+      for (const file of [adapter, ...importedBy(adapter), ...starts]) {
+        const place = join(copy, file);
+        const code = readFileSync(place, "utf8");
+        writeFileSync(place, `${code}\n`);
+        expect(codeHash(entry, copy), `${id}: ${file}`).not.toBe(before);
+        writeFileSync(place, code);
+      }
     }
   });
   test("the closed set isn't one of the open ones", () => {

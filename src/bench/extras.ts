@@ -2,28 +2,80 @@
  * Two parts of the report that need more than outcomes: how fast the tools are, and how our smaller copy of a model
  * compares with its original. scripts/collect.ts writes both files into data/.
  */
+import { isDeepStrictEqual } from "node:util";
 import lock from "../../data/models.lock.json" with { type: "json" };
+import type { LockedModel } from "../tools/models.ts";
 import type { Machine } from "./packed.ts";
 import type { Page } from "./page.ts";
-import type { Compared, RUNTIME, shrunkResult } from "./shrunk.ts";
+import type { Results } from "./report.ts";
+import { addsUp, type Compared, type Pieces, RUNTIME, shrunkResult } from "./shrunk.ts";
 import type { OverMachines, speedResult } from "./speed.ts";
 import type { ToolInfo } from "./tools.ts";
 
 type RanOn = Omit<Machine, "files">;
 export type SpeedFile = { machine: RanOn } & ReturnType<typeof speedResult>;
-type Size = ReturnType<typeof shrunkResult>["size"];
-export type CopyFile = {
-  model: { sha256: string; madeFrom: string | undefined; madeWith: string | undefined };
-  runtime: typeof RUNTIME;
+export type CopyFile = ReturnType<typeof pinnedCopy> & {
   machine: RanOn;
-  size: Size;
-} & Omit<ReturnType<typeof shrunkResult>, "size">;
+} & ReturnType<typeof shrunkResult>;
 
 export interface Extras {
   /** Of the job that read the messages. */
   machine?: RanOn;
   speed?: SpeedFile;
   copy?: CopyFile;
+}
+
+const pinned = (id: string) => (lock.models as LockedModel[]).find((model) => model.id === id);
+const pinnedFile = () =>
+  pinned("altslate-shrunk")?.files.find(({ path }) => path === "model_int8.onnx");
+
+/** What was compared: the copy as it is pinned, and the runtime that a page would load with it. */
+const pinnedCopy = () => ({
+  model: {
+    sha256: pinnedFile()?.sha256,
+    madeFrom: pinned("altslate")?.revision,
+    madeWith: pinned("altslate-shrunk")?.madeWith,
+  },
+  runtime: RUNTIME,
+});
+
+/** What the job that read the messages says about the copy itself. scripts/compare-pieces.ts measures it. */
+export interface Measured {
+  sizes: { modelBytes: number; tokenizerGzipBytes: number };
+  sets: Record<string, Pieces>;
+}
+
+/** The whole file data/shrunk-model.json, worked out from the outcomes of the original and of the copy. */
+export function copyFile(
+  { sets }: Pick<Results, "sets">,
+  { sizes, sets: pieces }: Measured,
+  { files: _, ...machine }: Machine,
+): CopyFile {
+  if (sizes.modelBytes !== pinnedFile()?.bytes)
+    throw new Error("the copy has another size than the pinned one");
+  const both = Object.entries(sets).map(([name, { index, outcomes }]) => {
+    const { altslate: original, "altslate-shrunk": copy } = outcomes;
+    if (original === undefined || copy === undefined)
+      throw new Error(`${name} wasn't read by the copy and its original`);
+    return [name, { index, original, copy }];
+  });
+  return {
+    ...pinnedCopy(),
+    machine,
+    ...shrunkResult(Object.fromEntries(both), pieces, {
+      ...sizes,
+      runtimeGzipBytes: RUNTIME.gzipBytes,
+    }),
+  };
+}
+
+/** Whether the file follows from its own figures. For a repository that doesn't have the outcomes yet. */
+export function copyAddsUp({ machine: _, model, runtime, ...result }: CopyFile): boolean {
+  return (
+    isDeepStrictEqual({ model, runtime }, pinnedCopy()) &&
+    result.size.modelBytes === pinnedFile()?.bytes &&
+    addsUp(result)
+  );
 }
 
 const RUNS = "https://github.com/Aman4563/verbatim-sms/actions/runs";
@@ -106,7 +158,7 @@ const points = ({ messages, originalRight, copyRight }: Compared): string => {
 
 export function copyPart(page: Page, file: CopyFile, labels: string): void {
   const { size, limits, all, sets, apart, accepted, problems } = file;
-  const original = lock.models.find(({ id }) => id === "altslate")?.files[0]?.bytes ?? 0;
+  const original = pinned("altslate")?.files[0]?.bytes ?? 0;
   const { dev, ...outside } = sets;
   const row = (
     name: string,

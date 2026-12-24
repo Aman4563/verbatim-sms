@@ -18,7 +18,7 @@ import { join } from "node:path";
 import { agreement } from "../src/bench/shrunk.ts";
 import { type Altslate, altslateReader } from "../src/tools/altslate.ts";
 import { indicfinReader } from "../src/tools/indicfin.ts";
-import { MODELS, openAltslate, openIndicFin, openModel } from "../src/tools/models.ts";
+import { MODELS, openAltslate, openIndicFin } from "../src/tools/models.ts";
 import fixture from "../tests/fixtures/indicfin-pieces.json" with { type: "json" };
 import { labelReader } from "./compare-pieces.ts";
 import { examples } from "./examples.ts";
@@ -80,14 +80,9 @@ async function sameAsAuthor(texts: string[]): Promise<number> {
 
 /** Whether most examples get the answer of the original. Made just before, so its hashes may not be pinned yet. */
 async function copyWorks(texts: string[], original: Altslate): Promise<boolean> {
-  const folder = join(MODELS, "altslate-shrunk");
+  const id = "altslate-shrunk";
   const readOriginal = labelReader(original);
-  const readCopy = labelReader({
-    ...original,
-    tokenizer: JSON.parse(readFileSync(join(folder, "tokenizer.json"), "utf8")),
-    maxPieces: 512,
-    run: await openModel(join(folder, "model_int8.onnx")),
-  });
+  const readCopy = labelReader(await openAltslate(id, async (path) => join(MODELS, id, path)));
   let [answers, same, all] = [0, 0, 0];
   for (const text of texts) {
     const [before, after] = [await readOriginal(text), await readCopy(text)];

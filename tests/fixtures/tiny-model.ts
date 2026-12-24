@@ -16,13 +16,15 @@ const MODEL =
   "ChcIBxITCgcSBWJhdGNoCggSBmxlbmd0aGInCgZsb2dpdHMSHQobCAESFwoHEgViYXRjaAoIEgZsZW5ndGgKAggB" +
   "QgQKABAR";
 
+export const writeTiny = (path: string) => writeFileSync(path, Buffer.from(MODEL, "base64"));
+
 /** Opens it from a file, like the real ones, and leaves no file behind. */
 export async function openTiny(): Promise<Run> {
   const folder = join(import.meta.dirname, "..", "..", ".cache");
   mkdirSync(folder, { recursive: true });
   const own = mkdtempSync(join(folder, "tiny-"));
   try {
-    writeFileSync(join(own, "model.onnx"), Buffer.from(MODEL, "base64"));
+    writeTiny(join(own, "model.onnx"));
     return await openModel(join(own, "model.onnx"));
   } finally {
     rmSync(own, { recursive: true });

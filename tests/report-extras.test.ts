@@ -101,6 +101,7 @@ describe("our smaller copy", () => {
     onlyOriginalRight: Math.max(0, originalRight - copyRight) + 1,
     onlyCopyRight: Math.max(0, copyRight - originalRight) + 1,
   });
+  const rest = { pieces: { same: 9, all: 10 }, originalAtLimit: 0, copyAtLimit: 1 };
   const file: CopyFile = {
     labels: "generated together with the messages, not yet checked by a person",
     model: { sha256: "a".repeat(64), madeFrom: "b".repeat(40), madeWith: "tools/shrink_tagger.py" },
@@ -124,8 +125,8 @@ describe("our smaller copy", () => {
     },
     apart: { withTamilLetters: counts(208, 100, 40), others: counts(1909, 900, 950) },
     sets: {
-      dev: { ...counts(360, 200, 199), sameAnswer: 340, pieces: { same: 9, all: 10 } },
-      "scam-text": { ...counts(790, 700, 701), sameAnswer: 780, pieces: { same: 9, all: 10 } },
+      dev: { ...counts(360, 200, 199), sameAnswer: 340, ...rest },
+      "scam-text": { ...counts(790, 700, 701), sameAnswer: 780, ...rest },
     },
   };
   const textOf = (over: Partial<CopyFile> = {}) => {

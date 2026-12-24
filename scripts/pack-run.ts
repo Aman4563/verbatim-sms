@@ -10,7 +10,7 @@ import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { availableParallelism, totalmem } from "node:os";
 import { join } from "node:path";
 import { filesIn, type Machine, SUMS, stranger, sumsOf, wordsOf } from "../src/bench/packed.ts";
-import { loadOpen, OPEN_SETS } from "../src/bench/sets.ts";
+import { loadOpen, OPEN_SETS, type OpenSet } from "../src/bench/sets.ts";
 import { ENTRIES } from "../src/bench/tools.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -19,7 +19,7 @@ const sha256 = (data: string | Buffer) => createHash("sha256").update(data).dige
 const output = (command: string, ...args: string[]) =>
   execFileSync(command, args, { encoding: "utf8" }).trim();
 
-function machine(): Machine {
+function thisMachine(): Machine {
   const { env } = process;
   const [, processor = "unknown"] = /^Model name:\s*(.+)$/m.exec(output("lscpu")) ?? [];
   const [, system = "unknown"] =
@@ -50,26 +50,42 @@ function machine(): Machine {
   };
 }
 
-const [folder] = process.argv.slice(2);
-if (folder === undefined) throw new Error("which folder?");
-const words = wordsOf(
-  OPEN_SETS.map((name) => loadOpen(name)),
-  ENTRIES.map(({ info }) => info),
-);
-for (const path of filesIn(folder)) {
-  const text = readFileSync(join(folder, path), "utf8");
-  const values = path.endsWith(".jsonl") ? text.split("\n").filter((line) => line !== "") : [text];
-  for (const [i, value] of values.entries()) {
-    const found = stranger(JSON.parse(value), words);
-    if (found !== null) throw new Error(`${path}, line ${i + 1}: ${found}`);
+/** `sets` are those whose IDs may stand in the files. */
+export function pack(
+  folder: string,
+  {
+    sets = OPEN_SETS,
+    machine = thisMachine,
+    say = console.log,
+  }: { sets?: readonly OpenSet[]; machine?: () => Machine; say?: (line: string) => void } = {},
+): void {
+  const words = wordsOf(
+    sets.map((name) => loadOpen(name)),
+    ENTRIES.map(({ info }) => info),
+  );
+  for (const path of filesIn(folder)) {
+    const text = readFileSync(join(folder, path), "utf8");
+    const values = path.endsWith(".jsonl")
+      ? text.split("\n").filter((line) => line !== "")
+      : [text];
+    for (const [i, value] of values.entries()) {
+      const found = stranger(JSON.parse(value), words);
+      if (found !== null) throw new Error(`${path}, line ${i + 1}: ${found}`);
+    }
   }
+  writeFileSync(join(folder, "machine.json"), `${JSON.stringify(machine(), null, 2)}\n`);
+  const files = filesIn(folder);
+  const bytes = files.reduce((all, path) => all + statSync(join(folder, path)).size, 0);
+  if (bytes > MOST_BYTES) throw new Error("that is more than 20 MB");
+  const sums = sumsOf(folder);
+  writeFileSync(join(folder, SUMS), sums);
+  say(`pack: ${files.length} files, ${bytes} bytes, and no text of a message in them`);
+  // In the log, so that files that were changed later can be told from these.
+  say(`pack: ${SUMS} has the SHA-256 ${sha256(sums)}`);
 }
-writeFileSync(join(folder, "machine.json"), `${JSON.stringify(machine(), null, 2)}\n`);
-const files = filesIn(folder);
-const bytes = files.reduce((all, path) => all + statSync(join(folder, path)).size, 0);
-if (bytes > MOST_BYTES) throw new Error("that is more than 20 MB");
-const sums = sumsOf(folder);
-writeFileSync(join(folder, SUMS), sums);
-console.log(`pack: ${files.length} files, ${bytes} bytes, and no text of a message in them`);
-// In the log, so that files that were changed later can be told from these.
-console.log(`pack: ${SUMS} has the SHA-256 ${sha256(sums)}`);
+
+if (import.meta.main) {
+  const [folder] = process.argv.slice(2);
+  if (folder === undefined) throw new Error("which folder?");
+  pack(folder);
+}
