@@ -206,9 +206,12 @@ adapters with their authors' code.
   become right.
 
 If both counted, altslate small would read 1,806 of all 2,117 messages right and our copy 1,699. The copy would still lose
-5.1 points, and 1 is allowed. These numbers come from reading the messages again on our own computer, because the published
-files hold no answers. There, altslate small, our copy, txnparse and our own dozen lines have the same outcome for every
-message as on GitHub's machine.
+5.1 points, and 1 is allowed.
+
+**These counts are the only scores here from another computer**, an exception to
+[our rule](#where-the-figures-come-from). The published files hold no answers, so we read the messages again on our own
+computer. There, altslate small, our copy, txnparse and our own dozen lines have the same outcome for every message as on
+GitHub's machine.
 
 ## When we would train a model
 
