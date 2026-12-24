@@ -70,9 +70,7 @@ Four open JavaScript tools are connected:
 [transaction-sms-parser](https://github.com/saurabhgupta050890/transaction-sms-parser),
 [omoi-sms-parser](https://github.com/abhirajsinha/omoi-sms-parser),
 [indian-bank-sms-parser](https://github.com/harshsingh-io/indian-bank-sms-parser) and
-[smsledger](https://github.com/safwanpp/smsledger). All run in a browser. They have been tried on their own
-examples and on small messages in our tests. They have also read `data/dev.jsonl` in a trial of the program. We
-looked at no result of that.
+[smsledger](https://github.com/safwanpp/smsledger). All run in a browser.
 
 Two Kotlin tools, [PennyWise](https://github.com/sarim2000/pennywiseai-tracker) and
 [txnparse](https://github.com/akshar2324/txnparse), run in [a locked-down container](adapters/jvm) and not in the page.

@@ -8,8 +8,9 @@ correction](#what-we-changed-after-the-first-results), and [our smaller copy of 
 read the same messages, and a report on all of them follows.
 
 The adapters were tested with the tools' own examples and a few small messages in [`tests`](../tests). Before the first run,
-the JavaScript tools had read the public messages in a trial of the program. We looked at none of their answers, and
-changed no adapter, message or label after that trial.
+the JavaScript tools had read the public messages in a trial of the program, and our own dozen lines had also read those by
+other people. The only result that we saw of these trials was how our dozen lines read one message by other people. No
+adapter, message or label was changed because of them.
 
 ## The JavaScript tools
 
