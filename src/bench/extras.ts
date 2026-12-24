@@ -108,7 +108,13 @@ const time = (over: OverMachines) =>
     : spread(over, "s", (milliseconds) => short(milliseconds / 1000));
 const memory = (over: OverMachines) => spread(over, "MB", (bytes) => megabytes(bytes, 0));
 
-export function speedPart(page: Page, tools: readonly ToolInfo[], speed: SpeedFile): void {
+/** `reading` is the machine of the job that read the messages for the other tables. */
+export function speedPart(
+  page: Page,
+  tools: readonly ToolInfo[],
+  speed: SpeedFile,
+  reading?: RanOn,
+): void {
   const { machine, messages, withoutTool } = speed;
   const timed = tools
     .flatMap(({ id, label }) => {
@@ -120,6 +126,11 @@ export function speedPart(page: Page, tools: readonly ToolInfo[], speed: SpeedFi
   page.text(
     "## Speed and memory",
     `Measured on ${machineIn(machine)}, so that anybody can repeat it. A phone or a page will differ. Each tool read the ${messages} messages one at a time, without a sender. [How this is measured](../docs/method.md#speed-and-memory).`,
+    ...(reading !== undefined && reading.processor !== machine.processor
+      ? [
+          `The job that read the messages for the other tables had another processor, a ${reading.processor}.`,
+        ]
+      : []),
   );
   page.table(
     "How long a caller waits for an answer, and the most memory that a tool took",

@@ -66,6 +66,8 @@ export interface Tally {
   /** Late, without the one more try. */
   waiting: number;
   right: number;
+  /** The payments among those. The others are right if the tool says that nothing was paid. */
+  paymentsRight: number;
   /** Right in every field that the tool offered for the message. */
   rightOnOffered: number;
   withoutCounterparty: number;
@@ -206,6 +208,7 @@ export function tally(set: string, items: CountedItem[], intervals: boolean): Ta
     missing,
     waiting: count(({ waiting }) => waiting),
     right: count(({ outcome }) => outcome.right),
+    paymentsRight: count(({ item, outcome }) => item.payment && outcome.right),
     rightOnOffered: count(({ item, outcome }) => isRightOnOffered(outcome, item.payment)),
     withoutCounterparty: count(({ item, outcome }) => rightBut(outcome, item.payment)),
     lenientCounterparty: count(({ item, outcome }) => lenientlyRight(outcome, item.payment)),

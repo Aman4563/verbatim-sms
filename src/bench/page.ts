@@ -24,6 +24,8 @@ const FIELD_NAMES: Record<Field, string> = {
   accountTail: "account",
   counterparty: "counterparty",
 };
+/** The tools whose adapter had a mistake that was corrected after the first results. docs/method.md says which. */
+export const CORRECTED: ReadonlySet<string> = new Set(["altslate", "altslate-shrunk", "indicfin"]);
 const MARK_NAMES: Record<string, string> = {
   "repository-only": "read with a template that its npm package leaves out",
   "general-rules": "read with its general rules, which its author marks with low confidence",
@@ -40,6 +42,15 @@ export function devLabels(status: Status): string {
   }
   const repeat = status.repeated ? " Some blocks were asked twice." : "";
   return `Labels: written by AI. A person has looked at all ${total}, corrected ${corrected} and left out ${dropped}. Of the wrong amounts and accounts planted to test their attention, ${seededCaught} of ${seededTotal} were noticed in the first round.${repeat} No wrong name or direction was planted.`;
+}
+/** The same as the first words that a reader sees, for as long as it's so. */
+function warningOf({ state, checked, total }: Status): string[] {
+  if (state === "checked") return [];
+  const who =
+    state === "partly"
+      ? `A person has checked only ${checked} of the ${total} labels of our own messages yet.`
+      : "No person has checked the labels of our own messages yet.";
+  return [`**${who}** So every score on them may still change.`];
 }
 export const OUTSIDE_LABELS =
   "Labels: the publisher's. AI, not a person, compared them with our guide, for some sets only in part.";
@@ -68,9 +79,10 @@ function counted(n: number, tally: Pick<Tally, "missing" | "waiting">, of: numbe
 
 /** Marks a share for all four fields that the tool can't reach in full, because it doesn't offer them all. */
 const INCOMPLETE = "†";
+const marked = (share: string, { notOffered }: Tally): string =>
+  Object.keys(notOffered).length > 0 ? `${share} ${INCOMPLETE}` : share;
 const allFour = (tally: Tally): string =>
-  counted(tally.right, tally, tally.messages) +
-  (Object.keys(tally.notOffered).length > 0 ? ` ${INCOMPLETE}` : "");
+  marked(counted(tally.right, tally, tally.messages), tally);
 const INCOMPLETE_NOTE = `${INCOMPLETE} The tool doesn't offer all four fields for some payments, and none of those can be right here. That isn't a wrong answer, but the share can't be compared with that of a tool that offers all four.`;
 
 /** Counts alone, for sets that are too small for a share to mean much. */
@@ -167,6 +179,28 @@ function mainTables(
           `Counts and shares only: a tool with outcomes missing gets no interval, and neither do payments with fewer than ${FEWEST_PAYMENT_ROOTS} independent wordings.`,
         ]
       : []),
+  );
+  const rest = messages - payments;
+  page.table(
+    `${name}: payments and other messages apart, with the sender`,
+    labels,
+    [
+      ["Tool", "Payments right in all four fields", "Other messages right"],
+      ...listed.flatMap(({ id, label }) => {
+        const own = of(id)?.withSender;
+        if (own === undefined) return [];
+        if (own.missing.length > 0) return [[label, "–", "–"]];
+        return [
+          [
+            label,
+            marked(counted(own.paymentsRight, own, payments), own),
+            counted(own.right - own.paymentsRight, own, rest),
+          ],
+        ];
+      }),
+    ],
+    INCOMPLETE_NOTE,
+    `Whoever says "no payment" to every message gets ${percent(rest / messages)} (${rest} of ${messages}) in the table above.`,
   );
   page.table(
     `${name}: the same with looser rules, with the sender`,
@@ -463,7 +497,7 @@ function ownSet(
   page.text(
     claims.length === 0
       ? "None of these tools says that it reads Hindi."
-      : `These say that they read Hindi: ${claims.join(", ")}.`,
+      : `These say that they read Hindi: ${claims.join("; ")}.`,
   );
   page.table(`${where}, by language: all four fields right, with the sender`, labelsOf("all"), [
     ["Tool", "English", "Hinglish", "Hindi", "All"],
@@ -612,7 +646,7 @@ function gateTable(page: Page, tools: ToolInfo[], group: GroupResult, labels: st
         own.missing.length > 0 ? "–" : String(own.rescued),
       ]),
     ],
-    `Of these ${first.messages} messages, ${first.endingSenders} have a sender ending in -T, where the second form can apply. The rule weighs the share with the sender rule; the as-sent share shows what the rule changed.`,
+    `Of these ${first.messages} messages, ${first.endingSenders} have a sender ending in -T, where the second form can apply. The rule weighs the share with the sender rule; the as-sent share shows what the rule changed. Shares are rounded down here, because the rule has a limit that none may reach by rounding.`,
   );
 }
 
@@ -624,6 +658,7 @@ export function reportPage(summary: Summary, statuses: Statuses, extras: Extras 
   page.text(
     "# Results",
     "How often each tool read a message right. All messages are invented, so nothing here says how a tool does on a real inbox. This page is written by `npm run report` from the files beside it. [What counts as right](../docs/LABEL_GUIDE.md), and [how the tools are run](../docs/method.md).",
+    ...warningOf(statuses.all),
     ...(extras.machine ? [ranOn(extras.machine)] : []),
     "- **All four fields** means that direction, amount, account and counterparty are all right. If nothing was paid, only the direction counts.\n- **95% by wording** counts messages that say the same as one, however many there are. **By bank** does the same with banks.\n- **A message that a tool can't read counts as no payment.** So does one from a sender that it refuses.\n- **Where outcomes are missing**, the table says how many. Such a tool gets no share and no interval.",
     "## Is a model of our own needed?",
@@ -664,7 +699,7 @@ export function reportPage(summary: Summary, statuses: Statuses, extras: Extras 
       ownSet(page, own, closed, group, which, () => CLOSED_LABELS);
     }
   }
-  if (extras.speed) speedPart(page, tools, extras.speed);
+  if (extras.speed) speedPart(page, tools, extras.speed, extras.machine);
   if (extras.copy) {
     const others = OUTSIDE_LABELS.replace("Labels: ", "");
     const labels = `${labelsOf("all")} For the messages by other people: ${others}`;
@@ -686,10 +721,15 @@ export function reportPage(summary: Summary, statuses: Statuses, extras: Extras 
     "## The tools",
     tools
       .map(
-        ({ label, version, licence, offered }) =>
-          `- **${label}** ${version}, ${licence}. Reports: ${offered.map((field) => FIELD_NAMES[field]).join(", ")}.`,
+        ({ id, label, version, licence, offered }) =>
+          `- **${label}** ${version}, ${licence}. Reports: ${offered.map((field) => FIELD_NAMES[field]).join(", ")}.${CORRECTED.has(id) ? " Its adapter was corrected after the first results were known." : ""}`,
       )
       .join("\n"),
+    ...(tools.some(({ id }) => CORRECTED.has(id))
+      ? [
+          "The corrected tools read all messages again, and the figures here are the later ones. [What was corrected and why, with the earlier figures](../docs/method.md#what-we-changed-after-the-first-results).",
+        ]
+      : []),
   );
   return page.toString();
 }

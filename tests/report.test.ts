@@ -65,6 +65,7 @@ describe("one tool on five messages, worked out by hand", () => {
       missing: [],
       waiting: 0,
       right: 1,
+      paymentsRight: 1,
       withoutCounterparty: 2,
       lenientCounterparty: 2,
       rightOnOffered: 1,
@@ -165,6 +166,7 @@ describe("a field that a tool doesn't offer", () => {
     expect(page).toMatch(/\| Tool b +\| account +\| not offered +\|/);
     // Never a bare share for all four fields, and a comparison says so too.
     expect(page).toMatch(/\| Tool b +\| 25\.0% \(4 of 16\) † +\|/);
+    expect(page).toMatch(/\| Tool b +\| 0\.0% \(0 of 12\) † +\| 100\.0% \(4 of 4\) +\|/);
     expect(page).not.toMatch(/\| Tool a +\|[^\n]*†/);
     const more = resultsOf({ dev: messages }, [
       [noAccount, answer],
@@ -472,6 +474,36 @@ describe("parts of the public set", () => {
   });
 });
 
+describe("payments and other messages apart", () => {
+  const results = resultsOf({ dev: messages }, [
+    [info("a"), knows("p1", "p2", "p3")],
+    [info("silent"), () => NOTHING],
+    [info("eager"), () => PAID],
+  ]);
+  /** The part of the page from the title of that table to the next one. */
+  const tableOf = (from: Results) => {
+    const page = reportPage(summarise(from), from.statuses);
+    const start = page.indexOf("payments and other messages apart");
+    return page.slice(start, page.indexOf("\n\n**", start));
+  };
+  test("show that a tool without any answer is right about everything that isn't a payment", () => {
+    const table = tableOf(results);
+    expect(table).toMatch(/\| Tool a +\| 25\.0% \(3 of 12\) +\| 100\.0% \(4 of 4\) +\|/);
+    expect(table).toMatch(/\| Tool silent +\| 0\.0% \(0 of 12\) +\| 100\.0% \(4 of 4\) +\|/);
+    expect(table).toMatch(/\| Tool eager +\| 100\.0% \(12 of 12\) +\| 0\.0% \(0 of 4\) +\|/);
+    expect(table).toContain(
+      'Whoever says "no payment" to every message gets 25.0% (4 of 16) in the table above.',
+    );
+  });
+  test("aren't told apart for a tool with outcomes missing", () => {
+    const some = resultsOf({ dev: messages }, [[info("a"), perfect]]);
+    const own = some.sets.dev?.outcomes;
+    if (own?.a === undefined) throw new Error("no outcomes");
+    own.a = own.a.filter(({ id }) => id !== "p1");
+    expect(tableOf(some)).toMatch(/\| Tool a +\| – +\| – +\|/);
+  });
+});
+
 describe("messages by other people", () => {
   const few = messages.map((message, i) => ({ ...message, root: `r-${i % 8}${message.kind}` }));
   const results = resultsOf({ "paisaparse-hard": messages, "payment-corpus": few }, [
@@ -592,6 +624,44 @@ describe("the page", () => {
     const done = line({ state: "checked", checked: 360, seededCaught: 9, seededTotal: 10 });
     expect(done).toContain("A person has looked at all 360");
     expect(done).toContain("9 of 10 were noticed");
+  });
+  test("says before any figure that no person has checked the labels, for as long as that is so", () => {
+    const top = (over: Parameters<typeof statuses>[0] = {}) => {
+      const page = reportPage(summarise(all), statuses(over));
+      return page.slice(0, page.indexOf("## "));
+    };
+    expect(top()).toContain("**No person has checked the labels of our own messages yet.**");
+    expect(top({ state: "partly", checked: 40 })).toContain(
+      "**A person has checked only 40 of the 360 labels of our own messages yet.**",
+    );
+    expect(top({ state: "checked", checked: 360 })).not.toMatch(/checked/);
+  });
+  test("names the tools whose adapter was corrected after the first results", () => {
+    const some = resultsOf({ dev: messages }, [
+      [info("indicfin"), perfect],
+      [info("omoi"), perfect],
+    ]);
+    const page = reportPage(summarise(some), some.statuses);
+    const line = (start: string) => page.split("\n").find((one) => one.startsWith(start));
+    const corrected = "Its adapter was corrected after the first results were known";
+    expect(line("- **Tool indicfin**")).toContain(corrected);
+    expect(line("- **Tool omoi**")).not.toContain("corrected");
+    expect(page).toContain("docs/method.md#what-we-changed-after-the-first-results");
+    // Without such a tool there is nothing to explain.
+    expect(text).not.toContain("corrected");
+  });
+  test("tells names with a comma in them apart", () => {
+    const some = resultsOf({ dev: messages }, [
+      [info("x", { label: "Small", claimsHindi: true }), perfect],
+      [info("y", { label: "Small, cut down", claimsHindi: true }), perfect],
+    ]);
+    expect(reportPage(summarise(some), some.statuses)).toContain(
+      "These say that they read Hindi: Small; Small, cut down.",
+    );
+  });
+  test("says where a share is rounded down", () => {
+    const start = text.indexOf("as sent and with the sender rule");
+    expect(text.slice(start, text.indexOf("\n\n**", start))).toContain("rounded down");
   });
   test("another tool, such as a small model, needs nothing but its results", () => {
     expect(text).toContain("| A small model");

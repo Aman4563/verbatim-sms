@@ -91,6 +91,19 @@ describe("speed and memory", () => {
   });
   test("a tool that wasn't timed is named", () =>
     expect(text).toContain("Not timed: Tool absent."));
+  test("it says if the messages were read on another processor", () => {
+    const textWith = (reading?: string) => {
+      const own = new Page();
+      const read = reading === undefined ? undefined : { ...machine, processor: reading };
+      speedPart(own, [info("slow")], speed, read);
+      return own.toString();
+    };
+    expect(textWith("Neoverse-V3")).toContain(
+      "The job that read the messages for the other tables had another processor, a Neoverse-V3.",
+    );
+    expect(textWith("Neoverse-N2")).not.toContain("another processor");
+    expect(textWith()).not.toContain("another processor");
+  });
 });
 
 describe("our smaller copy", () => {
