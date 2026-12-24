@@ -98,7 +98,7 @@ export function speedPart(page: Page, tools: readonly ToolInfo[], speed: SpeedFi
   if (absent.length > 0) page.text(`Not timed: ${absent.map(({ label }) => label).join(", ")}.`);
 }
 
-const NO_COPY = "So a page runs the rule libraries only, and links to the model.";
+const NO_COPY = "So a page runs the rule libraries only, and links to the models' own pages.";
 const points = ({ messages, originalRight, copyRight }: Compared): string => {
   const lost = (100 * (copyRight - originalRight)) / messages;
   return `${lost > 0 ? "+" : ""}${lost.toFixed(1)}`;

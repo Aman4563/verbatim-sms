@@ -3,9 +3,10 @@
 How each tool is connected, what we take its answers to mean, and what the code checks do. The rules for a right
 answer are in the [label guide](LABEL_GUIDE.md).
 
-**There are no results yet.** Everything here was tested with the tools' own examples and a few small messages in
-[`tests`](../tests). The JavaScript tools have also read the public messages in a trial of the program that runs
-them. We looked at none of their answers, and changed no adapter, message or label after it.
+**The only result here so far is the one on [our smaller copy of a model](#the-shrunk-copy).** Everything else was tested with
+the tools' own examples and a few small messages in [`tests`](../tests). The JavaScript tools have also read the public
+messages in a trial of the program that runs them. We looked at none of their answers, and changed no adapter, message or
+label after it.
 
 ## The JavaScript tools
 
@@ -431,6 +432,16 @@ from the original, and it must have the SHA-256 in [`data/models.lock.json`](../
 - **If it fails**, it isn't used in the page, and we don't try another set of pieces or train it.
 - **How the pieces are compared.** A piece of the original agrees if all its characters have the same field in the copy. A
   character that a model didn't reach has none.
+
+**Result: the copy isn't accepted, because it loses more than 1 point.** So a page runs the rule libraries only, and
+links to the models' own pages. Of all 2117 messages the original reads 1781 right and the copy 1668, which is 5.3 points
+fewer. 93.9% of the pieces get the same field, and 1332 messages the same answer. Of the 208 messages with Tamil letters,
+the original reads 167 right and the copy 135. The file has 56.7 MB, and a page would load 60.9 MB. No person has checked
+the labels yet.
+
+It fails without the messages in Tamil letters too. We didn't test which of the two steps costs more, the fewer pieces or the
+rounding. The figures for each set are in [`data/shrunk-model.json`](../data/shrunk-model.json), and
+[one job](https://github.com/Aman4563/verbatim-sms/actions/runs/51620861631) made them.
 
 ## The code checks
 

@@ -1,0 +1,145 @@
+{
+  "model": {
+    "sha256": "043c4d9fb41b71fd78cb8a7a1ed0fc0ab0747e1c1d877eb3970b053ee2d2131b",
+    "madeFrom": "d923e79aa6bf988ab02dbaf44741a39efdf9c872",
+    "madeWith": "tools/shrink_tagger.py --max-tokens 32000"
+  },
+  "runtime": {
+    "name": "onnxruntime-web 1.31.1",
+    "bytes": 14927315,
+    "gzipBytes": 3818799
+  },
+  "machine": {
+    "machine": "ubuntu-24.04-arm",
+    "processor": "Neoverse-V3",
+    "processors": 4,
+    "memoryBytes": 16715857920,
+    "system": "Ubuntu 24.04.5 LTS",
+    "image": "ubuntu24-arm64 20261213.212.1",
+    "node": "v26.13.1",
+    "onnxruntime": "1.31.1",
+    "docker": "28.0.4",
+    "commit": "c68c72746a9741ae16052a43db8d357e9c2ad8f5",
+    "run": "51620861631"
+  },
+  "labels": "generated together with the messages, not yet checked by a person",
+  "size": {
+    "modelBytes": 56660215,
+    "tokenizerGzipBytes": 439348,
+    "runtimeGzipBytes": 3818799,
+    "pageBytes": 60918362
+  },
+  "limits": {
+    "modelBytes": 60000000,
+    "pageBytes": 65000000,
+    "pointsLost": 1
+  },
+  "accepted": false,
+  "problems": [
+    "it loses more than 1 point"
+  ],
+  "all": {
+    "messages": 2117,
+    "originalRight": 1781,
+    "copyRight": 1668,
+    "onlyOriginalRight": 181,
+    "onlyCopyRight": 68,
+    "sameAnswer": 1332,
+    "pieces": {
+      "same": 103830,
+      "all": 110604
+    },
+    "originalAtLimit": 0,
+    "copyAtLimit": 0
+  },
+  "apart": {
+    "withTamilLetters": {
+      "messages": 208,
+      "originalRight": 167,
+      "copyRight": 135,
+      "onlyOriginalRight": 35,
+      "onlyCopyRight": 3
+    },
+    "others": {
+      "messages": 1909,
+      "originalRight": 1614,
+      "copyRight": 1533,
+      "onlyOriginalRight": 146,
+      "onlyCopyRight": 65
+    }
+  },
+  "sets": {
+    "dev": {
+      "messages": 360,
+      "originalRight": 244,
+      "copyRight": 214,
+      "onlyOriginalRight": 55,
+      "onlyCopyRight": 25,
+      "sameAnswer": 202,
+      "pieces": {
+        "same": 23782,
+        "all": 25183
+      }
+    },
+    "paisaparse-test": {
+      "messages": 600,
+      "originalRight": 488,
+      "copyRight": 423,
+      "onlyOriginalRight": 79,
+      "onlyCopyRight": 14,
+      "sameAnswer": 328,
+      "pieces": {
+        "same": 27513,
+        "all": 30237
+      }
+    },
+    "paisaparse-hard": {
+      "messages": 151,
+      "originalRight": 117,
+      "copyRight": 103,
+      "onlyOriginalRight": 19,
+      "onlyCopyRight": 5,
+      "sameAnswer": 85,
+      "pieces": {
+        "same": 6188,
+        "all": 6793
+      }
+    },
+    "paisaparse-warning": {
+      "messages": 60,
+      "originalRight": 60,
+      "copyRight": 60,
+      "onlyOriginalRight": 0,
+      "onlyCopyRight": 0,
+      "sameAnswer": 57,
+      "pieces": {
+        "same": 2226,
+        "all": 2361
+      }
+    },
+    "payment-corpus": {
+      "messages": 156,
+      "originalRight": 122,
+      "copyRight": 112,
+      "onlyOriginalRight": 16,
+      "onlyCopyRight": 6,
+      "sameAnswer": 111,
+      "pieces": {
+        "same": 6845,
+        "all": 7118
+      }
+    },
+    "scam-text": {
+      "messages": 790,
+      "originalRight": 750,
+      "copyRight": 756,
+      "onlyOriginalRight": 12,
+      "onlyCopyRight": 18,
+      "sameAnswer": 549,
+      "pieces": {
+        "same": 37276,
+        "all": 38912
+      }
+    }
+  }
+}

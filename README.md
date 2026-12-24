@@ -3,8 +3,8 @@
 How well do existing tools read Indian bank and UPI SMS? A benchmark, and a page that runs them
 privately.
 
-> **Status:** early stage. The public messages and the program that runs the tools are here. There are no results
-> yet.
+> **Status:** early stage. The public messages and the program that runs the tools are here. The only result so far is
+> about [our smaller copy of a model](docs/method.md#the-shrunk-copy).
 
 ## The idea
 
@@ -103,11 +103,11 @@ export function readNaively(text: string): Reading {
 
 ## Messages by other people
 
-Our own messages may miss what others would think of, so the tools will also read three sets that other people
+Our own messages may miss what others would think of, so the tools also read three sets that other people
 published: [PaisaParse](https://huggingface.co/datasets/Tokyo0412/paisaparse-sms),
 the [Indian Payment SMS Corpus](https://github.com/skyaara/indian-payment-sms-dataset) and the scam messages of
 [Indian Scam SMS](https://huggingface.co/datasets/Ridham115/indian-scam-sms-synthetic-audited). All are under CC
-BY 4.0 and invented, according to their publishers. **No tool has read them yet.**
+BY 4.0 and invented, according to their publishers. The tools have read them, but how each one did isn't here yet.
 
 [Which messages we use, where their labels differ from our guide, and how many count as
 independent](docs/outside-sets.md). The page also counts how much the test part of one public dataset shares

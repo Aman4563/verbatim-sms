@@ -1,4 +1,5 @@
 /** The two parts of the report that don't come from outcomes alone: speed and memory, and our smaller copy. */
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import {
   type CopyFile,
@@ -163,6 +164,11 @@ describe("our smaller copy", () => {
     expect(copyResult(better)).toContain("the copy 1021, which is 1.0 points more.");
     const same = { ...file, all: { ...file.all, copyRight: 1000 } };
     expect(copyResult(same)).toContain("the copy 1000, which is the same.");
+  });
+  test("the page on the method says what the published figures give", () => {
+    const flat = (text: string) => text.replace(/\s+/g, " ");
+    const published = JSON.parse(readFileSync("data/shrunk-model.json", "utf8"));
+    expect(flat(readFileSync("docs/method.md", "utf8"))).toContain(flat(copyResult(published)));
   });
   test("no heading names a model", () => {
     for (const line of textOf()
