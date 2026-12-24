@@ -617,7 +617,7 @@ describe("the page", () => {
   });
   test("gives the answer once a person has checked them", () => {
     const checked = { ...all, statuses: statuses({ state: "checked" }) };
-    const page = reportPage(summarise(checked), checked.statuses);
+    const page = reportPage(summarise(checked, []), checked.statuses);
     expect(page).toContain("**We don't train a model");
     expect(page).toContain("Tool a reads 100.0% right");
     // The as-sent score sits beside the headline, and a table publishes both and the rescued count.
@@ -628,7 +628,9 @@ describe("the page", () => {
     const weak = resultsOf({ dev: messages }, [[info("a"), knows("p1")]], {
       statuses: statuses({ state: "checked" }),
     });
-    expect(reportPage(summarise(weak), weak.statuses)).toContain("**We train a model.**");
+    expect(reportPage(summarise(weak, []), weak.statuses)).toContain("**We train a model.**");
+    // The small models are among the tools that the rule waits for.
+    expect(summarise(checked).gate.state).toBe("waiting");
   });
   test("the rule looks at English and Hinglish alone", () => {
     const list = [...messages, ...names("h", 20).map((id) => payment(id, { lang: "hi" }))];
@@ -637,7 +639,7 @@ describe("the page", () => {
       [[info("a"), (message, s) => (message.lang === "hi" ? NOTHING : perfect(message, s))]],
       { statuses: statuses({ state: "checked" }) },
     );
-    expect(summarise(results).gate).toMatchObject({ state: "do-not-train", coreExact: 1 });
+    expect(summarise(results, []).gate).toMatchObject({ state: "do-not-train", coreExact: 1 });
   });
   test("it decides on the English and Hinglish labels, even while Hindi is unchecked", () => {
     const results = resultsOf({ dev: messages }, [[info("a"), perfect]], {
@@ -647,7 +649,7 @@ describe("the page", () => {
         hi: status({ state: "generated" }),
       },
     });
-    expect(summarise(results).gate.state).toBe("do-not-train");
+    expect(summarise(results, []).gate.state).toBe("do-not-train");
   });
 });
 

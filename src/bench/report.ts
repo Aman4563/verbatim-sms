@@ -543,7 +543,11 @@ const tallyUp = (values: string[]): Record<string, number> =>
       .map(([value, all]) => [value, all.length]),
   );
 
-export function summarise({ manifest, sets, statuses }: Results): Summary {
+/** `planned` is for tests with made-up tools. Otherwise the rule waits for the models that it names itself. */
+export function summarise(
+  { manifest, sets, statuses }: Results,
+  planned?: readonly string[],
+): Summary {
   const missing: Summary["missing"] = [];
   const results: Record<string, SetResult> = {};
   const expected = [...OPEN_SETS, ...(manifest.sets[CLOSED] ? [CLOSED] : [])];
@@ -600,7 +604,7 @@ export function summarise({ manifest, sets, statuses }: Results): Summary {
     }
   }
   return {
-    gate: gate(candidates(manifest.tools, results.dev), statuses.both.state),
+    gate: gate(candidates(manifest.tools, results.dev), statuses.both.state, planned),
     tools: manifest.tools,
     sets: results,
     missing,

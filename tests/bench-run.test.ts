@@ -267,13 +267,17 @@ describe("the tools and the sets", () => {
     expect(ids).toEqual(
       ["naive", "transaction-sms-parser", "omoi", "indian-bank", "smsledger"].concat(
         jvmTools.map(({ id }) => id),
+        ["altslate", "altslate-shrunk", "indicfin"],
       ),
     );
     const hashes = ENTRIES.map((entry) => codeHash(entry));
     for (const hash of hashes) expect(hash).toMatch(/^[0-9a-f]{64}$/);
     // The two Kotlin tools share one container and one adapter.
     expect(new Set(hashes).size).toBe(ids.length - 1);
-    for (const { info } of ENTRIES) expect(info).not.toHaveProperty("read");
+    for (const { info } of ENTRIES) {
+      expect(info).not.toHaveProperty("read");
+      expect(info).not.toHaveProperty("load");
+    }
   });
   test("the code hash follows a file's contents, not only its name", () => {
     const repo = join(import.meta.dirname, "..");

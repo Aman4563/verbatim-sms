@@ -1,0 +1,8 @@
+# What tools/shrink_tagger.py needs. After a change, write requirements.txt again with
+#   uv pip compile --universal --generate-hashes --python-version 3.12 tools/requirements.in -o tools/requirements.txt
+numpy
+onnx==1.23.2
+# The same version as onnxruntime-node in package.json.
+onnxruntime==1.31.1
+pytest
+tokenizers==0.23.3

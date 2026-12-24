@@ -1,16 +1,17 @@
 /**
- * Every tool that is measured. To add one, such as a small model, add an entry here: its facts, how it is started and
- * the files that decide what it answers. The report needs no change, because it reads the facts from the results.
+ * Every tool that is measured. To add one, add an entry here: its facts, how it is started and the files that decide
+ * what it answers. The report needs no change, because it reads the facts from the results.
  */
 import type { Tool } from "../core/tool.ts";
 import { BANKS } from "../messages/values.ts";
 import { type GuardedTool, guarded } from "../tools/guard.ts";
 import { inContainer, jvmTools } from "../tools/jvm.ts";
+import { tools as modelTools } from "../tools/models.ts";
 import { tools } from "../tools/registry.ts";
 import { ONLY_IN_REPOSITORY } from "../tools/smsledger.ts";
 
 /** What the report says about a tool. It is written beside the results. */
-export interface ToolInfo extends Omit<Tool, "read"> {
+export interface ToolInfo extends Omit<Tool, "read" | "load"> {
   /** Names from `BANKS` whose sender it knows. Null if it takes no sender. */
   knownBanks: string[] | null;
   /** Notes on an answer that are counted: the note, and our word for it. */
@@ -62,13 +63,17 @@ const KNOWN: Record<string, Pick<ToolInfo, "knownBanks" | "marks">> = {
   },
 };
 
-const infoOf = ({ read: _, ...info }: Tool): ToolInfo => ({
+const infoOf = ({ read: _, load: __, ...info }: Tool): ToolInfo => ({
   knownBanks: null,
   ...info,
   ...KNOWN[info.id],
 });
 
-/** The file of each JavaScript adapter, and the packed tool that it calls. */
+/** What a small model needs besides its own adapter. */
+const MODEL_FILES = ["data/models.lock.json", "src/tools/models.ts", "src/tools/tagger.ts"];
+const ALTSLATE_FILES = ["src/tools/altslate.ts", "src/tools/bpe.ts", ...MODEL_FILES];
+
+/** The file of each JavaScript adapter and the packed tool that it calls, or what a small model needs. */
 const FILES: Record<string, string[]> = {
   naive: ["src/tools/naive.ts"],
   "transaction-sms-parser": [
@@ -78,6 +83,9 @@ const FILES: Record<string, string[]> = {
   omoi: ["src/tools/omoi.ts", "src/tools/vendor/omoi-sms-parser.js"],
   "indian-bank": ["src/tools/indian-bank.ts", "src/tools/vendor/indian-bank-sms-parser.js"],
   smsledger: ["src/tools/smsledger.ts", "src/tools/vendor/smsledger.js"],
+  altslate: ALTSLATE_FILES,
+  "altslate-shrunk": [...ALTSLATE_FILES, "tools/shrink_tagger.py"],
+  indicfin: ["src/tools/indicfin.ts", ...MODEL_FILES],
 };
 
 function filesOf(id: string): string[] {
@@ -85,6 +93,8 @@ function filesOf(id: string): string[] {
   if (files === undefined) throw new Error(`the files of ${id} aren't listed`);
   return files;
 }
+
+const MODELS = new URL("../tools/models.ts", import.meta.url);
 
 export const ENTRIES: readonly Entry[] = [
   ...tools.map((tool) => ({
@@ -96,5 +106,10 @@ export const ENTRIES: readonly Entry[] = [
     info: infoOf(info as Tool),
     open: () => inContainer(info),
     files: ["src/tools/jvm.ts", "adapters/jvm"],
+  })),
+  ...modelTools.map((tool) => ({
+    info: infoOf(tool),
+    open: (opts?: { silent?: boolean }) => guarded(tool, { module: MODELS, ...opts }),
+    files: filesOf(tool.id),
   })),
 ];

@@ -31,6 +31,11 @@ export interface Tool {
   offered: Field[];
   /** Whether its documentation says that it reads Hindi. */
   claimsHindi: boolean;
+  /**
+   * Called once, before the first message, for a tool that has something to load, such as a model. Its time doesn't
+   * count, and if it fails, the run stops.
+   */
+  load?(): Promise<void>;
   read(input: ToolInput): Reading | Promise<Reading>;
 }
 

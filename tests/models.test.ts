@@ -1,0 +1,180 @@
+/** How the small models are pinned, checked and started. The real ones aren't downloaded here, and none is run. */
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { afterAll, describe, expect, test, vi } from "vitest";
+import lock from "../data/models.lock.json" with { type: "json" };
+import sources from "../data/sources.lock.json" with { type: "json" };
+import { fetchModel } from "../scripts/models.ts";
+import type { ToolInput } from "../src/core/tool.ts";
+import { FIELDS, type Reading } from "../src/core/types.ts";
+import { guarded } from "../src/tools/guard.ts";
+import { LOCKED, modelFile, repeated, tools } from "../src/tools/models.ts";
+import { openTiny, tools as tinyTools } from "./fixtures/tiny-model.ts";
+
+const ROOT = join(import.meta.dirname, "..");
+mkdirSync(join(ROOT, ".cache"), { recursive: true });
+const folder = mkdtempSync(join(ROOT, ".cache", "models-"));
+afterAll(() => rmSync(folder, { recursive: true }));
+
+const sha256 = (data: string) => createHash("sha256").update(data).digest("hex");
+const input = (text: string) => ({ sender: null, text }) as ToolInput;
+
+describe("the lock file", () => {
+  test("it pins the two models at the revisions on the terms page", () => {
+    const published = LOCKED.filter(({ repository }) => repository !== undefined);
+    expect(published.map(({ id }) => id)).toEqual(["altslate", "indicfin"]);
+    for (const { name, repository, revision, licence } of published) {
+      const source = sources.sources.find((item) => item.name === name);
+      expect(source?.kind).toBe("tool");
+      expect(source?.url).toBe(`https://huggingface.co/${repository}`);
+      expect(source?.revision).toBe(revision);
+      expect(source?.licence).toBe(licence);
+    }
+  });
+  test("every file has its size and hash", () => {
+    for (const { files } of LOCKED) {
+      for (const { path, bytes, sha256: hash } of files) {
+        expect(path).toMatch(/^[\w./-]+$/);
+        expect(bytes).toBeGreaterThan(0);
+        expect(hash).toMatch(/^[0-9a-f]{64}$/);
+      }
+    }
+  });
+  test("the runtime is the same one in Node and in Python", () => {
+    const { devDependencies } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+    expect(devDependencies["onnxruntime-node"]).toBe(lock.runtime.version);
+    const python = readFileSync(join(ROOT, "tools", "requirements.txt"), "utf8");
+    expect(python).toContain(`onnxruntime==${lock.runtime.version} `);
+  });
+});
+
+describe("the tools", () => {
+  test("each has a pinned model, and its version names the revision", () => {
+    expect(tools.map(({ id }) => id)).toEqual(["altslate", "altslate-shrunk", "indicfin"]);
+    expect(LOCKED.map(({ id }) => id)).toEqual(tools.map(({ id }) => id));
+    for (const { id, version, offered } of tools) {
+      const model = LOCKED.find((item) => item.id === id);
+      const { revision } = LOCKED.find((item) => item.id === (model?.madeFrom ?? id)) ?? {};
+      expect(version).toContain(`(${revision?.slice(0, 8)})`);
+      expect(offered).toEqual([...FIELDS]);
+    }
+  });
+  test("only a model whose licence allows it may be put in a page", () => {
+    const facts = tools.map(({ id, licence, hostable, phoneSized }) => [
+      id,
+      licence,
+      hostable,
+      phoneSized,
+    ]);
+    expect(facts).toEqual([
+      // Its licence would allow it, but 563 MB is too much for a page.
+      ["altslate", "Apache-2.0", false, false],
+      ["altslate-shrunk", "Apache-2.0", true, true],
+      ["indicfin", "none stated", false, true],
+    ]);
+  });
+  test("the size that a phone can load is measured, not claimed", () => {
+    for (const { id, phoneSized } of tools) {
+      const files = LOCKED.find((item) => item.id === id)?.files ?? [];
+      // Before the shrunk copy is made there is nothing to measure.
+      if (files.length === 0) continue;
+      const model = files.find(({ path }) => path.endsWith(".onnx"));
+      expect((model?.bytes ?? 0) <= 60e6).toBe(phoneSized);
+    }
+  });
+});
+
+describe("a pinned file", () => {
+  const pinned = { path: "part/a.json", bytes: 5, sha256: sha256("right") };
+  const model = { id: "made-up", name: "made up", licence: "none", files: [pinned] };
+  const place = join(folder, "made-up", "part", "a.json");
+  const put = (text: string) => {
+    mkdirSync(dirname(place), { recursive: true });
+    writeFileSync(place, text);
+  };
+  test("one that is missing stops the run and names the command", async () => {
+    await expect(modelFile(model, "part/a.json", folder)).rejects.toMatchObject({
+      name: "SetupError",
+      message: expect.stringContaining("npm run models"),
+    });
+    await expect(modelFile(model, "part/b.json", folder)).rejects.toThrow("isn't pinned");
+  });
+  test("one with other bytes stops the run", async () => {
+    for (const text of ["wrong", "longer"]) {
+      put(text);
+      await expect(modelFile(model, "part/a.json", folder)).rejects.toMatchObject({
+        name: "SetupError",
+        message: expect.stringContaining("SHA-256"),
+      });
+    }
+    put("right");
+    expect(await modelFile(model, "part/a.json", folder)).toBe(place);
+  });
+
+  const published = { ...model, repository: "someone/thing", revision: "a".repeat(40) };
+  const answer = (text: string) => vi.fn(async () => new Response(text));
+  test("it is downloaded once, from the pinned revision", async () => {
+    rmSync(place, { force: true });
+    const get = answer("right");
+    await fetchModel(published, { folder, get, say: () => {} });
+    await fetchModel(published, { folder, get, say: () => {} });
+    expect(get.mock.calls).toEqual([
+      [`https://huggingface.co/someone/thing/resolve/${"a".repeat(40)}/part/a.json`],
+    ]);
+    expect(readFileSync(place, "utf8")).toBe("right");
+  });
+  test("a download with other bytes, or that fails, leaves nothing behind", async () => {
+    rmSync(place, { force: true });
+    const say = () => {};
+    await expect(fetchModel(published, { folder, get: answer("wrong"), say })).rejects.toThrow(
+      "SHA-256",
+    );
+    const gone = vi.fn(async () => new Response("", { status: 404 }));
+    await expect(fetchModel(published, { folder, get: gone, say })).rejects.toThrow("404");
+    expect(existsSync(place)).toBe(false);
+    expect(existsSync(`${place}.part`)).toBe(false);
+  });
+});
+
+describe("a made-up model of a few bytes", () => {
+  test("rows go in and scores come out", async () => {
+    const run = await openTiny();
+    const { logits } = await run({ input_ids: [7, 8, 9], attention_mask: [1, 0, 1] });
+    expect(Array.from(logits ?? [])).toEqual([7, 0, 9]);
+    await expect(run({ input_ids: [7] })).rejects.toThrow("attention_mask");
+  });
+  test("it runs in a thread of its own, and the thread can be stopped", async () => {
+    const [tiny] = tinyTools;
+    if (tiny === undefined) throw new Error("the tool is missing");
+    const module = new URL("./fixtures/tiny-model.ts", import.meta.url);
+    const tool = guarded(tiny, { module });
+    try {
+      for (const text of ["ab", "c"]) {
+        const expected = [...text].reduce((sum, char) => sum + (char.codePointAt(0) ?? 0), 0);
+        const reading = await tool.read(input(text));
+        expect(reading.failed).toBeUndefined();
+        expect(reading.amountPaise).toBe(expected);
+      }
+    } finally {
+      await tool.close();
+    }
+  });
+});
+
+test("a model takes no sender, so the same text again gets the same answer without another run", async () => {
+  const reading = (text: string) => ({ direction: "none", note: text }) as Reading;
+  const read = vi.fn(async (text: string) => {
+    if (text === "fails") throw new TypeError("no");
+    return reading(text);
+  });
+  const tool = repeated(read);
+  expect(await tool(input("a"))).toEqual(reading("a"));
+  expect(await tool({ sender: "VM-EXMPBK-S", text: "a" } as ToolInput)).toEqual(reading("a"));
+  expect(read).toHaveBeenCalledTimes(1);
+  await expect(tool(input("fails"))).rejects.toThrow(TypeError);
+  await expect(tool(input("fails"))).rejects.toThrow(TypeError);
+  expect(await tool(input("a"))).toEqual(reading("a"));
+  // "a" is still the last text with an answer.
+  expect(read).toHaveBeenCalledTimes(3);
+});

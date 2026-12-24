@@ -50,17 +50,39 @@ The wording is closed, because tools have read it. A run refuses messages with a
 ```sh
 npm run outside-sets
 npm run jvm-image
+npm run models
 npm run bench
 npm run bench -- --late
 npm run report
 ```
 
-The second command needs Docker. `npm run bench` saves after every message, so it can be stopped and started again.
+The second command needs Docker. The third downloads 615 MB. `npm run bench` saves after every message, so it can be stopped and started again.
 `--set`, `--tool` and `--limit` run a part of it. `--late` reads messages once more that failed only by the time limit, and
 refuses on a busy computer. CI repeats the report with `npm run report -- --check`.
 
 Read an answer only to compare it with the label guide. A mistake in an adapter may be fixed, and that tool then runs again
 from the start with `--fresh`. Never change a message or a label because of what a tool made of it.
+
+## The small models
+
+The smaller copy of altslate small is made on your own computer, with [uv](https://docs.astral.sh/uv/) and Python 3.12:
+
+```sh
+npm run models
+uv run --no-project --python 3.12 --with-requirements tools/requirements.txt \
+  python tools/shrink_tagger.py .cache/models/altslate .cache/models/altslate-shrunk
+npm run compare-shrunk
+```
+
+A run refuses a copy whose SHA-256 differs from the one in `data/models.lock.json`. The last command compares it with the
+original and writes `data/shrunk-model.json`. `npm run tool-examples -- --models` runs both on the examples of the
+original's card.
+
+The tests of the shrinking need no download:
+
+```sh
+uv run --no-project --python 3.12 --with-requirements tools/requirements.txt python -m pytest tools
+```
 
 ## Checking the labels
 

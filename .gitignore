@@ -15,5 +15,7 @@ dist/
 coverage/
 test-results/
 playwright-report/
+__pycache__/
+.pytest_cache/
 # A running label check
 labels/*.lock

@@ -307,6 +307,74 @@ leaves out samples in other currencies. Before that, it checks the examples as t
 txnparse's examples hold only two payment IDs and one link, each tried with and without the sender, so for those the
 table says little about it.
 
+## The small models
+
+| Model                        | Version             | Licence     | Model file    | Fields   | Takes the sender |
+| ---------------------------- | ------------------- | ----------- | ------------- | -------- | ---------------- |
+| altslate small               | `d923e79a`          | Apache-2.0  | 563 MB        | All four | No               |
+| altslate small, shrunk by us | `d923e79a`, changed | Apache-2.0  | 60 MB at most | All four | No               |
+| IndicFin-Edge v2             | `01ac17b0`          | None stated | 34 MB         | All four | No               |
+
+They write no text. Each piece of a message gets a label, such as "account", and the values are cut out of the message.
+`npm run models` downloads them at the pinned revisions, and nothing is read whose SHA-256 differs from
+[`data/models.lock.json`](../data/models.lock.json). They run on the processor with ONNX Runtime 1.31.1, one message at a
+time, in a thread of their own and with the same limit of 2 seconds. Loading a model doesn't count.
+
+- **They take no sender**, so the results with and without one are the same.
+- **IndicFin-Edge v2 states no licence.** We measure it on our own computer, and pass nothing of it on.
+- **Hindi:** altslate small says that it reads it. The card of IndicFin-Edge v2 is filed under Hindi, but its text names
+  only English and Hinglish in Latin letters, so we count it as not claimed.
+- **Tables show each author's own model.** The shrunk copy has a row of its own.
+
+### What their answers are taken to mean
+
+**altslate small**
+
+- The decoding is the one on its card, written again in TypeScript. The label of the first amount also says which way
+  the money went: `debit`, `credit` or `none`.
+- It reads the first 192 pieces of a message, as on its card.
+- Values count as the message writes them. If the amount is cut off, as in "Rs 8" for "Rs 899.00" on its card, it stays
+  cut off and counts as wrong.
+
+**IndicFin-Edge v2**
+
+- Its card says nothing about decoding. We follow the code of
+  [its author's demo page](https://huggingface.co/spaces/anish595/indic-fin-edge-v2-demo/blob/790205f3219c160ad2ff95842bcd611438b1374e/app.js):
+  how it splits words, that it fills every message up to 128 pieces, and that the first span of a kind counts.
+- **Ours:** `EXPENSE` is `debit` and `INCOME` is `credit`. `BILL_OR_ORDER_ALERT` and `SPAM_PROMO_OTP` are `none`.
+- As on that page, a message of the last kind gives no values.
+
+**How this was checked without a model.** The pieces are the same as those of the Python package `tokenizers` 0.23.3 for
+3,318 texts: 300 published example messages of other tools, and made-up strings in many scripts. With made-up labels, the
+decoding gives the same answers as the Python code on the card for 20,000 cases, and as the code of the demo page for 3,326.
+
+### The shrunk copy
+
+A page can't ask its visitors to load 563 MB. [`tools/shrink_tagger.py`](../tools/shrink_tagger.py) makes a smaller copy with 32,000 of the
+256,000 pieces and with weights rounded to 8 bits. Nothing is trained.
+
+**Decided on 2026-12-24, before any model ran:**
+
+- **Which pieces stay.** All special and byte pieces stay, and the single characters of four kinds: Latin, Devanagari,
+  digits and symbols. Symbols are what Unicode calls punctuation, symbols and separators, with the tokenizer's own mark for
+  a space, the tab, and the two joiners that Hindi uses. Then come the earliest merges made of these characters alone. A
+  merge stays only if both its parts do.
+- **Why not every single character.** 16,734 of them belong to other scripts. The merges are limited to the four kinds
+  anyway, so it makes no sense to keep them. That is the reason for the choice, and not these figures: with the chosen
+  pieces, 93.6% of the original's pieces come out unchanged, and with every single character 87.6%. They come from 300
+  published example messages of other tools. Some of those tools informed one of the outside sets. None of our messages
+  were used.
+- **Other scripts are read byte by byte.** Their text comes back unchanged, but how well the copy reads them wasn't tested
+  when the pieces were chosen. 208 of the messages by other people contain Tamil letters. They count like all others, and
+  we also give them apart.
+- **Its limit is 512 pieces**, because its pieces are shorter and one Tamil letter takes three.
+- **When we accept it.** The model file has at most 60 MB. What a page downloads has at most 65 MB: the model, and the
+  tokenizer and the runtime in compressed form. And over all public messages and all messages by other people together, it
+  reads at most 1 point fewer right than the original. We publish each set too.
+- **If it fails**, it isn't used in the page, and we don't try another set of pieces or train it.
+- **How the pieces are compared.** A piece of the original agrees if all its characters have the same field in the copy. A
+  character that a model didn't reach has none.
+
 ## The code checks
 
 [`src/core/checks.ts`](../src/core/checks.ts) looks at a text and an answer, never at the label:

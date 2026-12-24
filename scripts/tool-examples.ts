@@ -8,11 +8,14 @@
  *
  * Output names examples, not their text. The tools never see our messages here.
  *
- * Usage: node scripts/tool-examples.ts [--jvm] [--details]
+ * Usage: node scripts/tool-examples.ts [--jvm | --models] [--details]
  *   --jvm  the two Kotlin tools, in their container, instead of the JavaScript tools. They are asked with the
  *          sender of an example and without it, because one of them then looks for the bank in the text.
+ *   --models  the small models instead, after npm run models. The card of IndicFin-Edge v2 has no example, so it is left
+ *          out. Our copy of altslate small is asked for what the card of the original says
  *   --details  both answers wherever one of our values changes the answer
  */
+import { readFileSync } from "node:fs";
 import { rupeesToPaise } from "../src/core/normalise.ts";
 import type { ToolInput } from "../src/core/tool.ts";
 import type { Reading } from "../src/core/types.ts";
@@ -258,7 +261,37 @@ async function txnparseExamples(): Promise<Example[]> {
   return [...samples, ...table];
 }
 
+/** The examples on the card of altslate small: a message, and below it the answer as Python prints it. */
+async function altslateExamples(): Promise<Example[]> {
+  const { LOCKED, modelFile } = await import("../src/tools/models.ts");
+  const model = LOCKED.find(({ id }) => id === "altslate");
+  if (model === undefined) throw new Error("the model isn't pinned");
+  const card = readFileSync(await modelFile(model, "README.md"), "utf8");
+  // One stands in its code, with the answer as a comment over two lines. The others are listed below that.
+  const inCode = [...card.matchAll(/^parse\("(.+)"\)\n# (\{.*(?:\n# .*)*\})$/gm)];
+  const listed = [...card.matchAll(/^(\S.*)\n {2}(\{'type': .*\})$/gm)];
+  if (inCode.length !== 1 || listed.length !== 5) throw new Error("the card has another form");
+  return [...inCode, ...listed].map(([, text = "", answer = ""], i) => {
+    const { type, amount, account, counterparty } = JSON.parse(
+      answer.replaceAll("\n#", " ").replaceAll("'", '"'),
+    );
+    return {
+      name: `card ${i + 1}`,
+      text,
+      sender: null,
+      expected: {
+        direction: type,
+        amountPaise: rupeesToPaise(amount),
+        accountTail: account ?? null,
+        counterparty: counterparty ?? null,
+      },
+    };
+  });
+}
+
 const examples: Record<string, () => Promise<Example[]>> = {
+  altslate: altslateExamples,
+  "altslate-shrunk": altslateExamples,
   pennywise: pennyWiseExamples,
   txnparse: async () => [
     await readmeExample("txnparse", /"(Sent Rs\.[^"]+)"/, "VM-HDFCBK", {
@@ -392,13 +425,20 @@ const known: Record<string, Record<string, string>> = {
 };
 
 const jvm = process.argv.includes("--jvm");
-const chosen: (Tool | GuardedTool)[] = jvm ? jvmTools.map((tool) => inContainer(tool)) : tools;
+const chosen: (Tool | GuardedTool)[] = jvm
+  ? jvmTools.map((tool) => inContainer(tool))
+  : process.argv.includes("--models")
+    ? (await import("../src/tools/models.ts")).tools
+    : tools;
 for (const tool of chosen.filter(({ id }) => id in examples)) {
   const list = await orWarn(`${tool.label}: its examples weren't run`, async () =>
     (examples[tool.id] ?? (async () => []))(),
   );
   if (list === null) continue;
-  if (list.some(({ text }) => text === "")) throw new Error(`${tool.id}: an example is missing`);
+  if (list.length === 0 || list.some(({ text }) => text === "")) {
+    throw new Error(`${tool.id}: an example is missing`);
+  }
+  await tool.load?.();
   const wrong: string[] = [];
   let unread = 0;
   for (const { name, text, sender, expected, mayBeUnread } of list) {
