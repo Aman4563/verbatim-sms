@@ -4,6 +4,8 @@ import { describe, expect, test } from "vitest";
 import { DRAWN } from "../src/bench/draw.ts";
 import { CORRECTED } from "../src/bench/page.ts";
 import { MAIN_PART, type Summary, type Tally } from "../src/bench/report.ts";
+import { codeHash, commonHash, type Manifest, type Run } from "../src/bench/run.ts";
+import { ENTRIES } from "../src/bench/tools.ts";
 import { parser } from "../src/tools/vendor/smsledger.js";
 
 const summary: Summary = JSON.parse(readFileSync("results/summary.json", "utf8"));
@@ -21,6 +23,19 @@ const sum = (id: string, sets: string[], of: (tally: Tally) => number) =>
   sets.reduce((all, set) => all + of(tallyOf(id, set)), 0);
 const every = Object.keys(summary.sets);
 const outside = every.filter((set) => set !== "dev");
+
+test("the results come from the code that is here, so a changed tool needs another run", () => {
+  const { runs }: Manifest = JSON.parse(readFileSync("results/manifest.json", "utf8"));
+  expect(Object.keys(runs).sort()).toEqual([...every].sort());
+  const common = commonHash();
+  const changed = ENTRIES.flatMap((entry) => {
+    const { id } = entry.info;
+    const code = codeHash(entry);
+    const isSame = (run?: Run) => run?.code === code && run.common === common;
+    return every.filter((set) => !isSame(runs[set]?.[id])).map((set) => `${id} on ${set}`);
+  });
+  expect(changed).toEqual([]);
+});
 
 describe("the page on the method gives the figures of the corrected tools", () => {
   const start = method.indexOf("### What we changed after the first results");
