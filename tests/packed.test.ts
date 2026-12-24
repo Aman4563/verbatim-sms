@@ -2,10 +2,12 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { scanPrivacy } from "../scripts/privacy-scan.ts";
 import { benchFile, benchOutcome } from "../src/bench/outcomes.ts";
 import {
   checkSums,
   type Machine,
+  machineFrom,
   oneMachine,
   stranger,
   sumsOf,
@@ -113,6 +115,15 @@ describe("all jobs of a run", () => {
     expect(() => oneMachine([machine, { ...machine, ...over }])).toThrow(
       `another ${Object.keys(over)[0]}`,
     );
+  });
+  test("its image's number doesn't look like a phone number", () => {
+    const [name, version] = ["ubuntu24-arm64", "20261213.212.1"];
+    const image = `${name} ${version}`;
+    const text = JSON.stringify({ ...machine, image });
+    expect(scanPrivacy(text)).not.toEqual([]);
+    const taken = machineFrom(text);
+    expect(taken).toEqual({ ...machine, image: `${name}, version ${version}` });
+    expect(scanPrivacy(JSON.stringify(taken))).toEqual([]);
   });
   // GitHub gives machines of this type with more than one processor.
   test("the processor must be the same only where times are put together", () => {

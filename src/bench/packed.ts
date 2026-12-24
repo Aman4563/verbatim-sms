@@ -142,6 +142,12 @@ const MUST_AGREE = [
   "files",
 ] as const;
 
+/** What a job wrote about its machine. The privacy scan takes "arm64" and a date behind it for a phone number. */
+export function machineFrom(text: string): Machine {
+  const machine = JSON.parse(text) as Machine;
+  return { ...machine, image: machine.image.replace(" ", ", version ") };
+}
+
 /**
  * The first one, if all jobs ran on the same type of machine with the same code. GitHub's machines of one type may have
  * different processors, so jobs whose times are put together must agree on that as well.

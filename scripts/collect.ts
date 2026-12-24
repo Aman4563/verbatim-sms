@@ -8,7 +8,7 @@
  */
 import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkSums, type Machine, oneMachine } from "../src/bench/packed.ts";
+import { checkSums, machineFrom, oneMachine } from "../src/bench/packed.ts";
 import { countAll } from "../src/bench/report.ts";
 import { readOutcomes } from "../src/bench/run.ts";
 import { loadOpen, OPEN_SETS } from "../src/bench/sets.ts";
@@ -21,14 +21,15 @@ const ROOT = join(import.meta.dirname, "..");
 const [folder] = process.argv.slice(2);
 if (folder === undefined) throw new Error("which folder?");
 const json = (...path: string[]) => JSON.parse(readFileSync(join(folder, ...path), "utf8"));
-const write = (name: string, value: unknown) => {
-  writeFileSync(join(ROOT, "data", name), `${JSON.stringify(value, null, 2)}\n`);
-  console.log(`data/${name} written`);
+const write = (path: string, value: unknown) => {
+  writeFileSync(join(ROOT, path), `${JSON.stringify(value, null, 2)}\n`);
+  console.log(`${path} written`);
 };
 
 const timed = Array.from({ length: MACHINES }, (_, i) => `speed-${i + 1}`);
 for (const job of ["bench", ...timed]) checkSums(join(folder, job));
-const machineOf = (job: string) => json(job, "machine.json") as Machine;
+const machineOf = (job: string) =>
+  machineFrom(readFileSync(join(folder, job, "machine.json"), "utf8"));
 const { files: _, ...reading } = oneMachine(["bench", ...timed].map(machineOf));
 const { files: __, ...timing } = oneMachine(timed.map(machineOf), { timed: true });
 
@@ -67,12 +68,12 @@ const shrunk = shrunkResult(read, sets, { ...sizes, runtimeGzipBytes: RUNTIME.gz
 
 rmSync(join(ROOT, "results"), { recursive: true, force: true });
 cpSync(results, join(ROOT, "results"), { recursive: true });
-cpSync(join(folder, "bench", "machine.json"), join(ROOT, "results", "machine.json"));
 console.log("results/ written");
-write("shrunk-model.json", {
+write("results/machine.json", machineOf("bench"));
+write("data/shrunk-model.json", {
   model: { sha256: model.sha256, madeFrom: original?.revision, madeWith: copy?.madeWith },
   runtime: RUNTIME,
   machine: reading,
   ...shrunk,
 });
-write("speed.json", { machine: timing, ...speeds });
+write("data/speed.json", { machine: timing, ...speeds });

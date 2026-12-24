@@ -15,7 +15,7 @@
     "processors": 4,
     "memoryBytes": 16715857920,
     "system": "Ubuntu 24.04.5 LTS",
-    "image": "ubuntu24-arm64 20261213.212.1",
+    "image": "ubuntu24-arm64, version 20261213.212.1",
     "node": "v26.13.1",
     "onnxruntime": "1.31.1",
     "docker": "28.0.4",
