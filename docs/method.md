@@ -199,7 +199,7 @@ adapters with their authors' code.
 
 If both counted, altslate small would read 1,806 of all 2,117 messages right and our copy 1,699. The copy would still lose
 5.1 points, and 1 is allowed. These numbers come from reading the messages again on our own computer, because the published
-files hold no answers.
+files hold no answers. There, these four tools have the same outcome for every message as on GitHub's machine.
 
 ## When we would train a model
 

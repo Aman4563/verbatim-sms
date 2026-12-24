@@ -163,7 +163,8 @@ describe("wording", () => {
     expect(alike(build([...CLOSED, again], 1)).join()).toContain("same wording");
   });
 
-  test("no tracked file contains a sealed sentence", () => {
+  // It reads every file, and results/ alone has 12 MB.
+  test("no tracked file contains a sealed sentence", { timeout: 60_000 }, () => {
     const find = leakFinder({ families: CLOSED, seed: 1 }, { families: OPEN, seed: 1 });
     expect(find("data/notes.md", `Look: ${messages[0]?.text}`)).toContain("a text");
     // The made-up set itself is the only one that holds its wording.
