@@ -3,6 +3,7 @@
  * answer. The examples are those that the authors publish. No model runs here, and none of our messages is used.
  */
 import { describe, expect, test } from "vitest";
+import { inTwoLines } from "../scripts/reference.ts";
 import { altslateFields, altslateReader, parse } from "../src/tools/altslate.ts";
 import { bpeTokenizer, type TokenizerFile } from "../src/tools/bpe.ts";
 import {
@@ -13,6 +14,7 @@ import {
   wordsOf,
 } from "../src/tools/indicfin.ts";
 import { type Run, readSpans } from "../src/tools/tagger.ts";
+import fixture from "./fixtures/indicfin-pieces.json" with { type: "json" };
 
 // Joined from parts, so that this file passes the privacy scan.
 const id = (name: string, ending: string) => [name, ending].join("@");
@@ -170,6 +172,29 @@ describe("answers in our four fields", () => {
     expect(altslateFields({ type: "none", amount: "Rs 8" }).amountPaise).toBe(800);
     expect(altslateFields({ type: "debit", amount: "of Rs" }).amountPaise).toBeNaN();
   });
+  // The decoding on the card takes a dash off the end of a value, so of "/-" only the slash is left.
+  test.each([
+    ["Rs 500/-", 50_000],
+    ["Rs.1,20,000.50/-", 12_000_050],
+    ["₹500 /-", 50_000],
+    ["ரூ. 500", 50_000],
+    ["ரூ.1,490.00", 149_000],
+    ["ரூபாய் 500", 50_000],
+    ["500 ரூபாய்", 50_000],
+    ["Rs . 500", 50_000],
+    ["INR  . 1,200.50", 120_050],
+    ["रु . ५००/-", 50_000],
+  ])("altslate small: %s is an amount like any other", (amount, paise) => {
+    const { text, spans } = decode([[amount, "B-amount_debit"]]);
+    expect(altslateFields(parse(text, spans)).amountPaise).toBe(paise);
+  });
+  test.each(["Rs 500/600", "Rs 5 லட்சம்", "of . 500", "Rs 1 . 500", "/"])(
+    "altslate small: %s still isn't one",
+    (amount) => {
+      const { text, spans } = decode([[amount, "B-amount_debit"]]);
+      expect(altslateFields(parse(text, spans)).amountPaise).toBeNaN();
+    },
+  );
   test("IndicFin-Edge v2: its amount is a number of rupees", () => {
     const answer = {
       direction: "credit" as const,
@@ -341,6 +366,13 @@ describe("card examples: IndicFin-Edge v2", () => {
     });
     expect(() => read("Rs 1", "REFUND")).toThrow("REFUND");
   });
+  test.each([
+    ["₹१,२००.५०", 1200.5],
+    ["ரூ ௫௦௦", 500],
+    ["৭৫", 75],
+  ])("an amount may have the digits of any script: %s", (amount, rupees) => {
+    expect(read(`${amount} 7`, "EXPENSE", [["AMT", amount]]).amount).toBe(rupees);
+  });
   test("only the first span of a kind counts, and a new start or a gap ends one", () => {
     const words = ["Zepto", "Marketplace", "Swiggy", "on", "Swiggy"];
     const answer = (tags: string[]) =>
@@ -511,6 +543,19 @@ describe("the pieces of IndicFin-Edge v2", () => {
       "।",
     ]);
     expect(wordsOf("  ")).toEqual([]);
+  });
+  // What the model was trained on decides how a text is prepared, so this is the author's file and not the demo page.
+  test.each(fixture.texts)("the pieces of the author's tokenizer.json: $text", (expected) => {
+    const own = wordsOf(expected.text);
+    const { ids, mask, words } = cutWords(own, fixture.vocabulary);
+    const real = ids.filter((_, i) => mask[i] === 1);
+    expect({ text: expected.text, ...inTwoLines([own, real, words]) }).toEqual(expected);
+  });
+  test("its texts have every script of India", () => {
+    const all = fixture.texts.map(({ text }) => text).join("");
+    const scripts =
+      "Devanagari Bengali Gurmukhi Gujarati Oriya Tamil Telugu Kannada Malayalam Arabic Latin";
+    for (const name of scripts.split(" ")) expect(all).toMatch(RegExp(`\\p{Script=${name}}`, "u"));
   });
   test("words are cut into known pieces, without accents and capitals, and filled up to 128", () => {
     const { ids, mask, words } = cutWords(["Swiggy", "Café", "1,200", "Zebra"], vocabulary);

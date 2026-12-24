@@ -7,6 +7,7 @@ import { parse } from "yaml";
 const FOLDER = join(import.meta.dirname, "..", ".github", "workflows");
 interface Step {
   name?: string;
+  if?: string;
   uses?: string;
   run?: string;
   shell?: string;
@@ -60,6 +61,23 @@ describe("nothing but known lines gets into a log", () => {
       expect(messages).toBeGreaterThan(last);
     }
   });
+});
+
+test("a step that fails stops its job, so that nothing is uploaded after a check has refused it", () => {
+  for (const job of jobs) {
+    for (const part of [job, ...job.steps]) expect(part).not.toHaveProperty("continue-on-error");
+    // A condition such as always() would go on after a failure.
+    for (const { if: condition } of job.steps) {
+      expect(condition ?? "matrix.job").toMatch(/^matrix\.job(?: [!=]= 'bench')?$/);
+    }
+    for (const step of job.steps.slice(-2)) expect(step).not.toHaveProperty("if");
+  }
+});
+
+test("the adapters of the models are compared with the authors' own code", () => {
+  const all = runs.jobs.prepare.steps.flatMap(({ run = "" }: Step) => run.trim().split("\n"));
+  const checks = ["check-pieces", "check-models"].map((name) => `node scripts/${name}.ts`);
+  expect(all).toEqual(expect.arrayContaining(checks));
 });
 
 test("only packed files leave a machine, and they are kept for 14 days", () => {

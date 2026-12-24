@@ -23,10 +23,13 @@ const SAFE = [
   // The files that are downloaded, and the counts that belong to them
   "data/[a-z-]+\\.json (?:is up to date|was up to date|written|differs from the downloaded files)",
   `${NAME}: ${FILE}, \\d+ bytes`,
-  // scripts/speed.ts, scripts/compare-pieces.ts, scripts/check-models.ts and scripts/pack-run.ts
+  // scripts/speed.ts, scripts/compare-pieces.ts, scripts/check-pieces.ts, scripts/check-models.ts and scripts/pack-run.ts
   `speed: ${NAME} was timed on \\d+ messages`,
   `pieces: ${NAME}, \\d+ messages compared`,
-  `check: ${NAME}, \\d+ of \\d+ answers are those of the author's own code`,
+  `check: ${NAME}, \\d+ of \\d+ (?:messages|other texts) have the pieces of the author's tokenizer`,
+  `check: ${NAME}, \\d+ of \\d+ (?:made-up )?answers are those of the author's own code`,
+  `check: ${NAME}, \\d+ of \\d+ fixtures are up to date`,
+  "cut: [\\d.]+% of the pieces stay with characters of four kinds, [\\d.]+% with all",
   "check: the copy (?:works|is broken)",
   "pack: \\d+ files, \\d+ bytes, and no text of a message in them",
   "pack: SHA256SUMS has the SHA-256 [0-9a-f]{64}",

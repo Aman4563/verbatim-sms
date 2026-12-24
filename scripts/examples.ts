@@ -128,6 +128,18 @@ async function transactionExamples(): Promise<Example[]> {
   return [{ name: "readme", text, sender: null, expected }];
 }
 
+/** Every example message in the files of three tools, also those that say nothing about the answer. */
+export async function publishedTexts(): Promise<string[]> {
+  const { files } = await toolSource("omoi-sms-parser");
+  const bodies = ["test/parser.spec.ts", "src/corpus.ts"].flatMap((path) =>
+    [...(files.get(path) ?? "").matchAll(new RegExp(String.raw`body:\s*${STRING}`, "g"))].map(
+      ([, body = ""]) => literal(body),
+    ),
+  );
+  const others = [...(await indianBankExamples()), ...(await smsledgerExamples())];
+  return [...new Set([...bodies, ...others.map(({ text }) => text)])];
+}
+
 async function readmeExample(name: string, pattern: RegExp, sender: string, expected: Values) {
   const text = pattern.exec((await toolSource(name)).files.get("README.md") ?? "")?.[1] ?? "";
   return { name: "readme", text, sender, expected };

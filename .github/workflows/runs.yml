@@ -65,13 +65,14 @@ jobs:
           node scripts/models.ts
           python tools/shrink_tagger.py .cache/models/altslate .cache/models/altslate-shrunk
           mkdir "$RUNNER_TEMP/run"
-      - name: Do the adapters give what the authors' own code gives?
-        run: |
-          node scripts/tool-examples.ts --models
-          node scripts/check-models.ts
       - &messages
         name: Download the messages by other people
         run: node scripts/outside-sets.ts --check
+      - name: Do the adapters give what the authors' own code gives?
+        run: |
+          node scripts/tool-examples.ts --models
+          node scripts/check-pieces.ts
+          node scripts/check-models.ts
       - name: Can a tool be timed here?
         run: node scripts/speed.ts --tool naive --tool pennywise --limit 20 --out "$RUNNER_TEMP/run/speed.json"
       - name: Keep the sizes and hashes of the copy, not the copy

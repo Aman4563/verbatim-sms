@@ -46,10 +46,19 @@ export function altslateReader({ tokenizer, labels, maxPieces, run }: Altslate) 
   };
 }
 
-/** Its card: amounts come back as written, "convert them yourself". */
+/**
+ * Its card: amounts come back as written, "convert them yourself". Three ordinary ways of writing one need a step more:
+ * "Rs 500/-", of which the card's own rule for the ends of a value leaves "Rs 500/", the Tamil "ரூ. 500" and "Rs . 500".
+ */
+const plainAmount = (amount: string) =>
+  amount
+    .replace(/(?<=\p{Nd})\s*\/$/u, "")
+    .replace(/ரூ(?:பாய்)?\.?/, "Rs")
+    .replace(/^([\p{L}\p{M}]+)\s+\./u, "$1");
+
 export const altslateFields = (answer: Parsed): Omit<Reading, "offered"> => ({
   direction: answer.type,
-  amountPaise: rupeesToPaise(answer.amount),
+  amountPaise: rupeesToPaise(answer.amount && plainAmount(answer.amount)),
   accountTail: answer.account ?? null,
   counterparty: answer.counterparty ?? null,
 });
