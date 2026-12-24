@@ -1,4 +1,5 @@
 /** Writes the report as a page. Every table goes through `table`, which can't be called without a line on the labels. */
+import lock from "../../data/sources.lock.json" with { type: "json" };
 import type { Status } from "../check/status.ts";
 import { FIELDS, type Field } from "../core/types.ts";
 import { FEWEST_PAYMENT_ROOTS } from "../external/load.ts";
@@ -75,6 +76,12 @@ function counted(n: number, tally: Pick<Tally, "missing" | "waiting">, of: numbe
   if (gap > 0) return `${n} of ${of}, ${gap} missing`;
   const open = tally.waiting === 0 ? "" : `, ${tally.waiting} to be read again`;
   return `${percent(n / of)} (${n} of ${of})${open}`;
+}
+
+/** The label of a tool with a link to its author's page. The label may say more than the name, such as which version. */
+function linked(label: string): string {
+  const source = lock.sources.find(({ name }) => label.startsWith(name));
+  return source === undefined ? label : `[${label}](${source.url})`;
 }
 
 /** Marks a share for all four fields that the tool can't reach in full, because it doesn't offer them all. */
@@ -731,7 +738,7 @@ export function reportPage(summary: Summary, statuses: Statuses, extras: Extras 
     tools
       .map(
         ({ id, label, version, licence, offered }) =>
-          `- **${label}** ${version}, ${licence}. Reports: ${offered.map((field) => FIELD_NAMES[field]).join(", ")}.${CORRECTED.has(id) ? " Its adapter was corrected after the first results were known." : ""}`,
+          `- **${linked(label)}** ${version}, ${licence}. Reports: ${offered.map((field) => FIELD_NAMES[field]).join(", ")}.${CORRECTED.has(id) ? " Its adapter was corrected after the first results were known." : ""}`,
       )
       .join("\n"),
     ...(tools.some(({ id }) => CORRECTED.has(id))

@@ -670,6 +670,19 @@ describe("the page", () => {
     // Without such a tool there is nothing to explain.
     expect(text).not.toContain("corrected");
   });
+  test("links to the page of a tool's author", () => {
+    const some = resultsOf({ dev: messages }, [
+      [info("x", { label: "altslate small, shrunk by us" }), perfect],
+      [info("y", { label: "smsledger (repository version)" }), perfect],
+    ]);
+    const page = reportPage(summarise(some), some.statuses);
+    expect(page).toContain(
+      "- **[altslate small, shrunk by us](https://huggingface.co/altslate/indian-sms-transaction-parser-small)** 1.0",
+    );
+    expect(page).toContain(
+      "- **[smsledger (repository version)](https://github.com/safwanpp/smsledger)** 1.0",
+    );
+  });
   test("tells names with a comma in them apart", () => {
     const some = resultsOf({ dev: messages }, [
       [info("x", { label: "Small", claimsHindi: true }), perfect],

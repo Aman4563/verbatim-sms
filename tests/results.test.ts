@@ -33,6 +33,12 @@ test("the later figures of the corrected tools are those of the results", () => 
   }
 });
 
+test("the report links to the page of every tool that isn't ours", () => {
+  const report = readFileSync("results/report.md", "utf8");
+  for (const { id, label } of summary.tools.filter((tool) => tool.id !== "naive"))
+    expect(report, id).toContain(`- **[${label}](https://`);
+});
+
 test("smsledger covers as little as the page on the method says", () => {
   const { templates } = parser as unknown as { templates: { def: { patterns: unknown[] } }[] };
   const patterns = templates.reduce((all, { def }) => all + def.patterns.length, 0);
