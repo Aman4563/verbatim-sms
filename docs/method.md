@@ -151,6 +151,9 @@ _Labels: written by AI and checked by AI, not by a person. Those of messages by 
   gives an amount in one of the three forms. The first run had another processor, a Neoverse-V3 instead of a Neoverse-N2.
 - **Every changed outcome is in a message that a correction touches.**
 
+GitHub deletes the files of the first run on 2027-01-07. [`data/first-run.json`](../data/first-run.json) keeps its counts for
+these three tools: by set, by language, by letters and by field.
+
 ### Speed and memory
 
 Three more jobs time the tools, one after the other, with nothing else running. This was decided on the same day, before
@@ -200,7 +203,8 @@ adapters with their authors' code.
 
 If both counted, altslate small would read 1,806 of all 2,117 messages right and our copy 1,699. The copy would still lose
 5.1 points, and 1 is allowed. These numbers come from reading the messages again on our own computer, because the published
-files hold no answers. There, these four tools have the same outcome for every message as on GitHub's machine.
+files hold no answers. There, altslate small, our copy, txnparse and our own dozen lines have the same outcome for every
+message as on GitHub's machine.
 
 ## When we would train a model
 

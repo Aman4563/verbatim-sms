@@ -1,6 +1,6 @@
 /** What the pages say about the results, compared with results/. The report itself is checked by `npm run report`. */
 import { readFileSync } from "node:fs";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { DRAWN } from "../src/bench/draw.ts";
 import { CORRECTED } from "../src/bench/page.ts";
 import { MAIN_PART, type Summary, type Tally } from "../src/bench/report.ts";
@@ -22,16 +22,66 @@ const sum = (id: string, sets: string[], of: (tally: Tally) => number) =>
 const every = Object.keys(summary.sets);
 const outside = every.filter((set) => set !== "dev");
 
-test("the later figures of the corrected tools are those of the results", () => {
+describe("the page on the method gives the figures of the corrected tools", () => {
   const start = method.indexOf("### What we changed after the first results");
   const part = method.slice(start, method.indexOf("\n### ", start + 1));
-  for (const id of CORRECTED) {
+  const cellsOf = (id: string) => {
     const row = part.split("\n").find((line) => line.startsWith(`| ${labelOf(id)} `));
-    const cells = row?.split("|").map((cell) => cell.trim()) ?? [];
-    const right = sum(id, every, (tally) => tally.right);
-    expect(cells[3], id).toBe(right.toLocaleString("en"));
-    expect(cells[5], id).toBe(String(tallyOf(id, "dev", MAIN_PART).right));
-  }
+    return row?.split("|").map((cell) => cell.trim()) ?? [];
+  };
+  test("the later ones from the results", () => {
+    for (const id of CORRECTED) {
+      const right = sum(id, every, (tally) => tally.right);
+      expect(cellsOf(id)[3], id).toBe(right.toLocaleString("en"));
+      expect(cellsOf(id)[5], id).toBe(String(tallyOf(id, "dev", MAIN_PART).right));
+    }
+  });
+
+  // GitHub deletes the files of the first run, so its counts are kept here.
+  type Counts = Pick<Tally, "messages" | "payments" | "right" | "paymentsRight" | "fields">;
+  type Parts = Record<"sets" | "languages" | "letters", Record<string, Counts>>;
+  const first: { tools: Record<string, Parts> } = JSON.parse(
+    readFileSync("data/first-run.json", "utf8"),
+  );
+  const partsOf = (id: string): Parts => {
+    const parts = first.tools[id];
+    if (parts === undefined) throw new Error(`no counts of ${id}`);
+    return parts;
+  };
+  const added = (parts: Record<string, Counts>) =>
+    (["messages", "payments", "right", "paymentsRight"] as const).map((key) =>
+      Object.values(parts).reduce((all, counts) => all + counts[key], 0),
+    );
+  const atFirst = (id: string) => added(partsOf(id).sets)[2] ?? 0;
+  test("the earlier ones from the counts of the first run", () => {
+    expect(Object.keys(first.tools)).toEqual([...CORRECTED]);
+    for (const id of CORRECTED) {
+      expect(cellsOf(id)[2], id).toBe(atFirst(id).toLocaleString("en"));
+      expect(cellsOf(id)[4], id).toBe(String(partsOf(id).languages[MAIN_PART]?.right));
+    }
+    const now = (id: string) => sum(id, every, (tally) => tally.right);
+    const { hindi, tamil, others } = partsOf("indicfin").letters;
+    if (!hindi || !tamil || !others) throw new Error("the letters are missing");
+    expect(flat).toContain(`reads ${atFirst("indicfin") - now("indicfin")} fewer right than with`);
+    expect(flat).toContain(
+      `Of the ${hindi.messages + tamil.messages} messages with Hindi or Tamil letters it now reads ${now("indicfin") - others.right} right, and before it was ${hindi.right + tamil.right}. Of all others it reads ${others.right} right, as before.`,
+    );
+    const lost = (atFirst("altslate") - atFirst("altslate-shrunk")) / 21.17;
+    expect(flat).toContain(`Before it was ${lost.toFixed(1)}, and 1 is allowed.`);
+  });
+  test("and these counts fit together, and are of the same messages", () => {
+    for (const id of CORRECTED) {
+      const { sets, languages, letters } = partsOf(id);
+      expect(Object.keys(sets), id).toEqual(every);
+      for (const [set, { messages, payments }] of Object.entries(sets))
+        expect({ messages, payments }, id).toMatchObject({
+          messages: tallyOf(id, set).messages,
+          payments: tallyOf(id, set).payments,
+        });
+      expect(added(letters), id).toEqual(added(sets));
+      expect(added(languages), id).toEqual(added({ dev: sets.dev as Counts }));
+    }
+  });
 });
 
 test("the strict rule on a name with its ID changes no tool's place, as the page on the method says", () => {

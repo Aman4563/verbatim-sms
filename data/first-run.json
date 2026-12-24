@@ -1,0 +1,1106 @@
+{
+  "about": "What three tools did in the first run, before their adapters were corrected. GitHub deletes that run's files on 2027-01-07. The counts are made like those in results/summary.json: by our labels, with the sender, the direction over all messages and the other fields over payments. 'languages' covers only our own messages, and 'letters' all sets. 'sums' is the SHA-256 of the list of hashes that the job made of its files. It is in the job's log too.",
+  "labels": "Ours were generated together with the messages, not yet checked by a person. Those of messages by other people are their publishers'.",
+  "machine": {
+    "machine": "ubuntu-24.04-arm",
+    "processor": "Neoverse-V3",
+    "processors": 4,
+    "memoryBytes": 16715857920,
+    "system": "Ubuntu 24.04.5 LTS",
+    "image": "ubuntu24-arm64, version 20261213.212.1",
+    "node": "v26.13.1",
+    "onnxruntime": "1.31.1",
+    "docker": "28.0.4",
+    "commit": "c68c72746a9741ae16052a43db8d357e9c2ad8f5",
+    "run": "51620861631"
+  },
+  "sums": "c58074df58ffcc4a8b26e14c8d4017561ca8d7688ded5fa287f0783df8a071b4",
+  "tools": {
+    "altslate": {
+      "sets": {
+        "dev": {
+          "messages": 360,
+          "payments": 250,
+          "right": 244,
+          "paymentsRight": 154,
+          "fields": {
+            "direction": {
+              "right": 315,
+              "wrong": 7,
+              "missing": 18,
+              "invented": 20,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 229,
+              "wrong": 19,
+              "missing": 2,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 244,
+              "wrong": 2,
+              "missing": 4,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 192,
+              "wrong": 26,
+              "missing": 8,
+              "invented": 24,
+              "not-offered": 0
+            }
+          }
+        },
+        "paisaparse-test": {
+          "messages": 600,
+          "payments": 227,
+          "right": 488,
+          "paymentsRight": 119,
+          "fields": {
+            "direction": {
+              "right": 525,
+              "wrong": 47,
+              "missing": 24,
+              "invented": 4,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 182,
+              "wrong": 43,
+              "missing": 2,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 222,
+              "wrong": 2,
+              "missing": 3,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 201,
+              "wrong": 7,
+              "missing": 19,
+              "invented": 0,
+              "not-offered": 0
+            }
+          }
+        },
+        "paisaparse-hard": {
+          "messages": 151,
+          "payments": 65,
+          "right": 117,
+          "paymentsRight": 36,
+          "fields": {
+            "direction": {
+              "right": 128,
+              "wrong": 10,
+              "missing": 8,
+              "invented": 5,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 60,
+              "wrong": 5,
+              "missing": 0,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 65,
+              "wrong": 0,
+              "missing": 0,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 50,
+              "wrong": 6,
+              "missing": 6,
+              "invented": 3,
+              "not-offered": 0
+            }
+          }
+        },
+        "paisaparse-warning": {
+          "messages": 60,
+          "payments": 0,
+          "right": 60,
+          "paymentsRight": 0,
+          "fields": {
+            "direction": {
+              "right": 60,
+              "wrong": 0,
+              "missing": 0,
+              "invented": 0,
+              "not-offered": 0
+            }
+          }
+        },
+        "payment-corpus": {
+          "messages": 156,
+          "payments": 102,
+          "right": 122,
+          "paymentsRight": 77,
+          "fields": {
+            "direction": {
+              "right": 138,
+              "wrong": 6,
+              "missing": 3,
+              "invented": 9,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 98,
+              "wrong": 4,
+              "missing": 0,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 99,
+              "wrong": 0,
+              "missing": 0,
+              "invented": 3,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 90,
+              "wrong": 3,
+              "missing": 3,
+              "invented": 6,
+              "not-offered": 0
+            }
+          }
+        },
+        "scam-text": {
+          "messages": 790,
+          "payments": 0,
+          "right": 750,
+          "paymentsRight": 0,
+          "fields": {
+            "direction": {
+              "right": 750,
+              "wrong": 0,
+              "missing": 0,
+              "invented": 40,
+              "not-offered": 0
+            }
+          }
+        }
+      },
+      "languages": {
+        "en-hinglish": {
+          "messages": 315,
+          "payments": 220,
+          "right": 209,
+          "paymentsRight": 134,
+          "fields": {
+            "direction": {
+              "right": 270,
+              "wrong": 7,
+              "missing": 18,
+              "invented": 20,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 199,
+              "wrong": 19,
+              "missing": 2,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 214,
+              "wrong": 2,
+              "missing": 4,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 172,
+              "wrong": 25,
+              "missing": 8,
+              "invented": 15,
+              "not-offered": 0
+            }
+          }
+        },
+        "hi": {
+          "messages": 45,
+          "payments": 30,
+          "right": 35,
+          "paymentsRight": 20,
+          "fields": {
+            "direction": {
+              "right": 45,
+              "wrong": 0,
+              "missing": 0,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 30,
+              "wrong": 0,
+              "missing": 0,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 30,
+              "wrong": 0,
+              "missing": 0,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 20,
+              "wrong": 1,
+              "missing": 0,
+              "invented": 9,
+              "not-offered": 0
+            }
+          }
+        }
+      },
+      "letters": {
+        "hindi": {
+          "messages": 338,
+          "payments": 112,
+          "right": 284,
+          "paymentsRight": 73,
+          "fields": {
+            "direction": {
+              "right": 299,
+              "wrong": 11,
+              "missing": 13,
+              "invented": 15,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 101,
+              "wrong": 9,
+              "missing": 2,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 112,
+              "wrong": 0,
+              "missing": 0,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 94,
+              "wrong": 5,
+              "missing": 3,
+              "invented": 10,
+              "not-offered": 0
+            }
+          }
+        },
+        "tamil": {
+          "messages": 208,
+          "payments": 73,
+          "right": 167,
+          "paymentsRight": 33,
+          "fields": {
+            "direction": {
+              "right": 181,
+              "wrong": 18,
+              "missing": 8,
+              "invented": 1,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 56,
+              "wrong": 17,
+              "missing": 0,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 73,
+              "wrong": 0,
+              "missing": 0,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 63,
+              "wrong": 5,
+              "missing": 4,
+              "invented": 1,
+              "not-offered": 0
+            }
+          }
+        },
+        "others": {
+          "messages": 1571,
+          "payments": 459,
+          "right": 1330,
+          "paymentsRight": 280,
+          "fields": {
+            "direction": {
+              "right": 1436,
+              "wrong": 41,
+              "missing": 32,
+              "invented": 62,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 412,
+              "wrong": 45,
+              "missing": 2,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 445,
+              "wrong": 4,
+              "missing": 7,
+              "invented": 3,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 376,
+              "wrong": 32,
+              "missing": 29,
+              "invented": 22,
+              "not-offered": 0
+            }
+          }
+        }
+      }
+    },
+    "altslate-shrunk": {
+      "sets": {
+        "dev": {
+          "messages": 360,
+          "payments": 250,
+          "right": 214,
+          "paymentsRight": 120,
+          "fields": {
+            "direction": {
+              "right": 294,
+              "wrong": 24,
+              "missing": 26,
+              "invented": 16,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 210,
+              "wrong": 38,
+              "missing": 2,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 241,
+              "wrong": 5,
+              "missing": 4,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 167,
+              "wrong": 39,
+              "missing": 19,
+              "invented": 25,
+              "not-offered": 0
+            }
+          }
+        },
+        "paisaparse-test": {
+          "messages": 600,
+          "payments": 227,
+          "right": 423,
+          "paymentsRight": 69,
+          "fields": {
+            "direction": {
+              "right": 455,
+              "wrong": 52,
+              "missing": 74,
+              "invented": 19,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 142,
+              "wrong": 58,
+              "missing": 27,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 216,
+              "wrong": 2,
+              "missing": 9,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 178,
+              "wrong": 12,
+              "missing": 36,
+              "invented": 1,
+              "not-offered": 0
+            }
+          }
+        },
+        "paisaparse-hard": {
+          "messages": 151,
+          "payments": 65,
+          "right": 103,
+          "paymentsRight": 24,
+          "fields": {
+            "direction": {
+              "right": 117,
+              "wrong": 7,
+              "missing": 20,
+              "invented": 7,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 50,
+              "wrong": 7,
+              "missing": 8,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 64,
+              "wrong": 0,
+              "missing": 0,
+              "invented": 1,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 38,
+              "wrong": 8,
+              "missing": 16,
+              "invented": 3,
+              "not-offered": 0
+            }
+          }
+        },
+        "paisaparse-warning": {
+          "messages": 60,
+          "payments": 0,
+          "right": 60,
+          "paymentsRight": 0,
+          "fields": {
+            "direction": {
+              "right": 60,
+              "wrong": 0,
+              "missing": 0,
+              "invented": 0,
+              "not-offered": 0
+            }
+          }
+        },
+        "payment-corpus": {
+          "messages": 156,
+          "payments": 102,
+          "right": 112,
+          "paymentsRight": 64,
+          "fields": {
+            "direction": {
+              "right": 132,
+              "wrong": 8,
+              "missing": 10,
+              "invented": 6,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 90,
+              "wrong": 10,
+              "missing": 2,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 99,
+              "wrong": 0,
+              "missing": 0,
+              "invented": 3,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 87,
+              "wrong": 6,
+              "missing": 0,
+              "invented": 9,
+              "not-offered": 0
+            }
+          }
+        },
+        "scam-text": {
+          "messages": 790,
+          "payments": 0,
+          "right": 756,
+          "paymentsRight": 0,
+          "fields": {
+            "direction": {
+              "right": 756,
+              "wrong": 0,
+              "missing": 0,
+              "invented": 34,
+              "not-offered": 0
+            }
+          }
+        }
+      },
+      "languages": {
+        "en-hinglish": {
+          "messages": 315,
+          "payments": 220,
+          "right": 189,
+          "paymentsRight": 110,
+          "fields": {
+            "direction": {
+              "right": 252,
+              "wrong": 21,
+              "missing": 26,
+              "invented": 16,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 186,
+              "wrong": 32,
+              "missing": 2,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 213,
+              "wrong": 4,
+              "missing": 3,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 153,
+              "wrong": 33,
+              "missing": 18,
+              "invented": 16,
+              "not-offered": 0
+            }
+          }
+        },
+        "hi": {
+          "messages": 45,
+          "payments": 30,
+          "right": 25,
+          "paymentsRight": 10,
+          "fields": {
+            "direction": {
+              "right": 42,
+              "wrong": 3,
+              "missing": 0,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 24,
+              "wrong": 6,
+              "missing": 0,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 28,
+              "wrong": 1,
+              "missing": 1,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 14,
+              "wrong": 6,
+              "missing": 1,
+              "invented": 9,
+              "not-offered": 0
+            }
+          }
+        }
+      },
+      "letters": {
+        "hindi": {
+          "messages": 338,
+          "payments": 112,
+          "right": 263,
+          "paymentsRight": 51,
+          "fields": {
+            "direction": {
+              "right": 293,
+              "wrong": 19,
+              "missing": 12,
+              "invented": 14,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 82,
+              "wrong": 24,
+              "missing": 6,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 109,
+              "wrong": 1,
+              "missing": 2,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 86,
+              "wrong": 11,
+              "missing": 6,
+              "invented": 9,
+              "not-offered": 0
+            }
+          }
+        },
+        "tamil": {
+          "messages": 208,
+          "payments": 73,
+          "right": 135,
+          "paymentsRight": 9,
+          "fields": {
+            "direction": {
+              "right": 141,
+              "wrong": 11,
+              "missing": 47,
+              "invented": 9,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 31,
+              "wrong": 23,
+              "missing": 19,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 67,
+              "wrong": 1,
+              "missing": 5,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 48,
+              "wrong": 3,
+              "missing": 22,
+              "invented": 0,
+              "not-offered": 0
+            }
+          }
+        },
+        "others": {
+          "messages": 1571,
+          "payments": 459,
+          "right": 1270,
+          "paymentsRight": 217,
+          "fields": {
+            "direction": {
+              "right": 1380,
+              "wrong": 61,
+              "missing": 71,
+              "invented": 59,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 379,
+              "wrong": 66,
+              "missing": 14,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 444,
+              "wrong": 5,
+              "missing": 6,
+              "invented": 4,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 336,
+              "wrong": 51,
+              "missing": 43,
+              "invented": 29,
+              "not-offered": 0
+            }
+          }
+        }
+      }
+    },
+    "indicfin": {
+      "sets": {
+        "dev": {
+          "messages": 360,
+          "payments": 250,
+          "right": 120,
+          "paymentsRight": 65,
+          "fields": {
+            "direction": {
+              "right": 233,
+              "wrong": 54,
+              "missing": 18,
+              "invented": 55,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 197,
+              "wrong": 40,
+              "missing": 13,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 148,
+              "wrong": 9,
+              "missing": 93,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 132,
+              "wrong": 57,
+              "missing": 20,
+              "invented": 41,
+              "not-offered": 0
+            }
+          }
+        },
+        "paisaparse-test": {
+          "messages": 600,
+          "payments": 227,
+          "right": 150,
+          "paymentsRight": 41,
+          "fields": {
+            "direction": {
+              "right": 262,
+              "wrong": 52,
+              "missing": 22,
+              "invented": 264,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 156,
+              "wrong": 54,
+              "missing": 17,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 146,
+              "wrong": 6,
+              "missing": 75,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 126,
+              "wrong": 61,
+              "missing": 10,
+              "invented": 30,
+              "not-offered": 0
+            }
+          }
+        },
+        "paisaparse-hard": {
+          "messages": 151,
+          "payments": 65,
+          "right": 44,
+          "paymentsRight": 17,
+          "fields": {
+            "direction": {
+              "right": 73,
+              "wrong": 18,
+              "missing": 1,
+              "invented": 59,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 59,
+              "wrong": 2,
+              "missing": 4,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 58,
+              "wrong": 3,
+              "missing": 4,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 29,
+              "wrong": 16,
+              "missing": 12,
+              "invented": 8,
+              "not-offered": 0
+            }
+          }
+        },
+        "paisaparse-warning": {
+          "messages": 60,
+          "payments": 0,
+          "right": 25,
+          "paymentsRight": 0,
+          "fields": {
+            "direction": {
+              "right": 25,
+              "wrong": 0,
+              "missing": 0,
+              "invented": 35,
+              "not-offered": 0
+            }
+          }
+        },
+        "payment-corpus": {
+          "messages": 156,
+          "payments": 102,
+          "right": 74,
+          "paymentsRight": 30,
+          "fields": {
+            "direction": {
+              "right": 127,
+              "wrong": 7,
+              "missing": 12,
+              "invented": 10,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 90,
+              "wrong": 8,
+              "missing": 4,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 84,
+              "wrong": 0,
+              "missing": 18,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 44,
+              "wrong": 33,
+              "missing": 2,
+              "invented": 23,
+              "not-offered": 0
+            }
+          }
+        },
+        "scam-text": {
+          "messages": 790,
+          "payments": 0,
+          "right": 607,
+          "paymentsRight": 0,
+          "fields": {
+            "direction": {
+              "right": 607,
+              "wrong": 0,
+              "missing": 0,
+              "invented": 183,
+              "not-offered": 0
+            }
+          }
+        }
+      },
+      "languages": {
+        "en-hinglish": {
+          "messages": 315,
+          "payments": 220,
+          "right": 111,
+          "paymentsRight": 56,
+          "fields": {
+            "direction": {
+              "right": 215,
+              "wrong": 42,
+              "missing": 18,
+              "invented": 40,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 178,
+              "wrong": 34,
+              "missing": 8,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 138,
+              "wrong": 9,
+              "missing": 73,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 119,
+              "wrong": 57,
+              "missing": 5,
+              "invented": 39,
+              "not-offered": 0
+            }
+          }
+        },
+        "hi": {
+          "messages": 45,
+          "payments": 30,
+          "right": 9,
+          "paymentsRight": 9,
+          "fields": {
+            "direction": {
+              "right": 18,
+              "wrong": 12,
+              "missing": 0,
+              "invented": 15,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 19,
+              "wrong": 6,
+              "missing": 5,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 10,
+              "wrong": 0,
+              "missing": 20,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 13,
+              "wrong": 0,
+              "missing": 15,
+              "invented": 2,
+              "not-offered": 0
+            }
+          }
+        }
+      },
+      "letters": {
+        "hindi": {
+          "messages": 338,
+          "payments": 112,
+          "right": 38,
+          "paymentsRight": 25,
+          "fields": {
+            "direction": {
+              "right": 83,
+              "wrong": 42,
+              "missing": 0,
+              "invented": 213,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 80,
+              "wrong": 25,
+              "missing": 7,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 69,
+              "wrong": 0,
+              "missing": 43,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 54,
+              "wrong": 25,
+              "missing": 26,
+              "invented": 7,
+              "not-offered": 0
+            }
+          }
+        },
+        "tamil": {
+          "messages": 208,
+          "payments": 73,
+          "right": 14,
+          "paymentsRight": 10,
+          "fields": {
+            "direction": {
+              "right": 55,
+              "wrong": 22,
+              "missing": 0,
+              "invented": 131,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 48,
+              "wrong": 18,
+              "missing": 7,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 53,
+              "wrong": 1,
+              "missing": 19,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 33,
+              "wrong": 23,
+              "missing": 8,
+              "invented": 9,
+              "not-offered": 0
+            }
+          }
+        },
+        "others": {
+          "messages": 1571,
+          "payments": 459,
+          "right": 968,
+          "paymentsRight": 118,
+          "fields": {
+            "direction": {
+              "right": 1189,
+              "wrong": 67,
+              "missing": 53,
+              "invented": 262,
+              "not-offered": 0
+            },
+            "amountPaise": {
+              "right": 374,
+              "wrong": 61,
+              "missing": 24,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "accountTail": {
+              "right": 314,
+              "wrong": 17,
+              "missing": 128,
+              "invented": 0,
+              "not-offered": 0
+            },
+            "counterparty": {
+              "right": 244,
+              "wrong": 119,
+              "missing": 10,
+              "invented": 86,
+              "not-offered": 0
+            }
+          }
+        }
+      }
+    }
+  }
+}
