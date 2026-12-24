@@ -208,9 +208,11 @@ test("a model takes no sender, so the same text again gets the same answer witho
 
 test("the page gives the size of each model file as it is pinned", () => {
   const page = readFileSync(new URL("../docs/method.md", import.meta.url), "utf8");
+  // Another table with these names is further up.
+  const part = page.slice(page.indexOf("\n## The small models\n"));
   for (const { name, files } of LOCKED) {
     const bytes = files.find(({ path }) => path.endsWith(".onnx"))?.bytes ?? 0;
-    const row = page.split("\n").find((line) => line.startsWith(`| ${name} `));
+    const row = part.split("\n").find((line) => line.startsWith(`| ${name} `));
     expect(row).toContain(` ${Math.round(bytes / 1e6)} MB `);
   }
 });
