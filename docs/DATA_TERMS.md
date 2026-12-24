@@ -4,7 +4,8 @@ This page lists the licence and revision that each source stated when we read it
 At that point no dataset had been downloaded and no tool had been run, so the last column says what
 this project intends to publish. The datasets were downloaded on **2026-12-23**, and the licences read again at the
 pinned revisions: [what each one says](outside-sets.md#licences). The same revisions are in
-[`data/sources.lock.json`](../data/sources.lock.json).
+[`data/sources.lock.json`](../data/sources.lock.json). The pages of the small models were read on **2026-12-24** and
+**2026-12-25**.
 
 ## Messages
 
@@ -29,20 +30,28 @@ unfamiliar wording.
 
 ## Tools
 
-| Source                                                                                 | Licence                        | Pinned revision                            | What it is                                                                       |
-| -------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------ | -------------------------------------------------------------------------------- |
-| [transaction-sms-parser](https://github.com/saurabhgupta050890/transaction-sms-parser) | MIT                            | `9626d168970dc1e5175d8e4682e8cd2cb8e198a4` | Rules, JavaScript                                                                |
-| [omoi-sms-parser](https://github.com/abhirajsinha/omoi-sms-parser)                     | MIT                            | `7a865eeae0f23abc826bdb783fc7ccc48ca95915` | Rules, JavaScript                                                                |
-| [indian-bank-sms-parser](https://github.com/harshsingh-io/indian-bank-sms-parser)      | MIT                            | `e5363133cb41d8bf5f0ddf2c1ab1231dade89bb3` | Rules, JavaScript                                                                |
-| [smsledger](https://github.com/safwanpp/smsledger)                                     | MIT                            | `4b15e490d5dac4c5f5f3535071b890b046dc74ee` | Rules, JavaScript                                                                |
-| [txnparse](https://github.com/akshar2324/txnparse)                                     | MIT                            | `0f23d6663f48b3411fc65689a455424279fe78aa` | Rules, Kotlin                                                                    |
-| [PennyWise](https://github.com/sarim2000/pennywiseai-tracker)                          | AGPL-3.0                       | `158fa6ffb0894e8175aee6a653a579296ebc6c93` | Rules, Kotlin. Runs as a separate program, never in the page                     |
-| [altslate small](https://huggingface.co/altslate/indian-sms-transaction-parser-small)  | Apache-2.0, stated on the card | `d923e79aa6bf988ab02dbaf44741a39efdf9c872` | Small language model that marks the fields                                       |
-| [IndicFin-Edge v2](https://huggingface.co/anish595/indic-fin-edge-v2-onnx)             | None stated                    | `01ac17b006096de993bf5db529f1af50b20e70a2` | Small language model that marks the fields. Measured locally, never hosted by us |
+| Source                                                                                             | Licence                        | Pinned revision                            | What it is                                                                                                                             |
+| -------------------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| [transaction-sms-parser](https://github.com/saurabhgupta050890/transaction-sms-parser)             | MIT                            | `9626d168970dc1e5175d8e4682e8cd2cb8e198a4` | Rules, JavaScript                                                                                                                      |
+| [omoi-sms-parser](https://github.com/abhirajsinha/omoi-sms-parser)                                 | MIT                            | `7a865eeae0f23abc826bdb783fc7ccc48ca95915` | Rules, JavaScript                                                                                                                      |
+| [indian-bank-sms-parser](https://github.com/harshsingh-io/indian-bank-sms-parser)                  | MIT                            | `e5363133cb41d8bf5f0ddf2c1ab1231dade89bb3` | Rules, JavaScript                                                                                                                      |
+| [smsledger](https://github.com/safwanpp/smsledger)                                                 | MIT                            | `4b15e490d5dac4c5f5f3535071b890b046dc74ee` | Rules, JavaScript                                                                                                                      |
+| [txnparse](https://github.com/akshar2324/txnparse)                                                 | MIT                            | `0f23d6663f48b3411fc65689a455424279fe78aa` | Rules, Kotlin                                                                                                                          |
+| [PennyWise](https://github.com/sarim2000/pennywiseai-tracker)                                      | AGPL-3.0                       | `158fa6ffb0894e8175aee6a653a579296ebc6c93` | Rules, Kotlin. Runs as a separate program, never in the page                                                                           |
+| [altslate small](https://huggingface.co/altslate/indian-sms-transaction-parser-small)              | Apache-2.0, stated on the card | `d923e79aa6bf988ab02dbaf44741a39efdf9c872` | Small language model that marks the fields. We also measure [a smaller copy](method.md#the-shrunk-copy), which we changed              |
+| [IndicFin-Edge v2](https://huggingface.co/anish595/indic-fin-edge-v2-onnx)                         | None stated                    | `01ac17b006096de993bf5db529f1af50b20e70a2` | Small language model that marks the fields. Measured [under the terms of Hugging Face](method.md#the-small-models), never hosted by us |
+| [The demo page of IndicFin-Edge v2](https://huggingface.co/spaces/anish595/indic-fin-edge-v2-demo) | MIT, stated on the card        | `790205f3219c160ad2ff95842bcd611438b1374e` | The code that shows how its answers are decoded. We wrote the same in TypeScript                                                       |
+| [Its training code](https://github.com/anishpandey595/expenseflow-slm-finetune)                    | None stated                    | `d050690a7d9c4c5a72ba8e7f6ce8532dbacac42e` | Read to see how its author cuts a text. We copied nothing from it: the demo page has the same pattern for words                        |
+| [BERT base](https://huggingface.co/google-bert/bert-base-uncased)                                  | Apache-2.0, stated on the card | `86b5e0934494bd15c9632b12f734a8a67f723594` | Its vocabulary, which IndicFin-Edge v2 uses unchanged. 384 pieces of it are in one of our test files                                   |
 
 **Four tools are included in this repository.** The JavaScript tools are in
 [`src/tools/vendor`](../src/tools/vendor), one file each, packed from the pinned revision with its licence text at the
 top. They keep their own licences. [How the tools are run](method.md) says how they were packed.
+
+**No model is included.** `npm run models` downloads them, and
+[`data/models.lock.json`](../data/models.lock.json) has the size and SHA-256 of each file. Our smaller copy of altslate
+small keeps the Apache-2.0 licence and names its author, what we changed, and
+[mmBERT-small](https://huggingface.co/jhu-clsp/mmBERT-small) (MIT), from which the original was made.
 
 ## Rules
 

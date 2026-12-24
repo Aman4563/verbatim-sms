@@ -179,7 +179,8 @@ export async function runTool(
   const done = new Set(saved.filter(({ again }) => !again).map(({ id }) => id));
   const left = set.messages.filter(({ id }) => !done.has(id)).slice(0, limit);
   if (left.length > 0) {
-    const tool = entry.open();
+    // A tool may print what it reads, and other people's texts must not get into a log.
+    const tool = entry.open({ silent: true });
     try {
       for (const message of left) {
         const outcomes = await readMessage(tool, entry.info, message, set.labels);
@@ -220,7 +221,7 @@ export async function runLateAgain(
   let stopped = false;
   if (late.length > 0) {
     const messages = new Map(set.messages.map((message) => [message.id, message]));
-    const tool = entry.open();
+    const tool = entry.open({ silent: true });
     try {
       for (const { id, outcomes } of late) {
         // The one more try means nothing on a busy computer, so stop the moment it stops being quiet.

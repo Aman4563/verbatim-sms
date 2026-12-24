@@ -1,0 +1,88 @@
+{
+  "checkedOn": "2026-12-24",
+  "runtime": { "name": "onnxruntime-node", "version": "1.31.1" },
+  "models": [
+    {
+      "id": "altslate",
+      "name": "altslate small",
+      "repository": "altslate/indian-sms-transaction-parser-small",
+      "revision": "d923e79aa6bf988ab02dbaf44741a39efdf9c872",
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "path": "onnx/model.onnx",
+          "bytes": 563105045,
+          "sha256": "90b6a1c9fd0fb8714990ea30c41594a61b5cf1b3eb18b94f64723fde0fd3ffc9"
+        },
+        {
+          "path": "tokenizer.json",
+          "bytes": 17525329,
+          "sha256": "197d4cc5406ee12cc50c8b5511f2393cc32d9db321545979ce041c1199178356"
+        },
+        {
+          "path": "config.json",
+          "bytes": 2854,
+          "sha256": "257d2abc6c8ec342cc25be6c682b074266e53076c0fea6f0dd0ccde13c8fb50f"
+        },
+        {
+          "path": "tokenizer_config.json",
+          "bytes": 507,
+          "sha256": "5bf50a93331122aebf0ef9dbcc44434ec831a43f1bc9c9d837538f58f605336a"
+        },
+        {
+          "path": "README.md",
+          "bytes": 13620,
+          "sha256": "a61815de89f0c2ced5337e831ff74778d92fe2bab255710708b541424df93b0a"
+        }
+      ]
+    },
+    {
+      "id": "altslate-shrunk",
+      "name": "altslate small, shrunk by us",
+      "madeFrom": "altslate",
+      "madeWith": "tools/shrink_tagger.py --max-tokens 32000",
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "path": "model_int8.onnx",
+          "bytes": 56660215,
+          "sha256": "043c4d9fb41b71fd78cb8a7a1ed0fc0ab0747e1c1d877eb3970b053ee2d2131b"
+        },
+        {
+          "path": "tokenizer.json",
+          "bytes": 1237572,
+          "sha256": "02c6f29423ce138fa66e5f2ab0676b94d2726c04821db986f0193b3b253e4ce6"
+        },
+        {
+          "path": "config.json",
+          "bytes": 2854,
+          "sha256": "aef928e8928e620f8edac761f561d7fe056cf938123b7addd36c26049fe13efb"
+        }
+      ]
+    },
+    {
+      "id": "indicfin",
+      "name": "IndicFin-Edge v2",
+      "repository": "anish595/indic-fin-edge-v2-onnx",
+      "revision": "01ac17b006096de993bf5db529f1af50b20e70a2",
+      "licence": null,
+      "files": [
+        {
+          "path": "model_int8.onnx",
+          "bytes": 33836312,
+          "sha256": "9931d670c3bab6514ce2e1c77052910859e7386566029e97473167fd2b6e3343"
+        },
+        {
+          "path": "tokenizer.json",
+          "bytes": 711661,
+          "sha256": "da0e79933b9ed51798a3ae27893d3c5fa4a201126cef75586296df9b4d2c62a0"
+        },
+        {
+          "path": "label_map.json",
+          "bytes": 832,
+          "sha256": "146b52417d33318533ea5079e2a5e5f95299a208e522e50a84b4ac813ec08e53"
+        }
+      ]
+    }
+  ]
+}

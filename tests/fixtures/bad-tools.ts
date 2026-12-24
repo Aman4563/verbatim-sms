@@ -12,6 +12,7 @@ const answer: Reading = {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 let busy = false;
 let answered = 0;
+let loaded = 0;
 
 const tool = (id: string, read: Tool["read"]): Tool => ({
   id,
@@ -66,6 +67,17 @@ export const tools: Tool[] = [
     answered += 1;
     return { ...answer, amountPaise: answered };
   }),
+  {
+    ...tool("slow-to-load", () => ({ ...answer, amountPaise: loaded })),
+    async load() {
+      await wait(600);
+      loaded += 1;
+    },
+  },
+  {
+    ...tool("does-not-load", () => answer),
+    load: async () => Promise.reject(new Error("a file is missing")),
+  },
   tool("gives-nothing", () => undefined as unknown as Reading),
   tool("gives-null", async () => null as unknown as Reading),
   tool("gives-a-function", () => ({ ...answer, note: (() => {}) as unknown as string })),

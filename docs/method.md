@@ -3,9 +3,14 @@
 How each tool is connected, what we take its answers to mean, and what the code checks do. The rules for a right
 answer are in the [label guide](LABEL_GUIDE.md).
 
-**There are no results yet.** Everything here was tested with the tools' own examples and a few small messages in
-[`tests`](../tests). The JavaScript tools have also read the public messages in a trial of the program that runs
-them. We looked at none of their answers, and changed no adapter, message or label after it.
+**The only results here so far are those of the small models:** [what they read before and after a
+correction](#what-we-changed-after-the-first-results), and [our smaller copy of one](#the-shrunk-copy). The other tools have
+read the same messages, and a report on all of them follows.
+
+The adapters were tested with the tools' own examples and a few small messages in [`tests`](../tests). Before the first run,
+the JavaScript tools had read the public messages in a trial of the program, and our own dozen lines had also read those by
+other people. The only result that we saw of these trials was how our dozen lines read one message by other people. No
+adapter, message or label was changed because of them.
 
 ## The JavaScript tools
 
@@ -88,6 +93,92 @@ those files, without any tool.
 - **A tool that doesn't offer a field** isn't wrong there. But it can't be right in all four, and the tables say how many
   payments that concerns. Such a tool is never the one that others are compared with.
 - **Intervals** need at least 10 independent payments. In a set with fewer, all results are counts.
+
+## Where the figures come from
+
+**Decided on 2026-12-24, before any model ran:**
+
+- **One type of machine for everything:** `ubuntu-24.04-arm`, which GitHub lends to public repositories for free. It has
+  4 processors and 16 GB of memory. The JavaScript and Kotlin tools run there too, because the models are compared with
+  them. No figure from another computer is put beside these.
+- **The processor is written down**, because GitHub's machines of this type don't all have the same one. The jobs whose times
+  are put together must have the same. **We loosened this rule when the files of the first run came in**, before we had
+  looked at any result. Until then the code asked for one processor in all four jobs, and it would have refused that run:
+  the job that read the messages had a Neoverse-V3, and the three that time the tools a Neoverse-N2.
+- **One job reads all messages with all tools**, one after the other. [The workflow](../.github/workflows/runs.yml)
+  starts by hand or with a push to a branch `runs/<name>`, never on a pull request.
+- **No result shows while it runs.** The logs only say how many messages were read. `npm run collect` takes in the files
+  of all jobs, refuses them if a part is missing or a hash doesn't fit, and only then decides about
+  [our smaller copy](#the-shrunk-copy).
+- **Anybody can read the logs and download the files**, so they hold IDs, outcomes, counts, times and hashes, and never a
+  message or a value. [`scripts/only-safe.ts`](../scripts/only-safe.ts) holds back every line of another form.
+  [`scripts/pack-run.ts`](../scripts/pack-run.ts) refuses a file with any other word in it.
+- **For each message the files also have some labels:** its language, the ending of its sender, whether something was paid
+  and which messages it counts together with. Our own messages also have their wording group, their bank and their kind.
+  The report needs these. They are labels of public messages, and no text.
+
+### What we changed after the first results
+
+[The first run](https://github.com/Aman4563/verbatim-sms/actions/runs/51620861631) was on 2026-12-24. When its results were
+known, we compared our adapters with their authors' code once more and found two mistakes. Both can make a small model look
+worse than it is. **They were corrected on 2026-12-25, and these two points were written before the corrected code read any
+message:**
+
+- **IndicFin-Edge v2 got other pieces of text than those it was trained with.** We had copied the way its author's demo page
+  cuts words. The author's tokenizer and training code do it differently for 571 of the 2,117 messages, among them 541 of the
+  546 with Hindi or Tamil letters. Now we do it as they do.
+- **Our code refused three ordinary ways to write an amount:** "Rs 500/-", "ரூ. 500" and "Rs . 500". 23 of the 644 payments
+  have one, and in 16 of them it is the payment's own amount. If a model marked such an amount, our code couldn't make a
+  number of it. This concerns altslate small and our copy, because their answer is a piece of the message. **We corrected
+  this count after the run.** Before, it said 32, because it also took in 9 payments with a reference number before a slash.
+
+No message, no label and no limit was changed. Then [all tools read all messages
+again](https://github.com/Aman4563/verbatim-sms/actions/runs/51662917568). **The later figures count, whichever way they
+went:**
+
+| Tool                         | Right of 2,117, first run | Right of 2,117, corrected | Of our 315 in English and Hinglish, first run | Corrected |
+| ---------------------------- | ------------------------- | ------------------------- | --------------------------------------------- | --------- |
+| altslate small               | 1,781                     | 1,792                     | 209                                           | 214       |
+| altslate small, shrunk by us | 1,668                     | 1,673                     | 189                                           | 194       |
+| IndicFin-Edge v2             | 1,020                     | 1,011                     | 111                                           | 111       |
+
+_Labels: written by AI and checked by AI, not by a person. Those of messages by other people are their publishers'._
+
+- **IndicFin-Edge v2 reads 9 fewer right than with its demo page's way of cutting words.** Of the 546 messages with Hindi or
+  Tamil letters it now reads 43 right, and before it was 52. Of all others it reads 968 right, as before.
+- **Our copy now loses 5.6 points against its original.** Before it was 5.3, and 1 is allowed.
+- **The seven other tools have the same outcome for every message in both runs.** Their code is the same, and none of them
+  gives an amount in one of the three forms. The first run had another processor, a Neoverse-V3 instead of a Neoverse-N2.
+- **Every changed outcome is in a message that a correction touches.**
+
+### Speed and memory
+
+Three more jobs time the tools, one after the other, with nothing else running. This was decided on the same day, before
+any of them ran:
+
+- **Each tool gets a program of its own.** It reads one small text, then 100 messages that aren't timed, and then all 2,117
+  once. They come without a sender, because some tools refuse a sender that they don't know and stop early.
+- **The time is what a caller waits**, including the way to the tool's thread or container and back. We give the time that
+  half of the messages stay under, the time that 95% stay under, and the longest one.
+- **The start** is the time from nothing to the answer to the small text. For a model that includes loading it.
+- **Memory** is the most that the tool's process had at one time. For the JavaScript tools and the models that is all of
+  Node with the messages in it, so we also give the same program without a tool. For the Kotlin tools it is the Java
+  process alone, whose heap is limited to 64 MB.
+- **We publish the middle one of the three jobs**, with the lowest and the highest. A phone or a page will differ.
+
+### Which wrong answers we look at
+
+To find mistakes in our adapters, we compare 20 wrong answers of each tool with the label guide. **Nobody picks them.** The
+rule was fixed on 2026-12-24, before any result:
+
+- An answer is wrong if a field that the tool offers is wrong. It is read with the sender.
+- Ten come from our messages and ten from those by other people. If one half has too few, the other fills up.
+- Their order is that of the SHA-256 of the tool's short name and the message's ID. A second message with the same root
+  comes after all roots had one.
+- **A mistake in an adapter is fixed, and that tool reads everything again.** No message and no label changes because of a
+  tool's answer. A doubt about a label goes on a list for the person who checks the labels, without naming the tool.
+
+`npm run wrong-answers` writes them to `.cache/`, because they hold other people's texts.
 
 ## When we would train a model
 
@@ -306,6 +397,109 @@ leaves out samples in other currencies. Before that, it checks the examples as t
 
 txnparse's examples hold only two payment IDs and one link, each tried with and without the sender, so for those the
 table says little about it.
+
+## The small models
+
+| Model                        | Version             | Licence     | Model file | Fields   | Takes the sender |
+| ---------------------------- | ------------------- | ----------- | ---------- | -------- | ---------------- |
+| altslate small               | `d923e79a`          | Apache-2.0  | 563 MB     | All four | No               |
+| altslate small, shrunk by us | `d923e79a`, changed | Apache-2.0  | 57 MB      | All four | No               |
+| IndicFin-Edge v2             | `01ac17b0`          | None stated | 34 MB      | All four | No               |
+
+They write no text. Each piece of a message gets a label, such as "account", and the values are cut out of the message.
+`npm run models` downloads them at the pinned revisions, and nothing is read whose SHA-256 differs from
+[`data/models.lock.json`](../data/models.lock.json). They run on the processor with ONNX Runtime 1.31.1, one message at a
+time, in a thread of their own and with the same limit of 2 seconds. Loading a model doesn't count.
+
+- **They take no sender**, so the results with and without one are the same.
+- **IndicFin-Edge v2 states no licence.** Its author made it public on Hugging Face, whose
+  [terms](https://huggingface.co/terms-of-service) then grant each user a licence to "use, display, publish, reproduce,
+  distribute, and make derivative works of" it through the site. On that basis we measure it, and publish its scores with a
+  link to [its author's page](https://huggingface.co/anish595/indic-fin-edge-v2-onnx). Every run downloads it from there. We
+  don't host it, keep it for a later job, pass it on or commit it. If the page is gone, or gets a licence that forbids this,
+  we leave the model out and say so.
+- **Hindi:** altslate small says that it reads it. The card of IndicFin-Edge v2 is filed under Hindi, but its text names
+  only English and Hinglish in Latin letters, so we count it as not claimed.
+- **Tables show each author's own model.** The shrunk copy has a row of its own.
+
+### What their answers are taken to mean
+
+**altslate small**
+
+- The decoding is the one on its card, written again in TypeScript. The label of the first amount also says which way
+  the money went: `debit`, `credit` or `none`.
+- It reads the first 192 pieces of a message, as on its card.
+- Values count as the message writes them. If the amount is cut off, as in "Rs 8" for "Rs 899.00" on its card, it stays
+  cut off and counts as wrong.
+- **Ours:** an amount may be written as "Rs 500/-", "ரூ. 500" or "Rs . 500" too. The model marks it in the message, and turning
+  it into a number is our part. [Our code refused these three forms at first](#what-we-changed-after-the-first-results).
+
+**IndicFin-Edge v2**
+
+- **Its words and pieces are those that it was trained with.** They follow its
+  [`tokenizer.json`](https://huggingface.co/anish595/indic-fin-edge-v2-onnx/blob/01ac17b006096de993bf5db529f1af50b20e70a2/tokenizer.json)
+  and [its author's Python code](https://github.com/anishpandey595/expenseflow-slm-finetune/blob/d050690a7d9c4c5a72ba8e7f6ce8532dbacac42e/v2-mobile-encoder/src/bio_tagger.py).
+  The author's demo page cuts most words in Hindi and Tamil letters in another way, and
+  [we followed that page at first](#what-we-changed-after-the-first-results).
+- Its card says nothing about decoding. There we follow the code of
+  [the demo page](https://huggingface.co/spaces/anish595/indic-fin-edge-v2-demo/blob/790205f3219c160ad2ff95842bcd611438b1374e/app.js):
+  every message is filled up to 128 pieces, and the first span of a kind counts. The Python code does the same.
+- **An amount may have the digits of any script**, as in the author's Python code. The demo page reads only 0 to 9, and so
+  did we in the first run. This changed no outcome: on our own computer we read all 2,117 messages both ways, and every
+  answer was the same. Only 7 of them have such digits. In the checks below, the demo page gets plain digits.
+- **Ours:** `EXPENSE` is `debit` and `INCOME` is `credit`. `BILL_OR_ORDER_ALERT` and `SPAM_PROMO_OTP` are `none`.
+- As on that page, a message of the last kind gives no values.
+
+**How this was checked without a model.** For all 2,117 messages and 3,321 other texts, both models get the pieces that the
+Python package `tokenizers` 0.23.3 makes with their authors' files. The other texts are 300 published example messages of
+other tools, 21 texts that we made up in every script of India and some others, and 3,000 strings put together at random.
+With made-up labels, the decoding gives the same answers as the Python code on the card of altslate small and as the code
+of the demo page, each in all 21,752 cases. [`scripts/check-pieces.ts`](../scripts/check-pieces.ts) repeats all of this and
+prints only counts.
+
+**And with the real models**, before the second run: both adapters give the same answers as their authors' own code for all
+508 texts that we tried, which are 487 published examples and the 21 texts from above. altslate small also gives the six
+answers on its card. Before the first run we had compared IndicFin-Edge v2 with its demo page alone, so that check couldn't
+show our mistake.
+
+### The shrunk copy
+
+A page can't ask its visitors to load 563 MB. [`tools/shrink_tagger.py`](../tools/shrink_tagger.py) makes a smaller copy with 32,000 of the
+256,000 pieces and with weights rounded to 8 bits. Nothing is trained. We don't pass the copy on: every job makes it again
+from the original, and it must have the SHA-256 in [`data/models.lock.json`](../data/models.lock.json).
+
+**Decided on 2026-12-24, before any model ran:**
+
+- **Which pieces stay.** All special and byte pieces stay, and the single characters of four kinds: Latin, Devanagari,
+  digits and symbols. Symbols are what Unicode calls punctuation, symbols and separators, with the tokenizer's own mark for
+  a space, the tab, and the two joiners that Hindi uses. Then come the earliest merges made of these characters alone. A
+  merge stays only if both its parts do.
+- **Why not every single character.** 16,734 of them belong to other scripts. The merges are limited to the four kinds
+  anyway, so it makes no sense to keep them. That is the reason for the choice, and not these figures: with the chosen
+  pieces, 93.6% of the original's pieces come out unchanged, and with every single character 87.6%. They come from 300
+  published example messages of other tools, and [`scripts/check-pieces.ts`](../scripts/check-pieces.ts) works them out
+  again. Some of those tools informed one of the outside sets. None of our messages were used.
+- **Other scripts are read byte by byte.** Their text comes back unchanged, but how well the copy reads them wasn't tested
+  when the pieces were chosen. 208 of the messages by other people contain Tamil letters. They count like all others, and
+  we also give them apart.
+- **Its limit is 512 pieces**, because its pieces are shorter and one Tamil letter takes three.
+- **When we accept it.** The model file has at most 60 MB. What a page downloads has at most 65 MB: the model, and the
+  tokenizer and the runtime in compressed form. And over all public messages and all messages by other people together, it
+  reads at most 1 point fewer right than the original. We publish each set too.
+- **If it fails**, it isn't used in the page, and we don't try another set of pieces or train it.
+- **How the pieces are compared.** A piece of the original agrees if all its characters have the same field in the copy. A
+  character that a model didn't reach has none.
+
+**Result: the copy isn't accepted, because it loses more than 1 point.** So a page runs the rule libraries only, and
+links to the models' own pages. Of all 2117 messages the original reads 1792 right and the copy 1673, which is 5.6 points
+fewer. 93.9% of the pieces get the same field, and 1331 messages the same answer. Of the 208 messages with Tamil letters,
+the original reads 172 right and the copy 135. The file has 56.7 MB, and a page would load 60.9 MB. No person has checked
+the labels yet.
+
+It fails without the messages in Tamil letters too, by 4.3 points. We didn't test which of the two steps costs more, the
+fewer pieces or the rounding. The figures for each set are in [`data/shrunk-model.json`](../data/shrunk-model.json), and
+[one job](https://github.com/Aman4563/verbatim-sms/actions/runs/51662917568) made them. The copy failed
+[the first time](#what-we-changed-after-the-first-results) too.
 
 ## The code checks
 

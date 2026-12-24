@@ -50,17 +50,50 @@ The wording is closed, because tools have read it. A run refuses messages with a
 ```sh
 npm run outside-sets
 npm run jvm-image
+npm run models
 npm run bench
 npm run bench -- --late
 npm run report
 ```
 
-The second command needs Docker. `npm run bench` saves after every message, so it can be stopped and started again.
+The second command needs Docker. The third downloads 615 MB. `npm run bench` saves after every message, so it can be stopped and started again.
 `--set`, `--tool` and `--limit` run a part of it. `--late` reads messages once more that failed only by the time limit, and
 refuses on a busy computer. CI repeats the report with `npm run report -- --check`.
 
+**The published figures come from GitHub's machines**, not from anybody's own computer. In a fork, a push to a branch
+`runs/<name>` starts the jobs of [`runs.yml`](.github/workflows/runs.yml), and these commands take in what they gave:
+
+```sh
+gh run download RUN --dir .cache/run
+npm run collect -- .cache/run
+npm run report
+```
+
+[Where the figures come from](docs/method.md#where-the-figures-come-from) has the rules, also for speed and memory.
+
 Read an answer only to compare it with the label guide. A mistake in an adapter may be fixed, and that tool then runs again
 from the start with `--fresh`. Never change a message or a label because of what a tool made of it.
+
+## The small models
+
+The smaller copy of altslate small is made with Python 3.12, for example through [uv](https://docs.astral.sh/uv/):
+
+```sh
+npm run models
+uv run --no-project --python 3.12 --with-requirements tools/requirements.txt \
+  python tools/shrink_tagger.py .cache/models/altslate .cache/models/altslate-shrunk
+```
+
+A run refuses a copy whose SHA-256 differs from the one in `data/models.lock.json`. `npm run tool-examples -- --models` runs
+the models on the examples of the original's card. `node scripts/check-models.ts` compares both adapters with their
+authors' own code, and `node scripts/check-pieces.ts` does so for many more texts without running a model. Both need the
+Python packages from above.
+
+The tests of the shrinking need no download:
+
+```sh
+uv run --no-project --python 3.12 --with-requirements tools/requirements.txt python -m pytest tools
+```
 
 ## Checking the labels
 

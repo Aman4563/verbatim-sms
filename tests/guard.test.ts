@@ -77,6 +77,21 @@ test.each([
   expectWrong(reading);
 });
 
+test("getting ready isn't part of a tool's time, and is done once", async () => {
+  const tool = bad("slow-to-load");
+  for (const text of ["a", "b"]) {
+    const reading = await tool.read(toolInput(message(text)));
+    expect(reading.failed).toBeUndefined();
+    expect(reading.amountPaise).toBe(1);
+  }
+});
+
+test("a tool that can't get ready stops the run, and says why", async () => {
+  const reading = bad("does-not-load").read(toolInput(message("a")));
+  await expect(reading).rejects.toThrow(SetupError);
+  await expect(reading).rejects.toThrow("a file is missing");
+});
+
 test("after a hang the next message is read", async () => {
   const tool = bad("never-ends");
   const [first, second] = await Promise.all([

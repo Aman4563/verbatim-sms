@@ -10,13 +10,12 @@ import type { ToolInfo } from "./tools.ts";
 export const LIMIT_PERCENT = 92;
 
 /**
- * The small models we mean to measure as further tools (they are free tools we run, not models we train). Until
+ * The small models that are measured as further tools (they are free tools we run, not models we train). Until
  * every one of them is a measured tool in the run, the rule has no answer, because a model added later could be
- * the highest tool and flip the verdict. Fill the ids in before the full run; an empty list means none are planned
- * yet. Adding a model is one entry in `tools.ts` and, if it should hold the rule back until measured, one id here;
- * the report itself needs no change.
+ * the highest tool and flip the verdict. The list was filled in before the full run. Adding a model is one entry in
+ * `tools.ts` and, if it should hold the rule back until measured, one id here; the report itself needs no change.
  */
-export const PLANNED_SMALL_MODELS: readonly string[] = [];
+export const PLANNED_SMALL_MODELS: readonly string[] = ["altslate", "altslate-shrunk", "indicfin"];
 
 /** A tool's result on the English and Hinglish messages with their sender. */
 export interface Candidate {

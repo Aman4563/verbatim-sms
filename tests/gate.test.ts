@@ -1,7 +1,7 @@
 /** The rule for training a model, from both sides of each of its limits. */
 import { describe, expect, test } from "vitest";
-import { type Candidate, gate } from "../src/bench/gate.ts";
-import type { ToolInfo } from "../src/bench/tools.ts";
+import { type Candidate, gate as decide, PLANNED_SMALL_MODELS } from "../src/bench/gate.ts";
+import { ENTRIES, type ToolInfo } from "../src/bench/tools.ts";
 import { FIELDS } from "../src/core/types.ts";
 import { info } from "./fixtures/bench.ts";
 
@@ -26,6 +26,10 @@ const candidate = (id: string, over: Over = {}): Candidate => {
 };
 const at = (right: number, over: Over = {}) =>
   candidate("a", { right, withoutCounterparty: right, ...over });
+
+/** The rule for made-up tools, with no model planned unless a test says so. */
+const gate = (list: Candidate[], labels: Parameters<typeof decide>[1], planned: string[] = []) =>
+  decide(list, labels, planned);
 
 describe("the limit of 92%", () => {
   test.each([
@@ -148,6 +152,12 @@ describe("the small models", () => {
     const verdict = gate([at(1000)], "checked", ["tiny"]);
     expect(verdict.state).toBe("waiting");
     expect(Object.keys(verdict).sort()).toEqual(["reason", "state"]);
+  });
+  test("the planned ones are connected, and hold the rule back unless a test says otherwise", () => {
+    const ids = ENTRIES.map(({ info }) => info.id);
+    expect(PLANNED_SMALL_MODELS).toEqual(["altslate", "altslate-shrunk", "indicfin"]);
+    for (const id of PLANNED_SMALL_MODELS) expect(ids).toContain(id);
+    expect(decide([at(1000)], "checked").state).toBe("waiting");
   });
   test("it decides once they are there", () => {
     const list = [at(1000), candidate("tiny", { right: 100 })];

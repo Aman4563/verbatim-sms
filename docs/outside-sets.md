@@ -1,9 +1,9 @@
 # Messages by other people
 
-Which messages from other publishers the tools will read, what we changed about their labels, and how much one
+Which messages from other publishers the tools read, what we changed about their labels, and how much one
 public dataset repeats itself. The rules for a right answer are in the [label guide](LABEL_GUIDE.md).
 
-**No tool has read any of these messages yet.** Their text isn't in this repository. We publish row IDs, counts and
+**The tools have read these messages, but how each one did isn't here yet.** Their text isn't in this repository. We publish row IDs, counts and
 results. `npm run outside-sets` downloads the files to a folder that Git ignores and refuses any whose SHA-256 differs from
 [`data/sources.lock.json`](../data/sources.lock.json).
 
