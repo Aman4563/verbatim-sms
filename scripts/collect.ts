@@ -6,6 +6,7 @@
  * Usage: node scripts/collect.ts FOLDER
  *   FOLDER has a folder for each job: bench, speed-1, speed-2 and speed-3
  */
+import { execFileSync } from "node:child_process";
 import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkSums, machineFrom, oneMachine } from "../src/bench/packed.ts";
@@ -21,8 +22,14 @@ const ROOT = join(import.meta.dirname, "..");
 const [folder] = process.argv.slice(2);
 if (folder === undefined) throw new Error("which folder?");
 const json = (...path: string[]) => JSON.parse(readFileSync(join(folder, ...path), "utf8"));
+/** In the form that `npm run lint` asks for, because the formatter itself gives it. */
 const write = (path: string, value: unknown) => {
-  writeFileSync(join(ROOT, path), `${JSON.stringify(value, null, 2)}\n`);
+  const formatted = execFileSync(
+    join(ROOT, "node_modules", ".bin", "biome"),
+    ["format", `--stdin-file-path=${path}`],
+    { cwd: ROOT, input: `${JSON.stringify(value, null, 2)}\n`, encoding: "utf8" },
+  );
+  writeFileSync(join(ROOT, path), formatted);
   console.log(`${path} written`);
 };
 

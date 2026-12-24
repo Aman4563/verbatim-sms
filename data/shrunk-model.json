@@ -35,9 +35,7 @@
     "pointsLost": 1
   },
   "accepted": false,
-  "problems": [
-    "it loses more than 1 point"
-  ],
+  "problems": ["it loses more than 1 point"],
   "all": {
     "messages": 2117,
     "originalRight": 1781,
