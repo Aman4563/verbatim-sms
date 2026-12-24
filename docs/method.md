@@ -3,10 +3,13 @@
 How each tool is connected, what we take its answers to mean, and what the code checks do. The rules for a right
 answer are in the [label guide](LABEL_GUIDE.md).
 
-**The only result here so far is the one on [our smaller copy of a model](#the-shrunk-copy).** Everything else was tested with
-the tools' own examples and a few small messages in [`tests`](../tests). The JavaScript tools have also read the public
-messages in a trial of the program that runs them. We looked at none of their answers, and changed no adapter, message or
-label after it.
+**The only results here so far are those of the small models:** [what they read before and after a
+correction](#what-we-changed-after-the-first-results), and [our smaller copy of one](#the-shrunk-copy). The other tools have
+read the same messages, and a report on all of them follows.
+
+The adapters were tested with the tools' own examples and a few small messages in [`tests`](../tests). Before the first run,
+the JavaScript tools had read the public messages in a trial of the program. We looked at none of their answers, and
+changed no adapter, message or label after that trial.
 
 ## The JavaScript tools
 
@@ -115,9 +118,10 @@ those files, without any tool.
 
 ### What we changed after the first results
 
-The first run was on 2026-12-24. When its results were known, we compared our adapters with their authors' code once more
-and found two mistakes. Both can make a small model look worse than it is. **They were corrected on 2026-12-25, and this
-was written before the corrected code read any message:**
+[The first run](https://github.com/Aman4563/verbatim-sms/actions/runs/51620861631) was on 2026-12-24. When its results were
+known, we compared our adapters with their authors' code once more and found two mistakes. Both can make a small model look
+worse than it is. **They were corrected on 2026-12-25, and these two points were written before the corrected code read any
+message:**
 
 - **IndicFin-Edge v2 got other pieces of text than those it was trained with.** We had copied the way its author's demo page
   cuts words. The author's tokenizer and training code do it differently for 571 of the 2,117 messages, among them 541 of the
@@ -126,8 +130,24 @@ was written before the corrected code read any message:**
   have one. If a model marked such an amount, our code couldn't make a number of it. This concerns altslate small and our
   copy, because their answer is a piece of the message.
 
-These three read all messages again. The code of the seven other tools is still the same, and none of them gives an amount
-in one of these forms. No message, no label and no limit was changed.
+No message, no label and no limit was changed. Then [all tools read all messages
+again](https://github.com/Aman4563/verbatim-sms/actions/runs/51662917568). **The later figures count, whichever way they
+went:**
+
+| Tool                         | Right of 2,117, first run | Right of 2,117, corrected | Of our 315 in English and Hinglish, first run | Corrected |
+| ---------------------------- | ------------------------- | ------------------------- | --------------------------------------------- | --------- |
+| altslate small               | 1,781                     | 1,792                     | 209                                           | 214       |
+| altslate small, shrunk by us | 1,668                     | 1,673                     | 189                                           | 194       |
+| IndicFin-Edge v2             | 1,020                     | 1,011                     | 111                                           | 111       |
+
+_Labels: written by AI and checked by AI, not by a person. Those of messages by other people are their publishers'._
+
+- **IndicFin-Edge v2 reads 9 fewer right than with its demo page's way of cutting words.** Of the 546 messages with Hindi or
+  Tamil letters it now reads 43 right, and before it was 52. Of all others it reads 968 right, as before.
+- **Our copy now loses 5.6 points against its original.** Before it was 5.3, and 1 is allowed.
+- **The seven other tools have the same outcome for every message in both runs.** Their code is the same, and none of them
+  gives an amount in one of the three forms. The first run had another processor, a Neoverse-V3 instead of a Neoverse-N2.
+- **Every changed outcome is in a message that a correction touches.**
 
 ### Speed and memory
 
@@ -421,7 +441,7 @@ time, in a thread of their own and with the same limit of 2 seconds. Loading a m
   [we followed that page at first](#what-we-changed-after-the-first-results).
 - Its card says nothing about decoding. There we follow the code of
   [the demo page](https://huggingface.co/spaces/anish595/indic-fin-edge-v2-demo/blob/790205f3219c160ad2ff95842bcd611438b1374e/app.js):
-  every message is filled up to 128 pieces, and the first span of a kind counts.
+  every message is filled up to 128 pieces, and the first span of a kind counts. The Python code does the same.
 - **Ours:** `EXPENSE` is `debit` and `INCOME` is `credit`. `BILL_OR_ORDER_ALERT` and `SPAM_PROMO_OTP` are `none`.
 - As on that page, a message of the last kind gives no values.
 
@@ -432,8 +452,10 @@ With made-up labels, the decoding gives the same answers as the Python code on t
 of the demo page, each in all 21,752 cases. [`scripts/check-pieces.ts`](../scripts/check-pieces.ts) repeats all of this and
 prints only counts.
 
-**And with the real models**, before they read any message of the benchmark: both adapters give the same answers as their
-authors' own code for all 487 published examples that we tried, and altslate small gives the six answers on its card.
+**And with the real models**, before the second run: both adapters give the same answers as their authors' own code for all
+508 texts that we tried, which are 487 published examples and the 21 texts from above. altslate small also gives the six
+answers on its card. Before the first run we had compared IndicFin-Edge v2 with its demo page alone, so that check couldn't
+show our mistake.
 
 ### The shrunk copy
 
@@ -464,14 +486,15 @@ from the original, and it must have the SHA-256 in [`data/models.lock.json`](../
   character that a model didn't reach has none.
 
 **Result: the copy isn't accepted, because it loses more than 1 point.** So a page runs the rule libraries only, and
-links to the models' own pages. Of all 2117 messages the original reads 1781 right and the copy 1668, which is 5.3 points
-fewer. 93.9% of the pieces get the same field, and 1332 messages the same answer. Of the 208 messages with Tamil letters,
-the original reads 167 right and the copy 135. The file has 56.7 MB, and a page would load 60.9 MB. No person has checked
+links to the models' own pages. Of all 2117 messages the original reads 1792 right and the copy 1673, which is 5.6 points
+fewer. 93.9% of the pieces get the same field, and 1331 messages the same answer. Of the 208 messages with Tamil letters,
+the original reads 172 right and the copy 135. The file has 56.7 MB, and a page would load 60.9 MB. No person has checked
 the labels yet.
 
-It fails without the messages in Tamil letters too. We didn't test which of the two steps costs more, the fewer pieces or the
-rounding. The figures for each set are in [`data/shrunk-model.json`](../data/shrunk-model.json), and
-[one job](https://github.com/Aman4563/verbatim-sms/actions/runs/51620861631) made them.
+It fails without the messages in Tamil letters too, by 4.3 points. We didn't test which of the two steps costs more, the
+fewer pieces or the rounding. The figures for each set are in [`data/shrunk-model.json`](../data/shrunk-model.json), and
+[one job](https://github.com/Aman4563/verbatim-sms/actions/runs/51662917568) made them. The copy failed
+[the first time](#what-we-changed-after-the-first-results) too.
 
 ## The code checks
 
