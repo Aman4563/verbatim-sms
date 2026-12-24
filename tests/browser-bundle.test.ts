@@ -21,6 +21,12 @@ test("nothing of Node is asked for", () => {
   expect(script).not.toMatch(/\bnode:|\brequire\(|\bprocess\.|\bBuffer\b|import\(/);
 });
 
+test.each(["altslate", "indicfin"])("nor by the decoding of %s", async (name) => {
+  const model = await packTools(join(import.meta.dirname, "..", "src", "tools", `${name}.ts`));
+  expect(model).toContain("Reader");
+  expect(model).not.toMatch(/\bnode:|\brequire\(|\bprocess\.|\bBuffer\b|import\(|\bfetch\(/);
+});
+
 test.each(["missing", "needs-node"])("packing stops at an import that is %s", async (name) => {
   const entry = join(import.meta.dirname, "fixtures", "pack", `${name}.js`);
   await expect(packTools(entry)).rejects.toThrow(/not-installed-anywhere|node:fs/);

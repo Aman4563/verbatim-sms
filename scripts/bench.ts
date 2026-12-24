@@ -156,6 +156,9 @@ if (import.meta.main) {
   } catch (error) {
     // Our own errors name IDs and files only.
     console.error(`bench: ${error instanceof Error ? error.message : String(error)}`);
+    const places =
+      error instanceof Error ? error.stack?.match(/(?:src|scripts)\/\S+\.ts:\d+/g) : null;
+    if (places) console.error(`  at ${places.join(" ")}`);
     process.exitCode = 1;
   }
 }

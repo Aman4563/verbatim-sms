@@ -130,7 +130,13 @@
       "kind": "code",
       "url": "https://huggingface.co/spaces/anish595/indic-fin-edge-v2-demo",
       "revision": "790205f3219c160ad2ff95842bcd611438b1374e",
-      "licence": "MIT"
+      "licence": "MIT",
+      "files": [
+        {
+          "path": "app.js",
+          "sha256": "9412353bbc832de63eb4028b676ef82895e5e13a45999a73e40b8fb5c6b7bca6"
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,136 @@
+name: Runs
+
+# Every figure that we publish comes from these jobs. Anybody can read their logs and download their files, so only IDs,
+# results, counts, times and hashes leave a machine. docs/method.md has the rules.
+#
+# The branch runs/prepare makes our smaller copy of a model and checks the adapters. Any other name runs the benchmark.
+on:
+  push:
+    branches: ["runs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runs
+  cancel-in-progress: false
+
+env:
+  MACHINE: ubuntu-24.04-arm
+
+defaults:
+  run:
+    # Only lines of a known form get into the log. A step that installs something says that it doesn't need this.
+    shell: node scripts/only-safe.ts bash -euo pipefail {0}
+
+jobs:
+  prepare:
+    if: github.ref_name == 'runs/prepare'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.13.1"
+          package-manager-cache: false
+      - &python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: What is this machine?
+        shell: bash
+        run: |
+          lscpu
+          free -m
+          df -h /
+      - &install
+        name: Install what is pinned
+        shell: bash
+        run: |
+          npm ci --ignore-scripts
+          python -m pip install --require-hashes --only-binary :all: -r tools/requirements.txt
+      - &image
+        name: Build the container of the Kotlin tools
+        shell: bash
+        run: npm run jvm-image
+      - &models
+        name: Download the models from their authors' pages, and make our smaller copy
+        run: |
+          node scripts/models.ts
+          python tools/shrink_tagger.py .cache/models/altslate .cache/models/altslate-shrunk
+          mkdir "$RUNNER_TEMP/run"
+      - name: Do the adapters give what the authors' own code gives?
+        run: |
+          node scripts/tool-examples.ts --models
+          node scripts/check-models.ts
+      - &messages
+        name: Download the messages by other people
+        run: node scripts/outside-sets.ts --check
+      - name: Can a tool be timed here?
+        run: node scripts/speed.ts --tool naive --tool pennywise --limit 20 --out "$RUNNER_TEMP/run/speed.json"
+      - name: Keep the sizes and hashes of the copy, not the copy
+        run: cp .cache/models/altslate-shrunk/size.json "$RUNNER_TEMP/run/size.json"
+      - &pack
+        name: Check that the files hold no text
+        run: node scripts/pack-run.ts "$RUNNER_TEMP/run"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prepare
+          path: ${{ runner.temp }}/run
+          if-no-files-found: error
+          retention-days: 14
+
+  run:
+    if: github.ref_name != 'runs/prepare'
+    name: ${{ matrix.job }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        # One job reads and compares. Three do nothing but time the tools, one after the other.
+        job: [bench, speed-1, speed-2, speed-3]
+    steps:
+      - *checkout
+      - *node
+      - *python
+      - *install
+      - *image
+      - *models
+      - *messages
+      - name: Read every message with every tool
+        if: matrix.job == 'bench'
+        run: node scripts/bench.ts --out "$RUNNER_TEMP/run/results" --progress "$RUNNER_TEMP/progress"
+      - name: One more try for what was late, once the machine is quiet
+        if: matrix.job == 'bench'
+        run: |
+          for round in 1 2 3 4 5 6 7 8 9 10; do
+            sleep 120
+            status=0
+            node scripts/bench.ts --late --out "$RUNNER_TEMP/run/results" --progress "$RUNNER_TEMP/progress" \
+              > "$RUNNER_TEMP/late.txt" 2>&1 || status=$?
+            cat "$RUNNER_TEMP/late.txt"
+            # The tries themselves make the machine busy, and then they stop.
+            grep -Eq "computer (is|got) busy" "$RUNNER_TEMP/late.txt" || exit "$status"
+          done
+          exit 1
+      - name: Compare the pieces of our smaller copy with the original's
+        if: matrix.job == 'bench'
+        run: node scripts/compare-pieces.ts --out "$RUNNER_TEMP/run/pieces.json"
+      - name: Time every tool
+        if: matrix.job != 'bench'
+        run: node scripts/speed.ts --out "$RUNNER_TEMP/run/speed.json"
+      - *pack
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.job }}
+          path: ${{ runner.temp }}/run
+          if-no-files-found: error
+          retention-days: 14

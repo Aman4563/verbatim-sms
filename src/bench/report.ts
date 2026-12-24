@@ -146,7 +146,8 @@ export function countAll(items: Indexed[], outcomes: BenchOutcome[], way: Way) {
 }
 type CountedItem = ReturnType<typeof countAll>[number];
 
-const isRightOnOffered = ({ fields }: BenchOutcome, payment: boolean) =>
+/** Whether every field that the tool offers is right. */
+export const isRightOnOffered = ({ fields }: BenchOutcome, payment: boolean) =>
   (payment ? FIELDS : (["direction"] as const)).every((field) =>
     ["right", "not-offered", undefined].includes(fields[field]),
   );

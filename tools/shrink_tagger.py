@@ -14,6 +14,7 @@ A merge stays only if both its parts and its result do.
 
 import argparse
 import copy
+import hashlib
 import json
 import pathlib
 import re
@@ -233,6 +234,12 @@ def main(arguments: list[str] | None = None) -> None:
     size = {
         "original": measure(source / "onnx" / "model.onnx", source / "tokenizer.json", before),
         "shrunk": measure(out / "model_int8.onnx", out / "tokenizer.json", after),
+        # As data/models.lock.json pins them.
+        "files": [
+            {"path": name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+            for name in ("model_int8.onnx", "tokenizer.json", "config.json")
+            for data in [(out / name).read_bytes()]
+        ],
     }
     (out / "size.json").write_text(json.dumps(size, indent=2) + "\n", encoding="utf-8")
     (out / "README.md").write_text(readme(size), encoding="utf-8")

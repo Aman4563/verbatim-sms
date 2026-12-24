@@ -89,6 +89,51 @@ those files, without any tool.
   payments that concerns. Such a tool is never the one that others are compared with.
 - **Intervals** need at least 10 independent payments. In a set with fewer, all results are counts.
 
+## Where the figures come from
+
+**Decided on 2026-12-24, before any model ran:**
+
+- **One type of machine for everything:** `ubuntu-24.04-arm`, which GitHub lends to public repositories for free. It has
+  4 processors and 16 GB of memory. The JavaScript and Kotlin tools run there too, because the models are compared with
+  them. No figure from another computer is put beside these.
+- **One job reads all messages with all tools**, one after the other. [The workflow](../.github/workflows/runs.yml)
+  starts by hand or with a push to a branch `runs/<name>`, never on a pull request.
+- **No result shows while it runs.** The logs only say how many messages were read. `npm run collect` takes in the files
+  of all jobs, refuses them if a part is missing or a hash doesn't fit, and only then decides about
+  [our smaller copy](#the-shrunk-copy).
+- **Anybody can read the logs and download the files**, so they hold IDs, outcomes, counts, times and hashes, and never a
+  message or a value. [`scripts/only-safe.ts`](../scripts/only-safe.ts) holds back every line of another form.
+  [`scripts/pack-run.ts`](../scripts/pack-run.ts) refuses a file with any other word in it.
+
+### Speed and memory
+
+Three more jobs time the tools, one after the other, with nothing else running. This was decided on the same day, before
+any of them ran:
+
+- **Each tool gets a program of its own.** It reads one small text, then 100 messages that aren't timed, and then all 2,117
+  once. They come without a sender, because some tools refuse a sender that they don't know and stop early.
+- **The time is what a caller waits**, including the way to the tool's thread or container and back. We give the time that
+  half of the messages stay under, the time that 95% stay under, and the longest one.
+- **The start** is the time from nothing to the answer to the small text. For a model that includes loading it.
+- **Memory** is the most that the tool's process had at one time. For the JavaScript tools and the models that is all of
+  Node with the messages in it, so we also give the same program without a tool. For the Kotlin tools it is the Java
+  process alone, whose heap is limited to 64 MB.
+- **We publish the middle one of the three jobs**, with the lowest and the highest. A phone or a page will differ.
+
+### Which wrong answers we look at
+
+To find mistakes in our adapters, we compare 20 wrong answers of each tool with the label guide. **Nobody picks them.** The
+rule was fixed on 2026-12-24, before any result:
+
+- An answer is wrong if a field that the tool offers is wrong. It is read with the sender.
+- Ten come from our messages and ten from those by other people. If one half has too few, the other fills up.
+- Their order is that of the SHA-256 of the tool's short name and the message's ID. A second message with the same root
+  comes after all roots had one.
+- **A mistake in an adapter is fixed, and that tool reads everything again.** No message and no label changes because of a
+  tool's answer. A doubt about a label goes on a list for the person who checks the labels, without naming the tool.
+
+`npm run wrong-answers` writes them to `.cache/`, because they hold other people's texts.
+
 ## When we would train a model
 
 The rule was fixed before any tool ran. It looks at the English and Hinglish public messages with their sender, and at
@@ -321,7 +366,12 @@ They write no text. Each piece of a message gets a label, such as "account", and
 time, in a thread of their own and with the same limit of 2 seconds. Loading a model doesn't count.
 
 - **They take no sender**, so the results with and without one are the same.
-- **IndicFin-Edge v2 states no licence.** We measure it on our own computer, and pass nothing of it on.
+- **IndicFin-Edge v2 states no licence.** Its author made it public on Hugging Face, whose
+  [terms](https://huggingface.co/terms-of-service) then grant each user a licence to "use, display, publish, reproduce,
+  distribute, and make derivative works of" it through the site. On that basis we measure it, and publish its scores with a
+  link to [its author's page](https://huggingface.co/anish595/indic-fin-edge-v2-onnx). Every run downloads it from there. We
+  don't host it, keep it for a later job, pass it on or commit it. If the page is gone, or gets a licence that forbids this,
+  we leave the model out and say so.
 - **Hindi:** altslate small says that it reads it. The card of IndicFin-Edge v2 is filed under Hindi, but its text names
   only English and Hinglish in Latin letters, so we count it as not claimed.
 - **Tables show each author's own model.** The shrunk copy has a row of its own.
@@ -351,7 +401,8 @@ decoding gives the same answers as the Python code on the card for 20,000 cases,
 ### The shrunk copy
 
 A page can't ask its visitors to load 563 MB. [`tools/shrink_tagger.py`](../tools/shrink_tagger.py) makes a smaller copy with 32,000 of the
-256,000 pieces and with weights rounded to 8 bits. Nothing is trained.
+256,000 pieces and with weights rounded to 8 bits. Nothing is trained. We don't pass the copy on: every job makes it again
+from the original, and it must have the SHA-256 in [`data/models.lock.json`](../data/models.lock.json).
 
 **Decided on 2026-12-24, before any model ran:**
 

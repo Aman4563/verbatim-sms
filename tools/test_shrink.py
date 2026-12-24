@@ -1,6 +1,7 @@
 """The shrinking, on a made-up model and tokenizer in the form of the real ones. No download is needed."""
 
 import copy
+import hashlib
 import json
 import pathlib
 
@@ -317,6 +318,11 @@ def test_the_whole_way(source, tmp_path, capsys):
         "pieces": limit,
         "merges": len(small["model"]["merges"]),
     }
+    # What data/models.lock.json pins, so that every machine must make the same copy.
+    assert size["files"] == [
+        {"path": name, "bytes": len(made[name]), "sha256": hashlib.sha256(made[name]).hexdigest()}
+        for name in ("model_int8.onnx", "tokenizer.json", "config.json")
+    ]
     assert json.loads(made["config.json"])["vocab_size"] == limit
     assert str(size["shrunk"]["modelBytes"]) in capsys.readouterr().out
     # The licence asks for its text, the credit, and a clear note in what was changed.
