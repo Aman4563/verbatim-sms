@@ -80,7 +80,7 @@ A tool that answers only when it is sure should do well in the last column, and 
 
 † The tool doesn't offer all four fields for some payments, and none of those can be right here. That isn't a wrong answer, but the share can't be compared with that of a tool that offers all four.
 
-Whoever says "no payment" to every message gets 30.2% (95 of 315) in the table above.
+Whoever says "no payment" to every message gets 30.2% (95 of 315) of all messages right.
 
 **Public messages, English and Hinglish: the same with looser rules, with the sender**
 
@@ -212,7 +212,7 @@ A tool that answers only when it is sure should do well in the last column, and 
 
 † The tool doesn't offer all four fields for some payments, and none of those can be right here. That isn't a wrong answer, but the share can't be compared with that of a tool that offers all four.
 
-Whoever says "no payment" to every message gets 33.3% (15 of 45) in the table above.
+Whoever says "no payment" to every message gets 33.3% (15 of 45) of all messages right.
 
 **Public messages, Hindi: the same with looser rules, with the sender**
 

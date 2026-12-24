@@ -219,7 +219,7 @@ function mainTables(
     ...(messages === 0
       ? []
       : [
-          `Whoever says "no payment" to every message gets ${percent(rest / messages)} (${rest} of ${messages}) in the table above.`,
+          `Whoever says "no payment" to every message gets ${percent(rest / messages)} (${rest} of ${messages}) of all messages right.`,
         ]),
   );
   page.table(

@@ -512,7 +512,7 @@ describe("payments and other messages apart", () => {
       "75.0% (12 of 16)",
     ]);
     expect(table).toContain(
-      'Whoever says "no payment" to every message gets 25.0% (4 of 16) in the table above.',
+      'Whoever says "no payment" to every message gets 25.0% (4 of 16) of all messages right.',
     );
   });
   test("aren't told apart for a tool with outcomes missing", () => {
