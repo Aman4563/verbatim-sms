@@ -4,7 +4,8 @@ This page lists the licence and revision that each source stated when we read it
 At that point no dataset had been downloaded and no tool had been run, so the last column says what
 this project intends to publish. The datasets were downloaded on **2026-12-23**, and the licences read again at the
 pinned revisions: [what each one says](outside-sets.md#licences). The same revisions are in
-[`data/sources.lock.json`](../data/sources.lock.json).
+[`data/sources.lock.json`](../data/sources.lock.json). The pages of the small models were read on **2026-12-24** and
+**2026-12-25**.
 
 ## Messages
 
@@ -40,6 +41,8 @@ unfamiliar wording.
 | [altslate small](https://huggingface.co/altslate/indian-sms-transaction-parser-small)              | Apache-2.0, stated on the card | `d923e79aa6bf988ab02dbaf44741a39efdf9c872` | Small language model that marks the fields. We also measure [a smaller copy](method.md#the-shrunk-copy), which we changed              |
 | [IndicFin-Edge v2](https://huggingface.co/anish595/indic-fin-edge-v2-onnx)                         | None stated                    | `01ac17b006096de993bf5db529f1af50b20e70a2` | Small language model that marks the fields. Measured [under the terms of Hugging Face](method.md#the-small-models), never hosted by us |
 | [The demo page of IndicFin-Edge v2](https://huggingface.co/spaces/anish595/indic-fin-edge-v2-demo) | MIT, stated on the card        | `790205f3219c160ad2ff95842bcd611438b1374e` | The code that shows how its answers are decoded. We wrote the same in TypeScript                                                       |
+| [Its training code](https://github.com/anishpandey595/expenseflow-slm-finetune)                    | None stated                    | `d050690a7d9c4c5a72ba8e7f6ce8532dbacac42e` | Read to see how its author cuts a text. We copied nothing from it: the demo page has the same pattern for words                        |
+| [BERT base](https://huggingface.co/google-bert/bert-base-uncased)                                  | Apache-2.0, stated on the card | `86b5e0934494bd15c9632b12f734a8a67f723594` | Its vocabulary, which IndicFin-Edge v2 uses unchanged. 384 pieces of it are in one of our test files                                   |
 
 **Four tools are included in this repository.** The JavaScript tools are in
 [`src/tools/vendor`](../src/tools/vendor), one file each, packed from the pinned revision with its licence text at the

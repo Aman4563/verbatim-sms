@@ -98,8 +98,9 @@ those files, without any tool.
   4 processors and 16 GB of memory. The JavaScript and Kotlin tools run there too, because the models are compared with
   them. No figure from another computer is put beside these.
 - **The processor is written down**, because GitHub's machines of this type don't all have the same one. The jobs whose times
-  are put together must have the same. We added this sentence when the files of the first run came in, before we had
-  looked at any result: the job that read the messages had a Neoverse-V3, and the three that time the tools a Neoverse-N2.
+  are put together must have the same. **We loosened this rule when the files of the first run came in**, before we had
+  looked at any result. Until then the code asked for one processor in all four jobs, and it would have refused that run:
+  the job that read the messages had a Neoverse-V3, and the three that time the tools a Neoverse-N2.
 - **One job reads all messages with all tools**, one after the other. [The workflow](../.github/workflows/runs.yml)
   starts by hand or with a push to a branch `runs/<name>`, never on a pull request.
 - **No result shows while it runs.** The logs only say how many messages were read. `npm run collect` takes in the files
@@ -108,6 +109,25 @@ those files, without any tool.
 - **Anybody can read the logs and download the files**, so they hold IDs, outcomes, counts, times and hashes, and never a
   message or a value. [`scripts/only-safe.ts`](../scripts/only-safe.ts) holds back every line of another form.
   [`scripts/pack-run.ts`](../scripts/pack-run.ts) refuses a file with any other word in it.
+- **For each message the files also have some labels:** its language, the ending of its sender, whether something was paid
+  and which messages it counts together with. Our own messages also have their wording group, their bank and their kind.
+  The report needs these. They are labels of public messages, and no text.
+
+### What we changed after the first results
+
+The first run was on 2026-12-24. When its results were known, we compared our adapters with their authors' code once more
+and found two mistakes. Both can make a small model look worse than it is. **They were corrected on 2026-12-25, and this
+was written before the corrected code read any message:**
+
+- **IndicFin-Edge v2 got other pieces of text than those it was trained with.** We had copied the way its author's demo page
+  cuts words. The author's tokenizer and training code do it differently for 571 of the 2,117 messages, among them 541 of the
+  546 with Hindi or Tamil letters. Now we do it as they do.
+- **Our code refused three ordinary ways to write an amount:** "Rs 500/-", "ரூ. 500" and "Rs . 500". 32 of the 644 payments
+  have one. If a model marked such an amount, our code couldn't make a number of it. This concerns altslate small and our
+  copy, because their answer is a piece of the message.
+
+These three read all messages again. The code of the seven other tools is still the same, and none of them gives an amount
+in one of these forms. No message, no label and no limit was changed.
 
 ### Speed and memory
 
@@ -389,18 +409,28 @@ time, in a thread of their own and with the same limit of 2 seconds. Loading a m
 - It reads the first 192 pieces of a message, as on its card.
 - Values count as the message writes them. If the amount is cut off, as in "Rs 8" for "Rs 899.00" on its card, it stays
   cut off and counts as wrong.
+- **Ours:** an amount may be written as "Rs 500/-", "ரூ. 500" or "Rs . 500" too. The model marks it in the message, and turning
+  it into a number is our part. [Our code refused these three forms at first](#what-we-changed-after-the-first-results).
 
 **IndicFin-Edge v2**
 
-- Its card says nothing about decoding. We follow the code of
-  [its author's demo page](https://huggingface.co/spaces/anish595/indic-fin-edge-v2-demo/blob/790205f3219c160ad2ff95842bcd611438b1374e/app.js):
-  how it splits words, that it fills every message up to 128 pieces, and that the first span of a kind counts.
+- **Its words and pieces are those that it was trained with.** They follow its
+  [`tokenizer.json`](https://huggingface.co/anish595/indic-fin-edge-v2-onnx/blob/01ac17b006096de993bf5db529f1af50b20e70a2/tokenizer.json)
+  and [its author's Python code](https://github.com/anishpandey595/expenseflow-slm-finetune/blob/d050690a7d9c4c5a72ba8e7f6ce8532dbacac42e/v2-mobile-encoder/src/bio_tagger.py).
+  The author's demo page cuts most words in Hindi and Tamil letters in another way, and
+  [we followed that page at first](#what-we-changed-after-the-first-results).
+- Its card says nothing about decoding. There we follow the code of
+  [the demo page](https://huggingface.co/spaces/anish595/indic-fin-edge-v2-demo/blob/790205f3219c160ad2ff95842bcd611438b1374e/app.js):
+  every message is filled up to 128 pieces, and the first span of a kind counts.
 - **Ours:** `EXPENSE` is `debit` and `INCOME` is `credit`. `BILL_OR_ORDER_ALERT` and `SPAM_PROMO_OTP` are `none`.
 - As on that page, a message of the last kind gives no values.
 
-**How this was checked without a model.** The pieces are the same as those of the Python package `tokenizers` 0.23.3 for
-3,318 texts: 300 published example messages of other tools, and made-up strings in many scripts. With made-up labels, the
-decoding gives the same answers as the Python code on the card for 20,000 cases, and as the code of the demo page for 3,326.
+**How this was checked without a model.** For all 2,117 messages and 3,321 other texts, both models get the pieces that the
+Python package `tokenizers` 0.23.3 makes with their authors' files. The other texts are 300 published example messages of
+other tools, 21 texts that we made up in every script of India and some others, and 3,000 strings put together at random.
+With made-up labels, the decoding gives the same answers as the Python code on the card of altslate small and as the code
+of the demo page, each in all 21,752 cases. [`scripts/check-pieces.ts`](../scripts/check-pieces.ts) repeats all of this and
+prints only counts.
 
 **And with the real models**, before they read any message of the benchmark: both adapters give the same answers as their
 authors' own code for all 487 published examples that we tried, and altslate small gives the six answers on its card.
@@ -420,8 +450,8 @@ from the original, and it must have the SHA-256 in [`data/models.lock.json`](../
 - **Why not every single character.** 16,734 of them belong to other scripts. The merges are limited to the four kinds
   anyway, so it makes no sense to keep them. That is the reason for the choice, and not these figures: with the chosen
   pieces, 93.6% of the original's pieces come out unchanged, and with every single character 87.6%. They come from 300
-  published example messages of other tools. Some of those tools informed one of the outside sets. None of our messages
-  were used.
+  published example messages of other tools, and [`scripts/check-pieces.ts`](../scripts/check-pieces.ts) works them out
+  again. Some of those tools informed one of the outside sets. None of our messages were used.
 - **Other scripts are read byte by byte.** Their text comes back unchanged, but how well the copy reads them wasn't tested
   when the pieces were chosen. 208 of the messages by other people contain Tamil letters. They count like all others, and
   we also give them apart.

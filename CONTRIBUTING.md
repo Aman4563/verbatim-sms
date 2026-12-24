@@ -86,7 +86,8 @@ uv run --no-project --python 3.12 --with-requirements tools/requirements.txt \
 
 A run refuses a copy whose SHA-256 differs from the one in `data/models.lock.json`. `npm run tool-examples -- --models` runs
 the models on the examples of the original's card. `node scripts/check-models.ts` compares both adapters with their
-authors' own code.
+authors' own code, and `node scripts/check-pieces.ts` does so for many more texts without running a model. Both need the
+Python packages from above.
 
 The tests of the shrinking need no download:
 
