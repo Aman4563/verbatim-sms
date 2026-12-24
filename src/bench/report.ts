@@ -637,6 +637,14 @@ function readIndex(path: string): Indexed[] {
     .map((line) => JSON.parse(line) as Indexed);
 }
 
+/**
+ * What a tool leaves out of some answers by its own documentation, although it offers it in others. By its readme omoi only
+ * counts credits, so it gives no value for one. For a payment that came back it gives no name.
+ */
+const LEAVES_OUT: Record<string, Field[][]> = {
+  omoi: [["counterparty"], ["amountPaise", "counterparty"]],
+};
+
 /** Fail if the outcomes are of other messages, another version or not of this set at all. */
 export function assertBelongs(
   manifest: Manifest,
@@ -678,11 +686,16 @@ export function assertBelongs(
     ) {
       throw new Error(`${where} say a reading is right that its fields don't bear out`);
     }
-    // A field is "not-offered" exactly when the tool doesn't offer it, so an edited `offered` is caught.
-    for (const [field, result] of Object.entries(outcome.fields)) {
-      if ((result === "not-offered") !== !tool.offered.includes(field as Field)) {
-        throw new Error(`${where} don't match the fields the tool offers`);
-      }
+    // A field is "not-offered" if the tool never offers it, or leaves it out of such an answer. So an edited one is
+    // caught.
+    const gaps = FIELDS.filter((field) => outcome.fields[field] === "not-offered");
+    const never = FIELDS.filter((field) => !tool.offered.includes(field) && outcome.fields[field]);
+    const less = gaps.filter((field) => tool.offered.includes(field));
+    const isDocumented = [[], ...(LEAVES_OUT[tool.id] ?? [])].some(
+      (fields) => fields.join() === less.join(),
+    );
+    if (!never.every((field) => gaps.includes(field)) || !isDocumented) {
+      throw new Error(`${where} don't match the fields the tool offers`);
     }
     // A second sender form may only be named for a sender that has it, and only with the sender.
     if (outcome.rule !== undefined) {

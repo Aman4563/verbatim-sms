@@ -16,7 +16,8 @@ import {
 } from "../src/bench/report.ts";
 import type { ToolInfo } from "../src/bench/tools.ts";
 import { clusterInterval, intervalRows, pairedInterval } from "../src/core/bootstrap.ts";
-import { FIELDS, type Message, type Reading } from "../src/core/types.ts";
+import type { FieldResult } from "../src/core/score.ts";
+import { FIELDS, type Field, type Message, type Reading } from "../src/core/types.ts";
 import { indexed, info, NOTHING, other, PAID, payment } from "./fixtures/bench.ts";
 import { type Answer, MARK, outcomesOf, resultsOf, status, statuses } from "./fixtures/results.ts";
 
@@ -692,5 +693,30 @@ describe("outcomes that don't belong are refused", () => {
     ],
   ])("%s", (reason, over) => {
     expect(() => check(over)).toThrow(reason);
+  });
+
+  describe("a tool that offers less in some of its answers", () => {
+    // By its readme omoi only counts credits: it gives no amount and no name, and no name for a reversal.
+    const omoi = info("omoi", { offered: ["direction", "amountPaise", "counterparty"] });
+    const run = resultsOf({ dev: messages }, [[omoi, perfect]]);
+    const [one] = run.sets.dev?.outcomes.omoi ?? [];
+    const checkFields = (gaps: Partial<Record<Field, FieldResult>>, of = omoi) =>
+      assertBelongs(run.manifest, "dev", of, index, [
+        { ...one, right: false, fields: { ...one?.fields, ...gaps } } as NonNullable<typeof one>,
+      ]);
+    const none = "not-offered" as const;
+    test("is taken as it documents itself", () => {
+      expect(() => checkFields({ accountTail: none })).not.toThrow();
+      expect(() => checkFields({ accountTail: none, counterparty: none })).not.toThrow();
+      const credit = { accountTail: none, counterparty: none, amountPaise: none };
+      expect(() => checkFields(credit)).not.toThrow();
+    });
+    test.each<[string, Partial<Record<Field, FieldResult>>]>([
+      ["an amount alone", { accountTail: none, amountPaise: none }],
+      ["a direction", { accountTail: none, direction: none }],
+      ["a result for a field that it never offers", { accountTail: "wrong" }],
+    ])("but %s is refused", (_, gaps) => {
+      expect(() => checkFields(gaps)).toThrow("don't match the fields the tool offers");
+    });
   });
 });
