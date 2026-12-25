@@ -75,10 +75,12 @@ function build(options: Options): Promise<Built> {
 }
 
 /**
- * Open the page, and in WebKit once more if it doesn't arrive in time. That happened twice so far, and we don't know why. It
- * may be https://bugs.webkit.org/show_bug.cgi?id=327297, where a page with other headers sometimes doesn't arrive either.
- * Only the way to the page may be tried again, and never anything that a test checks. A way out that works only sometimes is
- * one too. GitHub shows the warning on the run. If it happens twice in one run, people may meet it too, so the test fails.
+ * Open the page, and in WebKit once more if it doesn't arrive in time. In a test that we ran 225 times, that happened in 3 of
+ * about 3,400 openings. In the one that we looked at, the server had been asked, but the window stayed empty. We don't know
+ * why. It may be https://bugs.webkit.org/show_bug.cgi?id=327297, where a page with other headers sometimes doesn't arrive
+ * either. Only the way to the page may be tried again, and never anything that a test checks. A way out that works only
+ * sometimes is one too. GitHub shows the warning on the run. If it happens twice in one run, something may have made it worse,
+ * so the test fails.
  */
 export async function arrive<Value>(go: (timeout: number) => Promise<Value>): Promise<Value> {
   const SOON = 10_000;
