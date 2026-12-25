@@ -68,7 +68,7 @@ cd ~/Downloads/verbatim-sms-main
 ```
 
 With `git clone`, the folder is `verbatim-sms`. If the window is too small to show a message together with its question,
-the command asks you to make it larger. Press one key at each question:
+the command asks you to make it larger; `s` leaves out the messages that don't fit. Press one key at each question:
 
 | Key    | Meaning                             |
 | ------ | ----------------------------------- |

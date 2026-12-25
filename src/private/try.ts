@@ -170,10 +170,10 @@ const SYNCED = /^(dropbox|onedrive|google ?drive|icloud ?drive|pcloud ?drive|meg
 /** Why messages must not be in this place, or nothing. */
 export function badPlace(path: string, home: string): string | undefined {
   const at = plain(path);
-  const homes = [plain(home), plain(real(home))];
-  // HOME can point elsewhere, so the folder of the user in the path counts too.
-  const users = /^\/users\/[^/]+/.exec(at)?.[0];
-  if (users !== undefined) homes.push(users);
+  // HOME can point elsewhere, so the folder of the user in the path counts too. The names are kept as they are
+  // written, because not every disk takes capitals for small letters.
+  const ofUser = /^(?:\/System\/Volumes\/Data)?\/Users\/[^/]+/i.exec(path)?.[0];
+  const homes = [home, real(home), ...(ofUser === undefined ? [] : [ofUser])];
   if (inside(at, plain(real(ROOT)))) return "inside this repository, where it could get published";
   for (let folder = dirname(path); folder !== dirname(folder); folder = dirname(folder)) {
     if (there(join(folder, "src", "private", "no-network.sb")))
@@ -433,9 +433,12 @@ async function room(screens: readonly string[], what: string): Promise<string> {
 }
 
 /** Shows a question and waits for its answer. "s" leaves out a message that doesn't fit. */
-async function ask(screen: string): Promise<string> {
+async function ask(screen: string, leaveOut: boolean): Promise<string> {
   if (await typedAhead()) return "\x03";
   for (;;) {
+    // Somebody who chose at the start to leave out what doesn't fit isn't asked again.
+    const { columns, rows } = size();
+    if (leaveOut && linesNeeded(screen, columns) > rows) return "s";
     const fits = await room([screen], "this message with its question");
     if (fits !== "fits") return fits;
     out(`${NEXT}${screen}`);
@@ -448,6 +451,7 @@ async function ask(screen: string): Promise<string> {
 async function markOne(
   item: Item,
   label: (id: string) => string,
+  leaveOut: boolean,
 ): Promise<Marks | "s" | "q" | "\x03"> {
   const questions = questionsOn(item, label);
   const marks: Marks = [];
@@ -457,7 +461,7 @@ async function markOne(
       let mark: Mark = "notRead";
       const question = questions.find((one) => one.field === field && one.read === read);
       if (question !== undefined) {
-        const pressed = await ask(question.screen);
+        const pressed = await ask(question.screen, leaveOut);
         if (pressed === "s" || pressed === "q" || pressed === "\x03") return pressed;
         mark = pressed === "r" ? "right" : pressed === "w" ? "wrong" : "notSure";
         if (field === "direction" && mark === "right" && read === "No payment") noPayment = true;
@@ -509,7 +513,7 @@ async function main(args: string[]): Promise<void> {
     for (const [at, item] of items.entries()) {
       if (stopped !== undefined) break;
       current = at + 1;
-      const marks = await markOne(item, label);
+      const marks = await markOne(item, label, first === "s");
       if (marks === "s") continue;
       if (typeof marks === "string") {
         stopped = marks;
