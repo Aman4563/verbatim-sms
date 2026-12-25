@@ -1,49 +1,50 @@
 #!/bin/bash
-# Makes the file of messages in TextEdit, as docs/try-your-own.md says, saves it twice, deletes it with rm, and looks for
-# what is left of an invented message. For a throwaway machine only.
+# Makes the file of messages in TextEdit, as docs/try-your-own.md says, with keys only, saves it twice, deletes it with rm,
+# and looks for what is left of an invented message. For a throwaway machine only.
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
-WORD="ZQX$(date +%s)EDIT"
-SINCE=$(date +%s)
+STAMP=$(date +%s)
+WORD="ZQX${STAMP}EDIT"
 FILE=$HOME/private-sms/messages.txt
 DATA=/System/Volumes/Data
-script() { perl -e 'alarm shift; exec @ARGV' 25 osascript "$@" 2>&1 | head -2 | cut -c1-200; }
+keys() { perl -e 'alarm shift; exec @ARGV' 25 osascript -e "tell application \"System Events\" to $1" 2>&1 | head -1 | cut -c1-160; }
 look() {
   echo "== $1: files that hold a message"
-  sudo python3 -I "$ROOT/check/holds.py" "$WORD" "$SINCE" "$HOME" /private/var/folders "$DATA/.DocumentRevisions-V100"
+  sudo python3 -I "$ROOT/check/holds.py" "$WORD" "$STAMP" "$HOME/private-sms" "$HOME/Library" /private/var/folders "$DATA/.DocumentRevisions-V100"
 }
-echo "$(sw_vers -productVersion), $(csrutil status), $(mdutil -s / 2>&1 | tr '\n' ' ')"
+echo "macOS $(sw_vers -productVersion)"
 mkdir -m 700 "$HOME/private-sms"
 touch "$FILE"
 chmod 600 "$FILE"
 open -e "$FILE"
 sleep 10
-script -e 'tell application "TextEdit" to get path of documents'
-FIRST="Rs.4827.13 debited from Acct XX7731 on 12-12-26 to $WORD. txn ref 663300118822 (dont share)"
-script -e 'tell application "TextEdit" to activate' -e 'delay 1' -e "tell application \"System Events\" to keystroke \"$FIRST\""
+FIRST="Rs.4827.13 debited from Acct XX7731 on 12-12-26 to $WORD. txn ref 663300118822"
+keys "keystroke \"$FIRST\""
 sleep 2
-script -e 'tell application "System Events" to keystroke "s" using command down'
+keys 'keystroke "s" using command down'
 sleep 4
-if grep -q "$WORD" "$FILE"; then
-  echo "typed: $FIRST"
-  echo "saved: $(cat "$FILE")"
-else
-  echo "the keys did not arrive; the text is set by a script instead"
-  script -e "tell application \"TextEdit\" to set text of front document to \"$FIRST\""
-  script -e 'tell application "TextEdit" to save front document'
-  sleep 4
-fi
-stat -f "after saving: %Sp, %l link(s), %z bytes" "$FILE"
-sleep 3
-script -e "tell application \"TextEdit\" to set text of front document to (text of front document) & return & return & \"INR 773.19 spent on Card XX5519 at $WORD CAFE.\""
-script -e 'tell application "TextEdit" to save front document'
+echo "typed: $FIRST"
+echo "saved: $(cat "$FILE")"
+keys 'key code 36'
+keys 'key code 36'
+keys "keystroke \"INR 773.19 spent on Card XX5519 at $WORD CAFE.\""
+sleep 2
+keys 'keystroke "s" using command down'
 sleep 4
-stat -f "after saving again: %Sp, %l link(s), %z bytes" "$FILE"
+stat -f "after saving twice: %Sp, %l link(s), %z bytes" "$FILE"
 look "while the file exists"
-script -e 'tell application "TextEdit" to quit'
-sleep 3
+keys 'keystroke "q" using command down'
+sleep 4
 rm "$FILE"
 sleep 5
 look "right after rm"
+
+echo "== without TextEdit: does Spotlight read a file, and does a folder named .noindex stop it?"
+mkdir -m 700 "$HOME/plain-folder" "$HOME/quiet.noindex"
+(umask 077; echo "Rs 5 to PLAIN$STAMP" >"$HOME/plain-folder/m.txt"; echo "Rs 5 to QUIET$STAMP" >"$HOME/quiet.noindex/m.txt")
+sleep 120
+echo "found in the plain folder: $(mdfind "PLAIN$STAMP" 2>/dev/null | wc -l | tr -d ' '), in the .noindex folder: $(mdfind "QUIET$STAMP" 2>/dev/null | wc -l | tr -d ' ')"
+echo "the deleted messages: Spotlight finds $(mdfind "$WORD" 2>/dev/null | wc -l | tr -d ' ')"
+look "two minutes after rm"
 sleep 150
-look "two and a half minutes after rm"
+look "five minutes after rm"
