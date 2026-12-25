@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en" translate="no">
+  <head>
+    <meta charset="utf-8" />
+    <!-- policy -->
+    <title>Read a bank message</title>
+    <style>
+      /* style */
+    </style>
+  </head>
+  <body>
+    <p id="not-locked">
+      This part needs JavaScript and a current browser. Until it can show that it is locked, it takes no message.
+    </p>
+    <div id="reader" hidden>
+      <p class="lock">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 7.5V5a4 4 0 0 1 8 0v2.5M3 7.5h10v6.5H3z" /></svg>
+        <span id="no-gap">
+          <strong>Your message isn't sent anywhere.</strong> It works without a network: switch yours off, paste, and close
+          the page before you switch it on again.
+        </span>
+        <span id="gap" hidden>
+          <strong>Your message isn't sent anywhere, but a way out of this box is open.</strong> Only our own code could use
+          it, and none of the tools.
+          <span id="gap-old">Browsers built on Chromium <!-- since --> or later close it.</span>
+          <span id="gap-headers"
+            >The server has to send a few lines along with the page to close it, and they didn't come.</span
+          >
+        </span>
+      </p>
+      <fieldset class="samples">
+        <legend class="unseen">Messages to try</legend>
+      </fieldset>
+      <div class="message">
+        <div class="labels">
+          <label for="text">Message</label>
+          <span class="from">
+            <label for="sender">From</label>
+            <input
+              id="sender"
+              type="text"
+              maxlength="30"
+              autocomplete="off"
+              autocapitalize="characters"
+              autocorrect="off"
+              spellcheck="false"
+              writingsuggestions="false"
+              aria-describedby="sender-hint"
+            />
+          </span>
+          <span id="sender-hint" class="hint">Some tools read only senders they know.</span>
+          <button id="own" type="button">Paste your own</button>
+        </div>
+        <div class="text">
+          <div class="mirror" aria-hidden="true"></div>
+          <textarea
+            id="text"
+            rows="2"
+            placeholder="Paste a bank message here"
+            autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            writingsuggestions="false"
+            data-gramm="false"
+            data-lt-active="false"
+          ></textarea>
+        </div>
+        <ul class="notices" role="status"></ul>
+      </div>
+      <section class="answers" aria-labelledby="verdict">
+        <div class="verdict" role="status">
+          <h2 id="verdict">One moment …</h2>
+          <p id="verdict-more"></p>
+        </div>
+        <div class="readings"></div>
+        <ul class="notes"></ul>
+      </section>
+    </div>
+    <script>
+      /* script */
+    </script>
+  </body>
+</html>

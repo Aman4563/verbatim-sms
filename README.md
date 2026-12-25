@@ -100,6 +100,15 @@ export function readNaively(text: string): Reading {
 }
 ```
 
+## The page
+
+`npm run page` opens a page on your own computer. Paste a message, and it shows what the four JavaScript tools and our dozen
+lines make of it, next to each other. For six messages of ours it also marks what is right and what is wrong. The page isn't
+online yet.
+
+The page sends the message nowhere. [How that works and how we test it](docs/demo.md#how-a-message-is-kept-in) says which
+ways out we tried, in three browsers, and what stays open.
+
 ## Messages by other people
 
 Our own messages may miss what others would think of, so the tools also read three sets that other people

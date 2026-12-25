@@ -1,0 +1,73 @@
+/* What the outer page and the frame share. Each gets a copy, because the frame can't load anything. */
+:root {
+  color-scheme: light dark;
+  --sans: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --mono: "Atkinson Hyperlegible Mono", ui-monospace, Menlo, Consolas, monospace;
+  --page: light-dark(#f3f6f7, #10181c);
+  --panel: light-dark(#ffffff, #18232a);
+  --ink: light-dark(#13242c, #e6eef1);
+  --muted: light-dark(#4b606b, #9db1bb);
+  --line: light-dark(#cbd7dc, #31434d);
+  --accent: light-dark(#0a5a73, #83cbe2);
+  --on-accent: light-dark(#ffffff, #0c1a20);
+  --accent-fill: light-dark(#dcebf0, #203a46);
+  --good: light-dark(#0b5e41, #7fdcb2);
+  --good-fill: light-dark(#dcf1e7, #14332a);
+  --bad: light-dark(#a02a14, #ffab98);
+  --bad-fill: light-dark(#fde9e4, #35201c);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font: 1rem / 1.5 var(--sans);
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+h2 {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 0.15em;
+}
+
+svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.25;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
