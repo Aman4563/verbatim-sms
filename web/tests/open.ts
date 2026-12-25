@@ -1,0 +1,80 @@
+/** Opens the page as it is built and uses it as a person does. */
+import { test as base, expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
+import type { Field } from "../../src/core/types.ts";
+import { type Page as Built, buildPage, type Options } from "../build.ts";
+import { type Served, serve } from "../serve.ts";
+
+export class Demo {
+  readonly page: Page;
+  readonly served: Served;
+  readonly frame: FrameLocator;
+  readonly box: Locator;
+  readonly sender: Locator;
+  readonly verdict: Locator;
+
+  constructor(page: Page, served: Served) {
+    this.page = page;
+    this.served = served;
+    this.frame = page.frameLocator("iframe");
+    this.box = this.frame.getByLabel("Message", { exact: true });
+    this.sender = this.frame.getByLabel("From", { exact: true });
+    this.verdict = this.frame.locator("#verdict");
+  }
+
+  /** All tools have answered. */
+  async settled(): Promise<void> {
+    await expect(this.frame.locator(".answers")).toHaveAttribute("aria-busy", "false", {
+      timeout: 15_000,
+    });
+  }
+
+  async read(text: string, sender = ""): Promise<void> {
+    await this.sender.fill(sender);
+    await this.box.fill(text);
+    await this.settled();
+  }
+
+  async choose(sample: string): Promise<void> {
+    await this.frame.getByRole("button", { name: sample, exact: true }).click();
+    await this.settled();
+  }
+
+  /** What stands in a field of a tool, or in the row of our checks. */
+  cell(tool: string, field: Field | "checks"): Locator {
+    const row = field === "checks" ? ".checks" : `[data-field=${field}]`;
+    return this.frame.locator(`[data-tool=${tool}] ${row}`);
+  }
+
+  /** The two documents, for what only a script can see. */
+  document() {
+    const frame = this.page.frames()[1];
+    if (frame === undefined) throw new Error("the page has no frame");
+    return frame;
+  }
+}
+
+/** Building takes a second, and most tests want the same page. */
+const built = new Map<string, Promise<Built>>();
+function build(options: Options): Promise<Built> {
+  const key = JSON.stringify(options);
+  const page = built.get(key) ?? buildPage(options);
+  built.set(key, page);
+  return page;
+}
+
+export const test = base.extend<{ open: (options?: Options) => Promise<Demo> }>({
+  open: async ({ page }, use) => {
+    const servers: Served[] = [];
+    await use(async (options = {}) => {
+      const served = await serve(await build(options));
+      servers.push(served);
+      await page.goto(served.url);
+      await expect(page.locator("html")).toHaveAttribute("data-ready", /.*/, { timeout: 15_000 });
+      const demo = new Demo(page, served);
+      await demo.settled();
+      return demo;
+    });
+    for (const { close } of servers) close();
+  },
+});
+export { expect } from "@playwright/test";

@@ -1,0 +1,489 @@
+/** The page as people use it, in every browser. What can get out of it is in lock.spec.ts. */
+import { readFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
+import type { FieldResult } from "../../src/core/score.ts";
+import type { ToolInput } from "../../src/core/tool.ts";
+import { FIELDS, type Field, type Message, type Reading } from "../../src/core/types.ts";
+import { tools } from "../../src/tools/registry.ts";
+import { agreementOn } from "../frame/agree.ts";
+import { pickSamples } from "../samples.ts";
+import { type Demo, expect, test } from "./open.ts";
+
+const ROOT = new URL("../../", import.meta.url);
+const linesOf = <Row>(path: string): Row[] =>
+  readFileSync(new URL(path, ROOT), "utf8")
+    .trimEnd()
+    .split("\n")
+    .map((line) => JSON.parse(line) as Row);
+const SAMPLES = pickSamples(linesOf<Message>("data/dev.jsonl"));
+/** In the order of the samples. */
+const NAMES = [
+  "UPI payment",
+  "One-time password",
+  "Refund, Hinglish",
+  "Request to pay, Hinglish",
+  "Autopay, Hindi",
+  "Fraud warning, Hindi",
+];
+
+/** Written for these tests. */
+const PAID =
+  "Rs.90.00 debited from A/c XX4521 to ASHA STORES on 05-01-26. UPI Ref 12. Avl Bal Rs.700.00";
+
+/** What the benchmark found for a message with its sender. */
+interface Outcome {
+  id: string;
+  tool: string;
+  withSender: boolean;
+  rule?: string;
+  right: boolean;
+  fields: Record<Field, FieldResult>;
+}
+const outcomes = tools.flatMap(({ id }) =>
+  linesOf<Outcome>(`results/outcomes/dev/${id}.jsonl`).filter(
+    ({ withSender, rule }) => withSender && rule === undefined,
+  ),
+);
+const MARKS: Record<FieldResult, { mark: string; word: string }> = {
+  right: { mark: "right", word: "Right" },
+  wrong: { mark: "wrong", word: "Wrong" },
+  invented: { mark: "wrong", word: "Wrong" },
+  missing: { mark: "missed", word: "Missed" },
+  "not-offered": { mark: "none", word: "Never gives one" },
+};
+
+for (const [name, width, height] of [
+  ["a laptop", 1440, 900],
+  ["a phone", 390, 844],
+] as const) {
+  test(`the first screen of ${name} shows what this is, and a message that is already read`, async ({
+    page,
+    open,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const demo = await open();
+    await expect(demo.box).toHaveValue(SAMPLES[0]?.text ?? "");
+    await expect(demo.sender).toHaveValue(SAMPLES[0]?.sender ?? "");
+    for (const part of [
+      page.getByRole("heading", { level: 1 }),
+      page.locator(".lead"),
+      demo.frame.getByText("This part of the page has no way to connect to anything."),
+      demo.frame.getByRole("button", { name: NAMES[0] ?? "" }),
+      demo.box,
+      demo.verdict,
+    ]) {
+      await expect(part).toBeInViewport({ ratio: 1 });
+    }
+    if (width > 1000)
+      for (const { id } of tools)
+        await expect(demo.cell(id, "counterparty")).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test("each of our messages is marked as the benchmark marked it", async ({ open }) => {
+  const demo = await open();
+  for (const [at, { id, gold, text }] of SAMPLES.entries()) {
+    await demo.choose(NAMES[at] ?? "");
+    const pressed = demo.frame.locator("button[aria-pressed=true]");
+    await expect(pressed).toHaveText(NAMES[at] ?? "");
+    const own = outcomes.filter((outcome) => outcome.id === id);
+    expect(own).toHaveLength(tools.length);
+    for (const { tool, fields, right } of own) {
+      for (const field of FIELDS) {
+        // If nothing was paid, only the direction counts, and the page says so.
+        if (gold.direction === "none" && field !== "direction") continue;
+        const { mark, word } = MARKS[fields[field]];
+        const cell = demo.cell(tool, field);
+        await expect(cell, `${id} ${tool} ${field}`).toHaveAttribute("data-mark", mark);
+        await expect(cell.locator(".mark")).toHaveText(word);
+      }
+      const count = demo.frame.locator(`[data-tool=${tool}] .count`);
+      if (gold.direction === "none") await expect(count).toHaveText(right ? "Right" : "Wrong");
+      else {
+        const isRight = FIELDS.filter((field) => fields[field] === "right").length;
+        await expect(count).toHaveText(right ? "All right" : `${isRight} of 4 right`);
+      }
+    }
+    const exact = own.filter(({ right }) => right).length;
+    const words = ["None", "One", "Two", "Three", "Four"][exact];
+    await expect(demo.verdict).toHaveText(
+      exact === tools.length ? "All five read it right." : `${words} of the five read it right.`,
+    );
+    // The marks in the message stand where the label says that the values are.
+    const marked = await demo.frame.locator(".mirror mark").allTextContents();
+    const spans = Object.values(gold.spans).flat();
+    const wanted = spans.sort((a, b) => a.start - b.start).map(({ start, end }) => [start, end]);
+    expect(marked).toEqual(wanted.map(([start, end]) => text.slice(start, end)));
+  }
+});
+
+test("a message of one's own is compared, and never called right or wrong", async ({ open }) => {
+  const demo = await open();
+  await demo.read(PAID, "VM-HDFCBK-T");
+  await expect(demo.verdict).toHaveText("Your own message has no right or wrong here.");
+  await expect(demo.frame.locator("button[aria-pressed=true]")).toHaveCount(0);
+  for (const mark of ["right", "wrong", "missed"])
+    await expect(demo.frame.locator(`[data-mark=${mark}]`)).toHaveCount(0);
+  await expect(demo.frame.locator(".readings")).not.toContainText(/\b(?:right|wrong|missed)\b/i);
+  await expect(demo.frame.locator(".notes")).not.toContainText("invented");
+  const readings: Reading[] = [];
+  for (const tool of tools)
+    readings.push(await tool.read({ text: PAID, sender: "VM-HDFCBK-T" } as ToolInput));
+  for (const field of FIELDS)
+    await expect(demo.frame.locator(`.said [data-field=${field}] .value`)).toHaveText(
+      agreementOn(field, readings),
+    );
+  // Whatever most of them found is marked in the message all the same.
+  await expect(demo.frame.locator(".mirror mark", { hasText: "90.00" })).toHaveCount(1);
+
+  // One changed letter makes one of our messages a message of one's own, and back.
+  await demo.choose("UPI payment");
+  await expect(demo.verdict).toHaveText("None of the five read it right.");
+  await demo.box.press("End");
+  await demo.box.pressSequentially("x");
+  await demo.settled();
+  await expect(demo.verdict).toHaveText("Your own message has no right or wrong here.");
+  await demo.box.press("Backspace");
+  await demo.settled();
+  await expect(demo.verdict).toHaveText("None of the five read it right.");
+});
+
+test("money that comes in is only a claim", async ({ open }) => {
+  const demo = await open();
+  const text = "Your A/c XX4521 is credited with Rs.700.00 from ASHA STORES on 05-01-26. Ref 12";
+  await demo.read(text, "AX-SBIINB-S");
+  await expect(demo.cell("naive", "direction").locator(".value")).toHaveText("Claims money in");
+  await expect(demo.frame.locator(".notes")).toContainText("Only your account shows");
+  await demo.read(PAID);
+  await expect(demo.frame.locator(".notes")).not.toContainText("Only your account shows");
+});
+
+test("our checks name what is odd about an answer", async ({ open }) => {
+  const demo = await open();
+  await expect(demo.cell("transaction-sms-parser", "checks")).toContainText(
+    "The name isn't in the message",
+  );
+  await expect(demo.cell("naive", "checks")).toContainText("Nothing odd");
+  await expect(demo.cell("omoi", "checks")).toContainText("Nothing to check");
+});
+
+test("without a message the page asks for one", async ({ open }) => {
+  const demo = await open();
+  await demo.frame.getByRole("button", { name: "Paste your own" }).click();
+  await demo.settled();
+  await expect(demo.box).toBeFocused();
+  await expect(demo.box).toHaveValue("");
+  await expect(demo.sender).toHaveValue("");
+  await expect(demo.verdict).toHaveText("No message yet.");
+  await expect(demo.frame.locator(".mark:not(:empty), mark")).toHaveCount(0);
+  await demo.read("   \n ");
+  await expect(demo.verdict).toHaveText("No message yet.");
+});
+
+test("odd messages are read like any other, and stay text", async ({ page, open }) => {
+  const demo = await open();
+  const notices = demo.frame.locator(".notices");
+  await demo.read(`${PAID} ${"x".repeat(3000)}`);
+  await expect(notices).toContainText("up to 2,000 characters");
+  expect((await demo.box.inputValue()).length).toBe(2000);
+  await demo.read(`${PAID} Rs.250.00 credited to A/c XX9876 on 06-01-26.`);
+  await expect(notices).toContainText("This looks like two payments.");
+  await demo.read(PAID);
+  await expect(notices).toBeEmpty();
+
+  const markup = `<img src=x onerror="document.title='owned'"><b>Rs.90.00</b> debited & paid </textarea>`;
+  await demo.read(markup);
+  await expect(demo.box).toHaveValue(markup);
+  await expect(demo.frame.locator(".mirror")).toHaveText(`${markup}\u200b`);
+  await expect(demo.frame.locator(".mirror img, .mirror b")).toHaveCount(0);
+  await expect(page).not.toHaveTitle("owned");
+
+  for (const text of [
+    "\u202eRs.90.00 debited\u202c \u0000\u0007 👩‍👩‍👧 \ud800",
+    "0".repeat(1999),
+    "\n".repeat(200),
+    "Rs.".repeat(600),
+    "Rs 9,99,99,99,99,99,99,99,999.99 debited from a/c **** to (((((((((((",
+  ]) {
+    await demo.read(text);
+    await expect(demo.verdict).toHaveText(/own message|No message/);
+  }
+});
+
+test("a one-time password is hidden before anything else happens", async ({ page, open }) => {
+  const demo = await open();
+  const seen = async (digits: string) => {
+    for (const frame of page.frames()) {
+      const all = await frame.evaluate(() => {
+        const fields = [...document.querySelectorAll("textarea, input")] as HTMLInputElement[];
+        return `${document.documentElement.outerHTML} ${fields.map(({ value }) => value).join(" ")}`;
+      });
+      if (all.includes(digits)) return true;
+    }
+    return false;
+  };
+  const text = "is your OTP for a payment of Rs.500.00 at ASHA STORES. Do not share it.";
+  await demo.read(`739164 ${text}`);
+  await expect(demo.box).toHaveValue(`●●●●●● ${text}`);
+  await expect(demo.frame.locator(".notices")).toContainText("The password is hidden.");
+  expect(await seen("739164")).toBe(false);
+  // Typed key by key, it is hidden too.
+  await demo.box.fill("");
+  await demo.box.pressSequentially("OTP is 739164 for Rs.500.00");
+  await demo.settled();
+  await expect(demo.box).toHaveValue("OTP is ●●●●●● for Rs.500.00");
+  expect(await seen("739164")).toBe(false);
+});
+
+test("nothing of a message is kept or put anywhere", async ({ page, open }) => {
+  const said: string[] = [];
+  page.on("console", (message) => said.push(message.text()));
+  page.on("pageerror", ({ message }) => said.push(message));
+  const demo = await open();
+  const before = {
+    url: page.url(),
+    title: await page.title(),
+    steps: await page.evaluate(() => history.length),
+  };
+  await demo.read(PAID.replace("ASHA STORES", "MEERA DAIRY"), "VM-HDFCBK-T");
+  await expect(demo.cell("transaction-sms-parser", "amountPaise")).toContainText("Rs 90");
+  const after = await page.evaluate(async () => ({
+    url: location.href,
+    title: document.title,
+    steps: history.length,
+    kept: [
+      document.cookie,
+      JSON.stringify({ ...localStorage }),
+      JSON.stringify({ ...sessionStorage }),
+      JSON.stringify(await indexedDB.databases()),
+      JSON.stringify(await globalThis.caches?.keys()),
+      window.name,
+      JSON.stringify(history.state),
+    ],
+    page: document.documentElement.outerHTML.includes("MEERA DAIRY"),
+  }));
+  expect(after).toEqual({
+    ...before,
+    kept: ["", "{}", "{}", "[]", "[]", "", "null"],
+    page: false,
+  });
+  expect(said).toEqual([]);
+  // The page itself, and nothing after it.
+  expect(demo.served.asked).toEqual(["/"]);
+});
+
+test("whoever comes back to the page finds no message of theirs in it", async ({ open }) => {
+  const demo = await open();
+  await demo.read(PAID, "VM-HDFCBK-T");
+  await demo.document().evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide")));
+  await expect(demo.box).toHaveValue("");
+  await expect(demo.sender).toHaveValue("");
+  await demo
+    .document()
+    .evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await demo.settled();
+  await expect(demo.box).toHaveValue(SAMPLES[0]?.text ?? "");
+});
+
+test("the page works without a network", async ({ context, open }) => {
+  const demo = await open();
+  demo.served.close();
+  await context.setOffline(true);
+  await demo.choose("One-time password");
+  await expect(demo.verdict).toHaveText("Four of the five read it right.");
+  await demo.read(PAID, "VM-HDFCBK-T");
+  await expect(demo.cell("naive", "amountPaise")).toContainText("Rs 90");
+});
+
+test("tools that go wrong harm neither the page nor each other", async ({ page, open }) => {
+  const said: string[] = [];
+  page.on("console", (message) => said.push(message.text()));
+  page.on("dialog", (dialog) => said.push(dialog.message()));
+  const file = "web/tests/odd.ts";
+  const demo = await open({
+    tools: ["stuck", "crashing", "rude"].map((name) => ({ file, name })),
+  });
+  await demo.read(PAID);
+  await expect(demo.cell("stuck", "amountPaise")).toContainText("Rs 90");
+  await expect(demo.cell("crashing", "amountPaise")).toContainText("No answer");
+  await expect(demo.cell("rude", "direction")).toContainText("No payment");
+  await expect(demo.cell("rude", "amountPaise")).toContainText("Not a number");
+  await expect(demo.cell("rude", "accountTail")).toContainText("<img src=x onerror=alert(1)>");
+  const name = await demo.cell("rude", "counterparty").locator(".value").textContent();
+  expect(name).toHaveLength(300);
+  await expect(demo.frame.locator(".readings :is(img, b)")).toHaveCount(0);
+
+  await demo.read(`${PAID} STUCK`);
+  await expect(demo.cell("stuck", "checks")).toContainText("It gave no answer in 2 seconds");
+  await expect(demo.cell("rude", "direction")).toContainText("No payment");
+  // It gets a new start with the next message.
+  await demo.read(PAID);
+  await expect(demo.cell("stuck", "amountPaise")).toContainText("Rs 90");
+  expect(said).toEqual([]);
+});
+
+test("a value lights up in the message and then appears, within 600 ms and never while somebody types", async ({
+  page,
+  open,
+}) => {
+  const demo = await open();
+  /** When each animation begins and ends, by what it is on. */
+  const animations = () =>
+    demo.document().evaluate(() =>
+      document.getAnimations().map((animation) => {
+        const { delay = 0, endTime = 0 } = animation.effect?.getComputedTiming() ?? {};
+        const target = (animation.effect as KeyframeEffect).target;
+        return {
+          field: target?.closest("[data-field]")?.getAttribute("data-field"),
+          isMark: target?.tagName === "MARK",
+          begin: Number(delay),
+          end: Number(endTime),
+        };
+      }),
+    );
+  await demo.frame.getByRole("button", { name: "UPI payment" }).click();
+  await expect.poll(async () => (await animations()).length).toBeGreaterThan(8);
+  const all = await animations();
+  expect(Math.max(...all.map(({ end }) => end))).toBeLessThanOrEqual(600);
+  for (const { begin, field } of all.filter(({ isMark }) => isMark))
+    for (const value of all.filter((one) => !one.isMark && one.field === field))
+      expect(value.begin).toBeGreaterThan(begin);
+
+  await demo.box.press("End");
+  await demo.box.pressSequentially("x");
+  await demo.settled();
+  expect(await animations()).toEqual([]);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await demo.choose("One-time password");
+  expect(await animations()).toEqual([]);
+});
+
+test("everything works by keyboard alone", async ({ page, open }) => {
+  const demo = await open();
+  const focused = () =>
+    demo.document().evaluate(() => {
+      const { activeElement: at } = document;
+      return (at as HTMLInputElement).labels?.[0]?.textContent ?? at?.textContent?.trim();
+    });
+  await demo.frame.getByRole("button", { name: NAMES[0] ?? "" }).focus();
+  const order: (string | undefined)[] = [await focused()];
+  for (let step = 0; step < NAMES.length + 2; step += 1) {
+    await page.keyboard.press("Tab");
+    order.push(await focused());
+  }
+  expect(order).toEqual([...NAMES, "From", "Paste your own", "Message"]);
+  // The box lets go of the focus again.
+  await page.keyboard.press("Tab");
+  await expect(demo.box).not.toBeFocused();
+  await demo.frame.getByRole("button", { name: "One-time password" }).focus();
+  await page.keyboard.press("Enter");
+  await demo.settled();
+  await expect(demo.verdict).toHaveText("Four of the five read it right.");
+  await demo.box.focus();
+  // Whoever moves by keys has to see where they are.
+  await expect(demo.frame.locator(".text")).toHaveCSS("outline-style", "solid");
+});
+
+/** Nothing sticks out sideways, no text is cut off, and the frame has no scroll bar of its own. */
+async function expectToFit(demo: Demo, where: string): Promise<void> {
+  const look = () => {
+    const { scrollWidth, clientWidth, scrollHeight, clientHeight } = document.documentElement;
+    const isCut = (one: Element) =>
+      one.scrollWidth > one.clientWidth + 1 && getComputedStyle(one).overflowX !== "auto";
+    return {
+      sideways: scrollWidth - clientWidth,
+      down: scrollHeight - clientHeight,
+      cut: [...document.querySelectorAll("dd, h1, h2, h3, p, li, th, td, button, textarea")]
+        .filter((one) => !one.classList.contains("unseen") && isCut(one))
+        .map(({ textContent }) => textContent),
+    };
+  };
+  const outer = await demo.page.evaluate(look);
+  expect({ where, sideways: outer.sideways, cut: outer.cut }).toEqual({
+    where,
+    sideways: 0,
+    cut: [],
+  });
+  await expect
+    .poll(() => demo.document().evaluate(look), { message: where })
+    .toEqual({ sideways: 0, down: 0, cut: [] });
+}
+
+test("the page fits every width from a small phone to a wide screen, and twice the size", async ({
+  page,
+  open,
+}) => {
+  test.setTimeout(90_000);
+  const demo = await open();
+  // 640 and 720 are what is left of 1280 and 1440 when everything is shown at twice its size.
+  for (const width of [320, 360, 390, 414, 640, 720, 768, 991, 992, 1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const name of [NAMES[0], NAMES[4]]) {
+      await demo.choose(name ?? "");
+      await expectToFit(demo, `${name} at ${width}`);
+    }
+    await demo.read(PAID.replace("ASHA STORES", "A".repeat(120)));
+    await expectToFit(demo, `an own message at ${width}`);
+  }
+});
+
+test("Hindi is marked as Hindi, and its marks lie on the words", async ({ open }) => {
+  const demo = await open();
+  await expect(demo.box).toHaveAttribute("lang", "en");
+  await demo.choose("Autopay, Hindi");
+  await expect(demo.box).toHaveAttribute("lang", "hi");
+  const { gold, text } = SAMPLES[4] as Message;
+  await expect(demo.box).toHaveValue(text);
+  const [direction] = gold.spans.direction ?? [];
+  const word = text.slice(direction?.start, direction?.end);
+  expect(word).toMatch(/\p{Script=Devanagari}/u);
+  await expect(demo.frame.locator("mark[data-field=direction]")).toHaveText(word);
+  // Behind the box stands the same text. If the two broke their lines differently, the marks would slip.
+  const sizes = await demo.document().evaluate(() =>
+    [".mirror", "textarea"].map((name) => {
+      const one = document.querySelector(name) as HTMLElement;
+      const { font, letterSpacing, whiteSpace, overflowWrap, padding, width } =
+        getComputedStyle(one);
+      return {
+        font,
+        letterSpacing,
+        whiteSpace,
+        overflowWrap,
+        padding,
+        width,
+        high: one.scrollHeight,
+      };
+    }),
+  );
+  expect(sizes[0]).toEqual(sizes[1]);
+});
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`nothing keeps people out who use a screen reader or need contrast, ${colorScheme}`, async ({
+    page,
+    open,
+  }) => {
+    test.setTimeout(90_000);
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    // The checker has to make elements in the frame, which our lock forbids.
+    const demo = await open({ without: ["switch-off", "self-check"] });
+    const check = async (where: string) => {
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      const found = violations.map(({ id, nodes }) => ({ id, at: nodes.map((n) => n.target) }));
+      expect({ where, found }).toEqual({ where, found: [] });
+    };
+    for (const [width, height] of [
+      [1440, 900],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await demo.choose("UPI payment");
+      await check(`one of ours at ${width}`);
+      await demo.read(PAID);
+      await check(`an own message at ${width}`);
+      await demo.read("");
+      await check(`no message at ${width}`);
+    }
+  });
+}

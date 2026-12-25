@@ -21,20 +21,6 @@ const IN_DOCUMENT = WAYS.filter((way) => way.where !== "tool" && canTry(way));
 const IN_TOOL = WAYS.filter((way) => way.where !== "document" && canTry(way));
 const namesOf = (ways: readonly Way[]) => ways.map(({ name }) => name);
 
-/** Ways that a browser doesn't have in a frame, so that they are silent even without the lock. */
-const NOT_THERE: Record<string, string[]> = {
-  chromium: ["name of a link, looked up ahead", "rules for loading ahead"],
-  firefox: ["fetch that is sent later", "ping of a link", "rules for loading ahead"],
-  webkit: [
-    "WebTransport",
-    "fetch that is sent later",
-    "name of a link, looked up ahead",
-    "prefetch",
-    "rules for loading ahead",
-    "service worker",
-  ],
-};
-
 /** What stays open if the host doesn't send the headers. The page's documentation names it too. */
 const OPEN_WITHOUT_HEADERS: Record<string, string[]> = {
   chromium: ["address of the frame"],
@@ -181,8 +167,8 @@ test.describe("from the frame", () => {
       `${browserName}, silent without the lock:`,
       silent.map((name) => [name, said[name]]),
     );
-    const expected = NOT_THERE[browserName]?.filter((name) => namesOf(IN_DOCUMENT).includes(name));
-    expect(silent.sort()).toEqual(expected);
+    const expected = IN_DOCUMENT.filter(({ notIn }) => notIn?.includes(browserName));
+    expect(silent.sort()).toEqual(namesOf(expected).sort());
   });
 
   test("nothing gets out", async ({ visitor }) => {

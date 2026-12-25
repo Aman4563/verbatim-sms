@@ -46,6 +46,15 @@ describe("a one-time password", () => {
     expect(hideCode(`${once} at a shop`)).toBe(`${once} at a shop`);
   });
 
+  it("is hidden as a whole if it is typed key by key", () => {
+    const typed = (text: string) => [...text].reduce((shown, key) => hideCode(shown + key), "");
+    expect(typed("OTP is 739164 for Rs.500.00")).toBe("OTP is ●●●●●● for Rs.500.00");
+    expect(typed("OTP is 739 164.")).toBe("OTP is ●●● ●●●.");
+    expect(typed("73916402 is your OTP for Rs 5000 on card 4521")).toBe(
+      "●●●●●●●● is your OTP for Rs 5000 on card 4521",
+    );
+  });
+
   it("never reaches a tool: it gets zeros, and all other text as it is", () => {
     const text = "482913 is the OTP for Rs 500.00";
     expect(forTools(hideCode(text))).toBe("000000 is the OTP for Rs 500.00");

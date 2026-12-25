@@ -59,7 +59,6 @@ async function main() {
 
   function show(text: string, readings: Parameters<typeof view.show>[2], play: boolean) {
     const sample = sampleOf(text);
-    answers.ariaBusy = "false";
     document.body.classList.remove("play");
     view.show(text, sample, readings);
     for (const button of buttons.querySelectorAll("button"))
@@ -74,6 +73,7 @@ async function main() {
 
   async function read(play: boolean) {
     next = { text: box.value, sender: sender.value.trim(), play };
+    answers.ariaBusy = "true";
     if (isReading) return;
     isReading = true;
     while (next !== null) {
@@ -84,14 +84,11 @@ async function main() {
         continue;
       }
       const input = { text: forTools(now.text), sender: now.sender === "" ? null : now.sender };
-      const wait = setTimeout(() => {
-        answers.ariaBusy = "true";
-      }, 300);
       const readings = await Promise.all(opened.map((tool) => tool.read(input)));
-      clearTimeout(wait);
       if (next === null) show(now.text, readings, now.play);
     }
     isReading = false;
+    answers.ariaBusy = "false";
   }
 
   /** Before the text is drawn for the first time, a password in it is hidden and what is too long is cut. */
@@ -116,6 +113,7 @@ async function main() {
     // The end is gone by the next key, but the reader should still see why.
     if (value.length > LONGEST || text.length < LONGEST)
       notices.replaceChildren(...found.map((notice) => element("li", {}, notice)));
+    view.follow(text);
   }
 
   function choose(sample: Sample | null) {
@@ -147,9 +145,9 @@ async function main() {
   const isStarted = Promise.all(opened.map((tool) => tool.start()));
   notLocked.remove();
   find("#reader").hidden = false;
-  box.value = shownText(samples[0]?.text ?? "");
+  box.value = samples[0]?.text ?? "";
   sender.value = samples[0]?.sender ?? "";
-  view.prepare(box.value);
+  clean();
   new ResizeObserver(() => say(Math.ceil(document.body.getBoundingClientRect().height))).observe(
     document.body,
   );

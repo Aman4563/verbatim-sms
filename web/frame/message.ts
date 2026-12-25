@@ -14,7 +14,8 @@ export const HIDDEN = "●";
 
 const CODE_WORD =
   /otp|one[\s-]?time[\s-]?(?:password|pin|passcode|code)|(?:verification|security|login)\s+code|passcode|ओटीपी|वन\s?टाइम\s+पासवर्ड|सत्यापन\s+कोड/iu;
-const DIGIT = String.raw`[\d०-९]`;
+/** A hidden digit counts too. Otherwise a password that somebody types would show its end. */
+const DIGIT = `[\\d०-९${HIDDEN}]`;
 /** 4 to 8 digits, or two groups of three. They must stand alone and not be a part of a date, a time or an amount. */
 const CODE = new RegExp(
   String.raw`(?<!${DIGIT}|${DIGIT}[\s.,:/-]|[*x.])(?:${DIGIT}{3}[ -]${DIGIT}{3}|${DIGIT}{4,8})(?![\p{L}\p{M}]|[\s.,:/-]?${DIGIT})`,

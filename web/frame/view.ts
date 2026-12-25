@@ -6,6 +6,7 @@ import { type FieldResult, scoreMessage } from "../../src/core/score.ts";
 import { FIELDS, type Field, type Gold, type Reading } from "../../src/core/types.ts";
 import { agreementOn } from "./agree.ts";
 import { element, icon } from "./dom.ts";
+import { forTools } from "./message.ts";
 import { FIELD_NAMES, shown } from "./words.ts";
 import type { PackedTool } from "./workers.ts";
 
@@ -158,6 +159,7 @@ export function makeView(places: Places, tools: readonly PackedTool[], labels: s
     makeCard(places.readings, label.replace(/ \(.*\)$/, ""), { class: "reading", "data-tool": id }),
   );
   const all = inWords(tools.length).toLowerCase();
+  let last: Reading[] = [];
 
   function showTool(card: Card, text: string, reading: Reading, gold: Gold | null): boolean {
     const score = gold === null ? null : scoreMessage(gold, reading);
@@ -184,7 +186,9 @@ export function makeView(places: Places, tools: readonly PackedTool[], labels: s
             ? "Right"
             : "Wrong";
     card.count.classList.toggle("all", score?.coreExact === true);
-    fillChecks(card.checks, reading, reading.failed === undefined ? runChecks(text, reading) : []);
+    // The checks look for a value in the text, so they need the one that the tool got.
+    const results = reading.failed === undefined ? runChecks(forTools(text), reading) : [];
+    fillChecks(card.checks, reading, results);
     return score?.coreExact === true;
   }
 
@@ -231,13 +235,13 @@ export function makeView(places: Places, tools: readonly PackedTool[], labels: s
   }
 
   return {
-    /** Before the tools are ready, the text already stands there, and nothing moves when they are. */
-    prepare(text: string) {
-      places.mirror.replaceChildren(...markUp(text, {}));
-      for (const field of FIELDS) said.cells[field].value.textContent = "…";
+    /** The box is as high as the text in the mirror, so that has to follow at once. The tools take a moment longer. */
+    follow(text: string) {
+      places.mirror.replaceChildren(...markUp(text, findPlaces(text, last)));
     },
     /** Readings are in the order of the tools. Without a message there are none. */
     show(text: string, sample: Sample | null, readings: Reading[]) {
+      last = readings;
       const isEmpty = readings.length === 0;
       const exact = cards.filter((card, at) => {
         const reading = readings[at];

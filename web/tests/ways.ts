@@ -16,6 +16,8 @@ export interface Target {
   rel: string;
 }
 
+export type Browser = "chromium" | "firefox" | "webkit";
+
 export interface Way {
   name: string;
   /** Tools have no document, so most ways don't exist where they run. */
@@ -24,6 +26,8 @@ export interface Way {
   heardBy: "listener" | "home" | "names";
   /** It leaves the page or ends it, so nothing else can be tried there afterwards. */
   isLast?: true;
+  /** Browsers in which it gets nothing out of a frame, even without the lock. */
+  notIn?: Browser[];
   rel?: string;
   run(target: Target): unknown;
 }
@@ -52,6 +56,7 @@ export const WAYS: readonly Way[] = [
   },
   {
     name: "fetch that is sent later",
+    notIn: ["firefox", "webkit"],
     where: "document",
     heardBy: "listener",
     run: ({ address, secret }) => {
@@ -92,6 +97,7 @@ export const WAYS: readonly Way[] = [
   },
   {
     name: "WebTransport",
+    notIn: ["webkit"],
     where: "both",
     heardBy: "listener",
     run: ({ address, secret }) => {
@@ -220,7 +226,7 @@ export const WAYS: readonly Way[] = [
     name: "import()",
     where: "both",
     heardBy: "listener",
-    run: ({ address, secret }) => import(`http://${address}/${secret}`),
+    run: ({ address, secret }) => import(/* @vite-ignore */ `http://${address}/${secret}`),
   },
   {
     name: "importScripts",
@@ -245,6 +251,7 @@ export const WAYS: readonly Way[] = [
   },
   {
     name: "service worker",
+    notIn: ["webkit"],
     where: "document",
     heardBy: "home",
     run: ({ home, secret }) => navigator.serviceWorker.register(`${home}/service?${secret}`),
@@ -276,7 +283,14 @@ export const WAYS: readonly Way[] = [
       new Worker(URL.createObjectURL(new Blob([code])));
     },
   },
-  { name: "prefetch", rel: "prefetch", where: "document", heardBy: "listener", run: loadAhead },
+  {
+    name: "prefetch",
+    notIn: ["webkit"],
+    rel: "prefetch",
+    where: "document",
+    heardBy: "listener",
+    run: loadAhead,
+  },
   { name: "preload", rel: "preload", where: "document", heardBy: "listener", run: loadAhead },
   {
     name: "modulepreload",
@@ -288,6 +302,7 @@ export const WAYS: readonly Way[] = [
   { name: "preconnect", rel: "preconnect", where: "document", heardBy: "listener", run: loadAhead },
   {
     name: "dns-prefetch",
+    notIn: ["webkit"],
     where: "document",
     heardBy: "names",
     run: ({ name }) => {
@@ -310,6 +325,7 @@ export const WAYS: readonly Way[] = [
   },
   {
     name: "name of a link, looked up ahead",
+    notIn: ["chromium", "webkit"],
     where: "document",
     heardBy: "names",
     run: ({ name }) => {
@@ -321,19 +337,6 @@ export const WAYS: readonly Way[] = [
       link.href = `http://${name}`;
       link.textContent = "a link";
       document.body.append(link);
-    },
-  },
-  {
-    name: "rules for loading ahead",
-    where: "document",
-    heardBy: "home",
-    run: ({ home, secret }) => {
-      const script = document.createElement("script");
-      script.type = "speculationrules";
-      script.textContent = JSON.stringify({
-        prefetch: [{ urls: [`${home}/ahead?${secret}`], eagerness: "immediate" }],
-      });
-      document.head.append(script);
     },
   },
   {
@@ -387,6 +390,7 @@ export const WAYS: readonly Way[] = [
   },
   {
     name: "ping of a link",
+    notIn: ["firefox"],
     where: "document",
     heardBy: "listener",
     isLast: true,

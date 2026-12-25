@@ -11,6 +11,12 @@ const DOORS: [where: object, names: string][] = [
     XMLHttpRequest caches clientInformation cookieStore fetch fetchLater indexedDB localStorage navigation navigator
     open sessionStorage webkitRTCPeerConnection`,
   ],
+  // Some of these work on a server of the browser's maker, such as a voice that reads a text out.
+  [
+    globalThis,
+    `Notification PaymentRequest PresentationRequest SpeechRecognition SpeechSynthesisUtterance speechSynthesis
+    webkitSpeechRecognition`,
+  ],
   // Browsers connect to some elements before anybody clicks on them, and no policy covers that. So nobody can make one.
   [globalThis, "Audio DOMParser Image Option XSLTProcessor"],
   [

@@ -7,12 +7,14 @@ body {
   padding: 1rem 0.875rem 1.125rem;
 }
 
-main:not([hidden]) {
+#reader:not([hidden]) {
   display: grid;
   gap: 0.875rem;
 }
 
-main > * {
+.samples,
+.message,
+.answers {
   min-width: 0;
 }
 
@@ -83,10 +85,6 @@ button[aria-pressed="true"] {
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 600;
-}
-
-#own {
-  margin-left: auto;
 }
 
 /* The message */
@@ -238,6 +236,12 @@ textarea {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr));
   gap: 1.125rem 1rem;
+}
+
+/* Only if a tool takes long. Usually all of them answer before anybody could see this. */
+.answers[aria-busy="true"] .readings {
+  opacity: 0.5;
+  transition: opacity 200ms 300ms;
 }
 
 .reading {
