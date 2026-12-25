@@ -36,7 +36,8 @@ const runsHere = (tool: ToolInfo, here: ReadonlySet<string>) => here.has(tool.id
 function size(model: string): string {
   const bytes = modelBytes(model);
   if (bytes === undefined) throw new Error(`no size of ${model}`);
-  return `${Math.round(bytes / 1e6)} MB`;
+  // A number and its unit stay on one line.
+  return `${Math.round(bytes / 1e6)}\u00a0MB`;
 }
 
 /** Why a tool isn't in the page. A new tool needs a reason here, or the page isn't built. */

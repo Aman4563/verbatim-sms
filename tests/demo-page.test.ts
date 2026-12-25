@@ -161,6 +161,19 @@ test("neither part of the page loads anything", () => {
   expect(inner).not.toMatch(/<a\b/);
 });
 
+test("the box asks the browser's own helpers to stay out, because some of them work on a server", () => {
+  expect(/<html\b[^>]*>/.exec(inner)?.[0]).toContain('translate="no"');
+  const fields = withoutCode(inner).match(/<(?:input|textarea)\b[^>]*>/g) ?? [];
+  expect(fields).toHaveLength(2);
+  for (const field of fields)
+    for (const [name, value] of [
+      ["autocomplete", "off"],
+      ["spellcheck", "false"],
+      ["writingsuggestions", "false"],
+    ])
+      expect(field).toContain(`${name}="${value}"`);
+});
+
 test("the frame is in the sandbox, and no policy names an address", () => {
   expect(withoutCode(outer).match(/<iframe\b[^>]*>/g)).toHaveLength(1);
   expect(outer).toContain(' sandbox="allow-scripts"');

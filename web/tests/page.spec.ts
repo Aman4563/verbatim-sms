@@ -389,10 +389,22 @@ test("a value lights up in the message and then appears, within 600 ms and never
   open,
 }) => {
   const demo = await open();
-  /** When each animation begins and ends, by what it is on. */
-  const animations = () =>
-    demo.document().evaluate(() =>
-      document.getAnimations().map((animation) => {
+  /** Does it all inside the page, because the animation is over before a slow computer has asked for it. */
+  const play = (key?: string) =>
+    demo.document().evaluate(async (typed) => {
+      const settled = async () => {
+        while (document.querySelector(".answers")?.ariaBusy !== "false")
+          await new Promise((resolve) => setTimeout(resolve, 1));
+      };
+      document.querySelector<HTMLElement>(".samples button")?.click();
+      await settled();
+      const box = document.querySelector("textarea");
+      if (typed !== undefined && box !== null) {
+        box.value += typed;
+        box.dispatchEvent(new InputEvent("input", { inputType: "insertText", data: typed }));
+        await settled();
+      }
+      return document.getAnimations().map((animation) => {
         const { delay = 0, endTime = 0 } = animation.effect?.getComputedTiming() ?? {};
         const target = (animation.effect as KeyframeEffect).target;
         return {
@@ -401,29 +413,21 @@ test("a value lights up in the message and then appears, within 600 ms and never
           begin: Number(delay),
           end: Number(endTime),
         };
-      }),
-    );
-  await demo.frame.getByRole("button", { name: "UPI payment" }).click();
-  await expect.poll(async () => (await animations()).length).toBeGreaterThan(8);
-  const all = await animations();
+      });
+    }, key);
+  const all = await play();
+  expect(all.filter(({ isMark }) => isMark).length).toBeGreaterThan(3);
   expect(Math.max(...all.map(({ end }) => end))).toBeLessThanOrEqual(600);
-  for (const { begin, field } of all.filter(({ isMark }) => isMark))
-    for (const value of all.filter((one) => !one.isMark && one.field === field))
-      expect(value.begin).toBeGreaterThan(begin);
-
-  await demo.box.press("End");
-  await demo.box.pressSequentially("x");
-  await demo.settled();
-  expect(await animations()).toEqual([]);
-
+  for (const { begin, field } of all.filter(({ isMark }) => isMark)) {
+    const values = all.filter((one) => !one.isMark && one.field === field);
+    expect(values.length).toBeGreaterThan(tools.length);
+    for (const value of values) expect(value.begin).toBeGreaterThan(begin);
+  }
   // When it is over, the page is as if there had been none.
-  await demo.choose("UPI payment");
-  await expect(demo.frame.locator("body.play")).toHaveCount(1);
   await expect(demo.frame.locator("body.play")).toHaveCount(0);
-
+  expect(await play("x")).toEqual([]);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await demo.choose("One-time password");
-  expect(await animations()).toEqual([]);
+  expect(await play()).toEqual([]);
 });
 
 test("everything works by keyboard alone", async ({ page, open }) => {
