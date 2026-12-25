@@ -244,8 +244,8 @@ export function makeView(places: Places, tools: readonly PackedTool[], labels: s
     const refused = readings.length - asked.length;
     const refusal =
       refused === 1
-        ? "One refuses this sender but tries without one."
-        : `${inWords(refused)} refuse this sender but try without one.`;
+        ? "One refuses this sender. Leave From empty, and it tries."
+        : `${inWords(refused)} refuse this sender. Leave From empty, and they try.`;
     places.more.textContent = [
       "Nobody has checked it. Where the tools agree, they can still all be wrong.",
       ...(refused === 0 ? [] : [refusal]),

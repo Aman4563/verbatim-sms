@@ -183,7 +183,9 @@ test("a message of one's own is compared, and never called right or wrong", asyn
     "Both say Rs 90",
   );
   // And the page says what helps. Without a sender there is nothing to refuse.
-  const hint = demo.frame.getByText("all be wrong. Three refuse this sender but try without one.");
+  const hint = demo.frame.getByText(
+    "all be wrong. Three refuse this sender. Leave From empty, and they try.",
+  );
   await expect(hint).toBeVisible();
   await demo.read(PAID);
   await expect(hint).toHaveCount(0);
