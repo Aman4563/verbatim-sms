@@ -573,6 +573,9 @@ describe.skipIf(!MAC)("a whole session (needs macOS)", { timeout: 90_000 }, () =
     const { status, screen } = inTerminal(place, { keys: `rwrrr${"r".repeat(20)}` });
     expect(screen).toContain(MARKER);
     expect(screen).toContain("Your OTP is ●●●●●●");
+    // The messages stand on a screen of their own, which leaves nothing to scroll back to.
+    expect(screen.indexOf("\x1b[?1049h")).toBeLessThan(screen.indexOf(MARKER));
+    expect(screen.indexOf("\x1b[?1049h")).toBeGreaterThanOrEqual(0);
     expect(screen).not.toContain("482913");
     expect(screen).not.toContain("\x1b]52");
     expect(screen).toContain("<U+001B>]52");
