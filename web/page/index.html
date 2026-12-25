@@ -104,16 +104,18 @@
             <a href="https://github.com/Aman4563/verbatim-sms/blob/main/web/tests/ways.ts"
               ><!-- ways --> ways to get a message out</a
             >
-            in Chromium, Firefox and WebKit. Each of them works on a page without these locks.
+            in Chromium, Firefox and WebKit. Each of them does get out of a page without these locks, in at least one of the
+            three.
           </li>
           <li>
-            <strong>In Chrome and Edge, our server closes one gap.</strong> They connect to an address before they check
-            whether a page may go there. A header that comes with this page stops that, from version <!-- since --> on. In an
-            older one, code in the box could cause such a connection. Ours doesn't, and the tools can't.
+            <strong>Chrome and Edge need a header as well.</strong> They connect to an address before they check whether a
+            page may go there, and the name in an address can hold a text. A header that is sent with this page stops that,
+            from version <!-- since --> on. In an older one, the box says that this way is open. Only our own code could use
+            it, and none of the tools.
           </li>
           <li>
             <strong>What we can't lock.</strong> Extensions of your browser and some keyboard apps can read what you type,
-            here as on every page.
+            here as on every page. Some browsers also translate or check the spelling on a server. The box asks yours not to.
           </li>
         </ul>
       </section>

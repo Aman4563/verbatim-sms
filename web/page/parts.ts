@@ -7,14 +7,13 @@ import { modelBytes } from "../../src/bench/extras.ts";
 import { devLabels } from "../../src/bench/page.ts";
 import { MAIN_PART, type Summary } from "../../src/bench/report.ts";
 import { labelStatus } from "../../src/check/status.ts";
+import { CLOSED_SINCE } from "../chromium.ts";
 import { type Html, html } from "../html.ts";
 import { WAYS } from "../tests/ways.ts";
 import { TOOLS } from "../tools.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const REPOSITORY = "https://github.com/Aman4563/verbatim-sms/blob/main";
-/** Chromium knows the header `Connection-Allowlist` from this version on. */
-const HEADER_SINCE = 152;
 
 const summary = JSON.parse(readFileSync(join(ROOT, "results", "summary.json"), "utf8")) as Summary;
 const languages = ["en", "hinglish"] as const;
@@ -141,7 +140,7 @@ export function outerParts(ids: readonly string[]): Record<string, string> {
     payments: String(counts.payments),
     labels: html`${LABELS}`.text,
     ways: String(WAYS.length),
-    since: String(HEADER_SINCE),
+    since: String(CLOSED_SINCE),
     rows: asHtml(rows(here)),
     credits: asHtml(
       vendored.map(

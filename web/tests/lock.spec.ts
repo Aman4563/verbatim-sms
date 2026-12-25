@@ -23,18 +23,42 @@ const namesOf = (ways: readonly Way[]) => ways.map(({ name }) => name);
 
 /** What stays open if the host doesn't send the headers. The page's documentation names it too. */
 const OPEN_WITHOUT_HEADERS: Record<string, string[]> = {
-  chromium: ["address of the frame"],
+  chromium: ["address of the frame", "address of the frame, with a text in its name"],
   firefox: [],
   webkit: [],
 };
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 let names: Awaited<ReturnType<typeof listenForNames>> | undefined;
-test.beforeAll(async () => {
-  if (HEARS_NAMES) names = await listenForNames();
+/**
+ * WebKit looks up no name ahead in its first seconds. So a page that is tested too early looks locked when it isn't, and
+ * no test may begin before this browser has looked up a name.
+ */
+test.beforeAll(async ({ visitor }) => {
+  if (!HEARS_NAMES) return;
+  test.setTimeout(60_000);
+  names = await listenForNames();
+  const served = await serve({
+    html: "<!doctype html><title>Before the tests</title>",
+    headers: {},
+  });
+  const page = await visitor.newPage();
+  await page.goto(served.url);
+  for (let second = 0; second < 30 && names.heard.length === 0; second += 1) {
+    await page.evaluate((name) => {
+      const link = document.createElement("link");
+      link.rel = "dns-prefetch";
+      link.href = `//${name}`;
+      document.head.append(link);
+    }, `early${second}.${ZONE}`);
+    await sleep(1000);
+  }
+  expect(names.heard).not.toEqual([]);
+  await page.close();
+  served.close();
 });
 test.afterAll(() => names?.close());
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 interface Opened {
   page: Page;
@@ -127,8 +151,8 @@ async function tryTogether(visitor: BrowserContext, ways: Way[], options: Option
  * browser may skip looking one up.
  */
 async function tryInDocument(visitor: BrowserContext, options: Options): Promise<Result> {
-  const lookUps = IN_DOCUMENT.filter(({ heardBy }) => heardBy === "names");
   const alone = IN_DOCUMENT.filter(({ isLast }) => isLast);
+  const lookUps = IN_DOCUMENT.filter(({ heardBy, isLast }) => heardBy === "names" && !isLast);
   const others = IN_DOCUMENT.filter((way) => !lookUps.includes(way) && !alone.includes(way));
   const groups = [others, lookUps, ...alone.map((way) => [way])].filter(({ length }) => length > 0);
   const results = await Promise.all(groups.map((ways) => tryTogether(visitor, ways, options)));
@@ -181,11 +205,12 @@ test.describe("from the frame", () => {
   test("what gets out if the host sends no headers", async ({ visitor, browserName }) => {
     const { out, asked } = await tryInDocument(visitor, { without: ["headers"] });
     console.log(`${browserName}, open without the headers:`, out);
-    expect(Object.keys(out).sort()).toEqual(OPEN_WITHOUT_HEADERS[browserName]);
-    // It is the bare connection. No browser sends a request, and so no text of any length.
-    expect(new Set(Object.values(out).flat())).toEqual(
-      new Set(Object.keys(out).length > 0 ? ["a connection"] : []),
+    const expected = OPEN_WITHOUT_HEADERS[browserName]?.filter((name) =>
+      namesOf(IN_DOCUMENT).includes(name),
     );
+    expect(Object.keys(out).sort()).toEqual(expected);
+    // No request is sent. But the browser looks up the name and connects, and a name can hold a text.
+    expect(out["address of the frame"] ?? ["a connection"]).toEqual(["a connection"]);
     expect(asked).toEqual([]);
   });
 

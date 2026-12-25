@@ -21,8 +21,14 @@ export interface Sample {
 }
 
 const CROSS = "M4 4l8 8M12 4l-8 8";
-/** Each result has a sign and a word, because a colour alone says nothing to many people. */
-const RESULTS: Record<FieldResult, { mark: string; word: string; sign?: string }> = {
+/** Each has a sign and a word, because a colour alone says nothing to many people. */
+interface Result {
+  mark: string;
+  word: string;
+  sign?: string;
+}
+
+const RESULTS: Record<FieldResult, Result> = {
   right: { mark: "right", word: "Right", sign: "M2.5 8.5l3.5 3.5 7.5-8" },
   wrong: { mark: "wrong", word: "Wrong", sign: CROSS },
   // The message has no such value, so any answer is wrong.
@@ -31,7 +37,7 @@ const RESULTS: Record<FieldResult, { mark: string; word: string; sign?: string }
   "not-offered": { mark: "none", word: "Never gives one" },
 };
 const NO_ANSWER = { mark: "wrong", word: "No answer", sign: CROSS };
-/** Other values change nothing if a tool says, rightly, that nothing was paid. */
+/** If nothing was paid, only the direction counts. */
 const NOT_COUNTED = { mark: "none", word: "Not counted" };
 
 const COUNTS = ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
@@ -77,11 +83,7 @@ function makeCard(place: HTMLElement, title: string, attributes: Record<string, 
   return { root, title: heading, count, cells, checks: checks.value };
 }
 
-function fill(
-  cell: Cell,
-  value: string | null,
-  result?: { mark: string; word: string; sign?: string },
-) {
+function fill(cell: Cell, value: string | null, result?: Result) {
   // A tool that never gives a value didn't find nothing. It doesn't look.
   cell.value.textContent = value ?? (result === RESULTS["not-offered"] ? "" : "nothing");
   cell.value.classList.toggle("nothing", value === null);
@@ -167,29 +169,24 @@ export function makeView(places: Places, tools: readonly PackedTool[], labels: s
     for (const field of FIELDS) {
       const offers = reading.offered.includes(field);
       const value = reading.failed === undefined && offers ? shown(field, reading) : null;
-      let result = score === null ? undefined : RESULTS[score.fields[field]];
-      if (reading.failed !== undefined) result = offers ? NO_ANSWER : RESULTS["not-offered"];
-      else if (!offers) result = RESULTS["not-offered"];
-      else if (gold !== null && !isPayment && reading.direction === "none" && field !== "direction")
-        result = value === null ? undefined : NOT_COUNTED;
+      let result: Result | undefined;
+      if (!offers) result = RESULTS["not-offered"];
+      else if (reading.failed !== undefined) result = NO_ANSWER;
+      else if (score !== null && (isPayment || field === "direction"))
+        result = RESULTS[score.fields[field]];
+      else if (score !== null && value !== null) result = NOT_COUNTED;
       fill(card.cells[field], value, result);
     }
+    const isExact = score?.coreExact === true;
     const right = FIELDS.filter((field) => score?.fields[field] === "right").length;
-    card.count.textContent =
-      score === null
-        ? ""
-        : isPayment
-          ? score.coreExact
-            ? "All right"
-            : `${right} of ${FIELDS.length} right`
-          : score.coreExact
-            ? "Right"
-            : "Wrong";
-    card.count.classList.toggle("all", score?.coreExact === true);
+    const count = isPayment ? `${right} of ${FIELDS.length} right` : "Wrong";
+    const all = isPayment ? "All right" : "Right";
+    card.count.textContent = score === null ? "" : isExact ? all : count;
+    card.count.classList.toggle("all", isExact);
     // The checks look for a value in the text, so they need the one that the tool got.
     const results = reading.failed === undefined ? runChecks(forTools(text), reading) : [];
     fillChecks(card.checks, reading, results);
-    return score?.coreExact === true;
+    return isExact;
   }
 
   function showSample({ gold }: Sample, exact: number) {
@@ -204,7 +201,9 @@ export function makeView(places: Places, tools: readonly PackedTool[], labels: s
       offered: [...FIELDS],
     };
     for (const field of FIELDS)
-      fill(said.cells[field], shown(field, answer) ?? (isPayment ? "Not given" : null));
+      if (isPayment || field === "direction")
+        fill(said.cells[field], shown(field, answer) ?? "Not given");
+      else fill(said.cells[field], "", NOT_COUNTED);
     places.verdict.textContent =
       exact === tools.length
         ? `All ${all} read it right.`
@@ -227,7 +226,7 @@ export function makeView(places: Places, tools: readonly PackedTool[], labels: s
     for (const card of [said, ...cards]) {
       card.count.textContent = "";
       card.count.classList.remove("all");
-      for (const field of FIELDS) fill(card.cells[field], null);
+      for (const field of FIELDS) fill(card.cells[field], "");
       fillChecks(card.checks, null, []);
     }
     places.verdict.textContent = "No message yet.";

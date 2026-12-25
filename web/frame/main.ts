@@ -2,6 +2,7 @@
 import labels from "virtual:labels";
 import samples from "virtual:samples";
 import tools from "virtual:tools";
+import { CLOSED_SINCE } from "../chromium.ts";
 import { element } from "./dom.ts";
 import { missingLock, switchOff } from "./lock.ts";
 import { cut, forTools, HIDDEN, hideCode, LONGEST, showsTwoPayments } from "./message.ts";
@@ -16,6 +17,13 @@ const sender = find<HTMLInputElement>("#sender");
 const notices = find(".notices");
 const buttons = find(".samples");
 const answers = find(".answers");
+
+// The lock takes `navigator` away as well, so this is asked before. Edge and others name the Chromium in them too.
+const chromium = / Chrome\/(\d+)/.exec(navigator.userAgent)?.[1];
+if (Number(chromium ?? CLOSED_SINCE) < CLOSED_SINCE) {
+  find("#no-way-out").hidden = true;
+  find("#one-way-out").hidden = false;
+}
 
 /** All that the outer page ever hears from here. */
 const say = (word: "ready" | number) => parent.postMessage(word, "*");

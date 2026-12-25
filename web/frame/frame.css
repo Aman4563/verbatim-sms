@@ -184,6 +184,11 @@ textarea {
   resize: none;
 }
 
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
 .mirror mark {
   border-radius: 3px;
   background: var(--accent-fill);
@@ -325,6 +330,10 @@ textarea {
   font-family: var(--sans);
 }
 
+.mark svg {
+  align-self: center;
+}
+
 .checks {
   grid-template: "label value" auto / auto minmax(0, 1fr);
   grid-column: 1 / -1;
@@ -352,7 +361,8 @@ textarea {
 .mark {
   display: inline-flex;
   gap: 0.25rem;
-  align-items: center;
+  /* The word stands on the line of the label beside it, and the sign in the middle of the word. */
+  align-items: baseline;
   font-size: 0.875rem;
   font-weight: 700;
 }
@@ -395,7 +405,13 @@ textarea {
     grid-column: 1 / -1;
   }
 
-  .said .cell.checks {
+  .said .cell.checks,
+  .brief .cell[data-mark="none"] {
+    display: none;
+  }
+
+  /* Five times "Nothing to check" would only be in the way here. */
+  .checks:not(:has(.found)) {
     display: none;
   }
 
@@ -409,6 +425,11 @@ textarea {
     display: block;
     padding: 0;
     background: none;
+  }
+
+  /* The labels are left out here, and three digits alone don't say what they are. */
+  .brief [data-field="accountTail"] .value::before {
+    content: "a/c ";
   }
 
   .brief dt {

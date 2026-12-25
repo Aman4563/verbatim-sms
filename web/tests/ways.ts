@@ -302,7 +302,6 @@ export const WAYS: readonly Way[] = [
   { name: "preconnect", rel: "preconnect", where: "document", heardBy: "listener", run: loadAhead },
   {
     name: "dns-prefetch",
-    notIn: ["webkit"],
     where: "document",
     heardBy: "names",
     run: ({ name }) => {
@@ -470,6 +469,15 @@ export const WAYS: readonly Way[] = [
     isLast: true,
     run: ({ address, secret }) => {
       location.href = `http://${address}/${secret}`;
+    },
+  },
+  {
+    name: "address of the frame, with a text in its name",
+    where: "document",
+    heardBy: "names",
+    isLast: true,
+    run: ({ name }) => {
+      location.href = `http://${name}/`;
     },
   },
   {

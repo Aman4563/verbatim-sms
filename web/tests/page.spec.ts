@@ -1,10 +1,12 @@
 /** The page as people use it, in every browser. What can get out of it is in lock.spec.ts. */
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
 import type { FieldResult } from "../../src/core/score.ts";
 import type { ToolInput } from "../../src/core/tool.ts";
 import { FIELDS, type Field, type Message, type Reading } from "../../src/core/types.ts";
 import { tools } from "../../src/tools/registry.ts";
+import { CLOSED_SINCE } from "../chromium.ts";
 import { agreementOn } from "../frame/agree.ts";
 import { pickSamples } from "../samples.ts";
 import { type Demo, expect, test } from "./open.ts";
@@ -29,6 +31,18 @@ const NAMES = [
 /** Written for these tests. */
 const PAID =
   "Rs.90.00 debited from A/c XX4521 to ASHA STORES on 05-01-26. UPI Ref 12. Avl Bal Rs.700.00";
+
+/** Collects whatever the page writes into the console, and errors. */
+function listenToConsole(page: Page): string[] {
+  const said: string[] = [];
+  // Firefox writes down that our own check of the policy was refused, as it has to be.
+  const isOwnCheck = (text: string) => /blocked a JavaScript eval \(script-src\)/.test(text);
+  page.on("console", (message) => {
+    if (!isOwnCheck(message.text())) said.push(message.text());
+  });
+  page.on("pageerror", ({ message }) => said.push(message));
+  return said;
+}
 
 /** What the benchmark found for a message with its sender. */
 interface Outcome {
@@ -158,6 +172,19 @@ test("money that comes in is only a claim", async ({ open }) => {
   await expect(demo.frame.locator(".notes")).not.toContainText("Only your account shows");
 });
 
+test("if nothing was paid, only the direction is marked", async ({ open }) => {
+  const demo = await open();
+  await demo.choose("One-time password");
+  await expect(demo.cell("transaction-sms-parser", "direction")).toContainText("Wrong");
+  for (const { id } of tools)
+    for (const field of ["amountPaise", "accountTail", "counterparty"] as const)
+      await expect(demo.cell(id, field)).not.toContainText(/right|wrong|missed/i);
+  // The message does name an amount, so the page mustn't say that there is none.
+  await expect(demo.frame.locator(".said [data-field=amountPaise]")).toHaveText(
+    "AmountNot counted",
+  );
+});
+
 test("our checks name what is odd about an answer", async ({ open }) => {
   const demo = await open();
   await expect(demo.cell("transaction-sms-parser", "checks")).toContainText(
@@ -176,6 +203,8 @@ test("without a message the page asks for one", async ({ open }) => {
   await expect(demo.sender).toHaveValue("");
   await expect(demo.verdict).toHaveText("No message yet.");
   await expect(demo.frame.locator(".mark:not(:empty), mark")).toHaveCount(0);
+  // Nothing was read, so no tool has found "nothing".
+  await expect(demo.frame.locator(".readings")).not.toContainText("nothing");
   await demo.read("   \n ");
   await expect(demo.verdict).toHaveText("No message yet.");
 });
@@ -236,9 +265,7 @@ test("a one-time password is hidden before anything else happens", async ({ page
 });
 
 test("nothing of a message is kept or put anywhere", async ({ page, open }) => {
-  const said: string[] = [];
-  page.on("console", (message) => said.push(message.text()));
-  page.on("pageerror", ({ message }) => said.push(message));
+  const said = listenToConsole(page);
   const demo = await open();
   const before = {
     url: page.url(),
@@ -295,9 +322,33 @@ test("the page works without a network", async ({ context, open }) => {
   await expect(demo.cell("naive", "amountPaise")).toContainText("Rs 90");
 });
 
+test("the box says that it has no way out, and in an old Chromium which one it has", async ({
+  browser,
+  open,
+}) => {
+  const demo = await open();
+  const closed = "This part of the page has no way to connect to anything.";
+  const gap = "In this old version of your browser, the code around them has one.";
+  await expect(demo.frame.getByText(closed)).toBeVisible();
+  await expect(demo.frame.getByText(gap)).toBeHidden();
+  for (const [version, isOpen] of [
+    [CLOSED_SINCE - 1, true],
+    [CLOSED_SINCE, false],
+  ] as const) {
+    const context = await browser.newContext({
+      userAgent: `Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${version}.0.0.0 Mobile Safari/537.36`,
+    });
+    const page = await context.newPage();
+    await page.goto(demo.served.url);
+    const frame = page.frameLocator("iframe");
+    await expect(frame.getByText(isOpen ? gap : closed)).toBeVisible();
+    await expect(frame.getByText(isOpen ? closed : gap)).toBeHidden();
+    await context.close();
+  }
+});
+
 test("tools that go wrong harm neither the page nor each other", async ({ page, open }) => {
-  const said: string[] = [];
-  page.on("console", (message) => said.push(message.text()));
+  const said = listenToConsole(page);
   page.on("dialog", (dialog) => said.push(dialog.message()));
   const file = "web/tests/odd.ts";
   const demo = await open({
