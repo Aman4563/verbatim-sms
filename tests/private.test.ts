@@ -615,7 +615,7 @@ describe.skipIf(!MAC)("a whole session (needs macOS)", { timeout: 90_000 }, () =
       "src/private/try.ts": (text) =>
         text.replace(
           "for (const { tool, field, mark } of marks) {",
-          `if (current === 2) throw new TypeError(text);\n      $&`,
+          `if (current === 2) throw new TypeError(item.shownText);\n      $&`,
         ),
     });
     const { status, screen } = inTerminal(place, { keys: "r".repeat(40), root });
@@ -704,7 +704,8 @@ describe.skipIf(!MAC)("a whole session (needs macOS)", { timeout: 90_000 }, () =
           'const got = /\\d{6}/.exec(text)?.[0];\n  if (got) return { direction: "debit", amountPaise: null, accountTail: null, counterparty: "GOT".concat(got), offered: [...FIELDS] };\n  $&',
         ),
     });
-    const { screen } = inTerminal(setUp(), { root, keys: "r".repeat(20) });
+    // "Wrong" each time: after "No payment" is right, there would be no question about the name.
+    const { screen } = inTerminal(setUp(), { root, keys: "w".repeat(30) });
     expect(screen).toContain("GOT000000");
     expect(screen).not.toContain("482913");
   });
