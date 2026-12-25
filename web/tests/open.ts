@@ -1,5 +1,14 @@
 /** Opens the page as it is built and uses it as a person does. */
-import { test as base, expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  test as base,
+  errors,
+  expect,
+  type FrameLocator,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import type { Field } from "../../src/core/types.ts";
 import { type Page as Built, buildPage, type Options } from "../build.ts";
 import { type Served, serve } from "../serve.ts";
@@ -66,16 +75,29 @@ function build(options: Options): Promise<Built> {
 }
 
 /**
- * Open the page, and in WebKit once more if it doesn't arrive. It did that once, and we don't know why. It may have been
- * https://bugs.webkit.org/show_bug.cgi?id=327297, where a page with other headers sometimes doesn't arrive either. Only the
- * way to the page may be tried again, and never anything that a test checks. A way out that works only sometimes is one too.
+ * Open the page, and in WebKit once more if it doesn't arrive in time. That happened twice so far, and we don't know why. It
+ * may be https://bugs.webkit.org/show_bug.cgi?id=327297, where a page with other headers sometimes doesn't arrive either.
+ * Only the way to the page may be tried again, and never anything that a test checks. A way out that works only sometimes is
+ * one too. GitHub shows the warning on the run. If it happens twice in one run, people may meet it too, so the test fails.
  */
 export async function arrive<Value>(go: (timeout: number) => Promise<Value>): Promise<Value> {
   const SOON = 10_000;
   const LATE = 30_000;
-  if (base.info().project.name !== "webkit") return go(LATE);
+  const { name, outputDir } = base.info().project;
+  if (name !== "webkit") return go(LATE);
   return go(SOON).catch((error: Error) => {
-    console.log(`WebKit didn't arrive, once more: ${error.message.split("\n")[0]}`);
+    if (!(error instanceof errors.TimeoutError)) throw error;
+    const why = error.message.split("\n")[0];
+    // GitHub reads it only at the beginning of a line, and the reporter may have begun one.
+    console.log(
+      `\n::warning title=WebKit::The page didn't arrive and was opened once more: ${why}`,
+    );
+    // Not all tests run in the same process, so a file counts. Playwright empties this folder before each run.
+    const late = join(outputDir, "late.txt");
+    mkdirSync(outputDir, { recursive: true });
+    appendFileSync(late, "x");
+    if (readFileSync(late, "utf8") !== "x")
+      throw new Error(`the page didn't arrive for the second time in this run: ${why}`);
     return go(LATE);
   });
 }
