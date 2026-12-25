@@ -16,8 +16,10 @@
     "test": "vitest run",
     "jvm-image": "docker build --tag verbatim-sms-jvm adapters/jvm",
     "test:docker": "vitest run --config vitest.docker.config.ts",
-    "test:page": "playwright test",
-    "types": "tsc && tsc -p src/check/page",
+    "page": "node web/serve.ts",
+    "build-page": "node web/build.ts",
+    "test:page": "playwright test --project=chromium",
+    "types": "tsc && tsc -p src/check/page && tsc -p web",
     "dev-set": "node scripts/dev-set.ts",
     "check": "node --disable-warning=ExperimentalWarning scripts/check.ts",
     "label-sheet": "node scripts/label-sheet.ts",
@@ -35,7 +37,10 @@
     "report": "node scripts/report.ts"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.11",
+    "@fontsource-variable/atkinson-hyperlegible-mono": "5.3.1",
+    "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
     "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
     "fast-check": "5.0.1",

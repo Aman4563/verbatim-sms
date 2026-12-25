@@ -87,6 +87,11 @@ jobs:
   page:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      # Each browser answers for itself.
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,8 +101,16 @@ jobs:
           node-version: "26.13.1"
           package-manager-cache: false
       - run: npm ci --ignore-scripts
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:page
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      # A name that is looked up can carry a message. This computer now asks a name server that the test starts, and
+      # after it the usual one.
+      - run: |
+          sudo sysctl -w net.ipv4.ip_unprivileged_port_start=53
+          sudo rm /etc/resolv.conf
+          printf 'nameserver 127.0.0.1\nnameserver 127.0.0.53\n' | sudo tee /etc/resolv.conf
+      - run: npx playwright test --project=${{ matrix.browser }}
+        env:
+          NAME_SERVER: ours
 
   kotlin-tools:
     runs-on: ubuntu-latest

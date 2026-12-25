@@ -21,7 +21,6 @@
     "src",
     "scripts",
     "tests",
-    "web",
     "vitest.config.ts",
     "vitest.docker.config.ts",
     "playwright.config.ts"
