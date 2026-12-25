@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { checkPublicText } from "../scripts/public-text.ts";
+import type { CopyFile, SpeedFile } from "../src/bench/extras.ts";
 import { reportPage } from "../src/bench/page.ts";
 import {
   assertBelongs,
@@ -68,6 +69,8 @@ describe("one tool on five messages, worked out by hand", () => {
       paymentsRight: 1,
       // p1, p2 and p3, and o1 as well.
       readAsPayment: 4,
+      paymentsRightOnOffered: 1,
+      whenRead: { direction: 3, amountPaise: 2, accountTail: 3, counterparty: 2 },
       withoutCounterparty: 2,
       lenientCounterparty: 2,
       rightOnOffered: 1,
@@ -170,6 +173,9 @@ describe("a field that a tool doesn't offer", () => {
     expect(page).toMatch(/\| Tool b +\| 25\.0% \(4 of 16\) † +\|/);
     expect(page).toMatch(/\| Tool b +\| 0\.0% \(0 of 12\) † +\| 100\.0% \(4 of 4\) +\|/);
     expect(page).not.toMatch(/\| Tool a +\|[^\n]*†/);
+    expect(page).toContain(
+      "† The tool never offers one of the four fields, or not for every payment, and no such payment can be right here.",
+    );
     const more = resultsOf({ dev: messages }, [
       [noAccount, answer],
       [info("a"), perfect],
@@ -459,7 +465,12 @@ describe("parts of the public set", () => {
       ["hi", 1, 1],
       ["known-banks", 12, 16],
       ["other-banks", 2, 2],
+      ["en-hinglish-known-banks", 12, 16],
+      ["en-hinglish-other-banks", 1, 1],
     ]);
+    // Axis Bank, and Yes Bank. The fake credit names no real one.
+    const own = summarise(results).sets.dev?.groups.all?.tools.a;
+    expect(own?.banksHere).toEqual({ known: 1, others: 1 });
     const kinds = summarise(results).sets.dev?.groups.all?.tools.a?.falseByKind;
     expect(kinds).toEqual({
       "fake-credit": {
@@ -511,9 +522,22 @@ describe("payments and other messages apart", () => {
       "16 of 16",
       "75.0% (12 of 16)",
     ]);
-    expect(table).toContain(
-      'Whoever says "no payment" to every message gets 25.0% (4 of 16) of all messages right.',
-    );
+  });
+  test("and that such an answer has a row of its own in the main table, before the tools that do no better", () => {
+    const page = reportPage(summarise(results), results.statuses);
+    const start = page.indexOf("| Tool ");
+    const rows = page
+      .slice(start, page.indexOf("\n\n", start))
+      .split("\n")
+      .map((line) => line.split("|").slice(1, 4))
+      .map((cells) => cells.map((cell) => cell.trim()));
+    expect(rows.slice(2)).toEqual([
+      ["Tool eager", "75.0% (12 of 16)", "100.0% (12 of 12)"],
+      ["Tool a", "43.8% (7 of 16)", "25.0% (3 of 12)"],
+      ['"No payment" to everything', "25.0% (4 of 16)", "0.0% (0 of 12)"],
+      ["Tool silent", "25.0% (4 of 16)", "0.0% (0 of 12)"],
+    ]);
+    expect(page).toContain('**"No payment" to everything** is no tool.');
   });
   test("aren't told apart for a tool with outcomes missing", () => {
     const some = resultsOf({ dev: messages }, [[info("a"), perfect]]);
@@ -708,6 +732,11 @@ describe("the page", () => {
     expect(text).toContain("Public messages, Hindi");
     expect(text).not.toContain("NaN");
   });
+  test("says who claims to read Hindi before it ranks anybody there", () => {
+    const claim = text.indexOf("These say that they read Hindi: A small model.");
+    expect(claim).toBeGreaterThan(text.indexOf("\n### Hindi\n"));
+    expect(claim).toBeLessThan(text.indexOf("**Public messages, Hindi:"));
+  });
   test("tells names with a comma in them apart", () => {
     const some = resultsOf({ dev: messages }, [
       [info("x", { label: "Small", claimsHindi: true }), perfect],
@@ -717,16 +746,45 @@ describe("the page", () => {
       "These say that they read Hindi: Small; Small, cut down.",
     );
   });
-  test("says where a share is rounded down", () => {
-    const start = text.indexOf("as sent and with the sender rule");
-    expect(text.slice(start, text.indexOf("\n\n**", start))).toContain("rounded down");
+  test("rounds a share the same way in every table", () => {
+    // 11 of 16 is 68.75%, which another table once showed as 68.7%.
+    const some = resultsOf({ dev: messages }, [
+      [info("a"), knows(...names("p", 7))],
+      [info("b"), perfect],
+    ]);
+    const page = reportPage(summarise(some), some.statuses);
+    expect(page.match(/68\.8% \(11 of 16\)/g)?.length).toBeGreaterThan(4);
+    expect(page).not.toContain("68.7%");
+    expect(page.slice(page.indexOf("## Is a model"))).toMatch(
+      /\| Tool a +\| 68\.8% \(11 of 16\) +\| 68\.8% \(11 of 16\) +\| 0 +\|/,
+    );
+  });
+  test("means one thing by the rule: the one on training a model", () => {
+    const at = text.indexOf("## Is a model of our own needed?");
+    expect(text.slice(at)).toMatch(/^The rule was fixed before any tool ran\./m);
+    expect(text.slice(0, at)).not.toMatch(/\bthe rule\b(?! librar)/i);
+    expect(text.slice(at)).not.toMatch(/sender rule|\brescued\b|\bas sent\b/i);
+  });
+  test("says that two tools have general rules whose answers nobody marked, as long as that is so", () => {
+    const pageWith = (marks?: Record<string, string>) => {
+      const some = resultsOf({ dev: messages }, [
+        [info("txnparse", { marks: { x: "general-rules" } }), perfect],
+        [info("pennywise", marks ? { marks } : {}), perfect],
+        [info("indian-bank"), perfect],
+      ]);
+      return reportPage(summarise(some), some.statuses);
+    };
+    const sentence = "These have general rules too, and their answers from them aren't marked yet:";
+    expect(pageWith()).toContain(`${sentence} Tool pennywise; Tool indian-bank.`);
+    expect(pageWith({ y: "general-rules" })).toContain(`${sentence} Tool indian-bank.`);
+    expect(text).not.toContain(sentence);
   });
   test("another tool, such as a small model, needs nothing but its results", () => {
     expect(text).toContain("| A small model");
     expect(text).toContain("- **A small model**, version 1.0, MIT.");
     expect(text).toContain("These say that they read Hindi: A small model.");
     // The report must never depend on the code of a tool.
-    for (const name of ["report", "page", "gate"]) {
+    for (const name of ["report", "page", "gate", "why"]) {
       const code = readFileSync(new URL(`../src/bench/${name}.ts`, import.meta.url), "utf8");
       const imports = code.match(/^import [^;]+;/gm) ?? [];
       expect(imports.length).toBeGreaterThan(0);
@@ -739,7 +797,10 @@ describe("the page", () => {
     expect(checkPublicText("results/report.md", text, "generated")).toEqual([]);
   });
   test("waits for checked labels, and names no tool then", () => {
-    const rule = text.slice(text.indexOf("## Is a model"), text.indexOf("## Our public"));
+    const rule = text.slice(
+      text.indexOf("## Is a model"),
+      text.indexOf("| Tool", text.indexOf("## Is a model")),
+    );
     expect(rule).toContain("**No answer yet.**");
     expect(rule).not.toMatch(/Tool a|small model/);
     expect(rule).toContain("No tool can prove 92%");
@@ -748,18 +809,51 @@ describe("the page", () => {
     const checked = { ...all, statuses: statuses({ state: "checked" }) };
     const page = reportPage(summarise(checked, []), checked.statuses);
     expect(page).toContain("**We don't train a model");
-    expect(page).toContain("Tool a reads 100.0% right");
-    // The as-sent score sits beside the headline, and a table publishes both and the rescued count.
-    expect(page).toContain("With the senders exactly as sent");
-    expect(page).toContain("As sent");
-    expect(page).toContain("Rescued by the rule");
-    expect(page).toMatch(/have a sender ending in -T/);
+    expect(page).toContain("Tool a reads 16 of 16 messages right (100.0%), and 92% needs 15.");
+    // The score with the senders as they are stands beside it, and a table has both.
+    expect(page).toContain("With the senders as they are it reads 16 right (100.0%).");
+    expect(page).toContain("have a sender that ends in -T");
     const weak = resultsOf({ dev: messages }, [[info("a"), knows("p1")]], {
       statuses: statuses({ state: "checked" }),
     });
     expect(reportPage(summarise(weak, []), weak.statuses)).toContain("**We train a model.**");
     // The small models are among the tools that the rule waits for.
     expect(summarise(checked).gate.state).toBe("waiting");
+  });
+  test("gives that answer in whole numbers, because 2,299 of 2,500 looks like 92.0%", () => {
+    const some = resultsOf({ dev: messages }, [[info("a"), perfect]]);
+    const summary = summarise(some);
+    const own = main(summary, "a").withSender;
+    Object.assign(own, { messages: 2500, right: 2299, rightAsSent: 2299 });
+    summary.gate = { state: "train", tool: "a", coreExact: 0.9196, coreExactAsSent: 0.9196 };
+    const page = reportPage(summary, statuses({ state: "checked" }));
+    expect(page).toContain("Tool a reads 2299 of 2500 messages right (92.0%), and 92% needs 2300.");
+  });
+  test("says of our copy that it isn't accepted, if the answer names it, and what the answer is without it", () => {
+    const file: CopyFile = JSON.parse(readFileSync("data/shrunk-model.json", "utf8"));
+    const questionWith = (own: Answer, copy: Partial<CopyFile> = {}, id = "altslate-shrunk") => {
+      const some = resultsOf({ dev: messages }, [
+        [info("a"), knows("p1")],
+        [info(id, { label: "The copy" }), own],
+        [info("b", { label: "Another" }), knows("p2")],
+      ]);
+      const checked = statuses({ state: "checked" });
+      const summary = summarise({ ...some, statuses: checked }, []);
+      const page = reportPage(summary, checked, { copy: { ...file, accepted: false, ...copy } });
+      return page.slice(page.indexOf("## Is a model"));
+    };
+    const start =
+      "This is our own smaller copy, which [isn't accepted](#our-smaller-copy-of-a-model).";
+    const next = "Without it, Tool a and Another would be the highest with 5 of 16 (31.3%)";
+    const weak = questionWith(knows("p1", "p2", "p3"));
+    expect(weak).toContain("The copy reads 7 of 16 messages right (43.8%), and 92% needs 15.");
+    expect(weak).toContain(`${start} ${next}, and the answer would be the same.`);
+    expect(questionWith(perfect)).toContain(
+      `${start} ${next}, and the answer would be the other one.`,
+    );
+    // Nothing to explain if it is accepted, or if another tool is the highest.
+    expect(questionWith(perfect, { accepted: true })).not.toContain("our own smaller copy");
+    expect(questionWith(perfect, {}, "x")).not.toContain("our own smaller copy");
   });
   test("the rule looks at English and Hinglish alone", () => {
     const list = [...messages, ...names("h", 20).map((id) => payment(id, { lang: "hi" }))];
@@ -779,6 +873,110 @@ describe("the page", () => {
       },
     });
     expect(summarise(results, []).gate.state).toBe("do-not-train");
+  });
+});
+
+describe("what a reader sees first", () => {
+  /** A made-up tool in the place of the original model, whose size is in the lock file. */
+  const big = info("altslate", { label: "Big", phoneSized: false });
+  const pageOf = (...tools: [ToolInfo, Answer][]) => {
+    const some = resultsOf({ dev: messages }, tools);
+    return reportPage(summarise(some), some.statuses);
+  };
+  const opening = (page: string) => page.slice(0, page.indexOf("## "));
+  /** Reads three payments right, and takes everything else that isn't a payment for one. */
+  const eager: Answer = ({ id }) =>
+    ["p1", "p2", "p3"].includes(id) || id.startsWith("o") ? PAID : NOTHING;
+  const silence =
+    '- **Whoever answers "no payment" every time** gets 25.0% of all and no payment right.';
+
+  test("which tool reads the most right, which do so without a model, and what silence gets", () => {
+    const text = opening(
+      pageOf(
+        [info("naive"), perfect],
+        [big, perfect],
+        [info("a"), knows("p1")],
+        [info("b"), eager],
+      ),
+    );
+    // Our own dozen lines tie here, and nobody would pick those.
+    expect(text).toContain("**In short,** for our 16 messages in English and Hinglish:");
+    expect(text).toContain(
+      "- **Big reads the most right:** 100.0% of all and 100.0% of the 12 payments. It is a model with a file of 563 MB, too much for a web page.",
+    );
+    expect(text).toContain(
+      "- **Of the tools without a model,** Tool a reads the most right, 31.3% of all, and Tool b the most payments, 25.0%.",
+    );
+    expect(text).toContain(silence);
+    expect(text).toContain("[versions, licences and links](#the-tools)");
+  });
+  test("names all tools that are level, and one tool once if it leads both ways", () => {
+    const level = opening(
+      pageOf([big, perfect], [info("a"), knows("p1")], [info("b"), knows("p2")]),
+    );
+    expect(level).toContain(
+      "- **Of the tools without a model,** Tool a and Tool b read the most right, 31.3% of all and 8.3% of the payments.",
+    );
+    const small = opening(pageOf([info("a"), perfect], [info("b"), knows("p2")]));
+    expect(small).toContain(
+      "- **Tool a reads the most right:** 100.0% of all and 100.0% of the 12 payments.\n",
+    );
+    expect(small).not.toContain("model");
+  });
+  test("gives no such answer if one of our own is the highest, or while an outcome is missing", () => {
+    const copy = info("altslate-shrunk", { label: "The copy" });
+    expect(opening(pageOf([copy, perfect], [info("a"), knows("p1")]))).not.toContain("In short");
+    const some = resultsOf({ dev: messages }, [
+      [info("a"), perfect],
+      [info("b"), perfect],
+    ]);
+    const own = some.sets.dev?.outcomes;
+    if (own?.b === undefined) throw new Error("no outcomes");
+    own.b = own.b.filter(({ id }) => id !== "p1");
+    expect(opening(reportPage(summarise(some), some.statuses))).not.toContain("In short");
+  });
+  test("then the main table, with what its words mean under it", () => {
+    const page = pageOf([big, perfect], [info("a"), knows("p1")]);
+    const start = page.indexOf("| Tool ");
+    const title = page.slice(page.lastIndexOf("**Public", start), start);
+    expect(title).toContain("all four fields right, 16 messages, 12 of them payments");
+    const under = page.slice(start, page.indexOf("**Public", start));
+    for (const part of [
+      "- **Right** means that direction, amount, account and counterparty are all right.",
+      "- **95% by wording** is an interval for chance:",
+      "- **A message that a tool can't read counts as no payment.**",
+    ])
+      expect(under).toContain(part);
+    // Only if there is something to say about it.
+    expect(under).not.toContain("outcomes are missing");
+  });
+  test("says whose messages are invented, and who says so", () => {
+    expect(opening(pageOf([info("a"), perfect]))).toContain(
+      "Our own messages are invented. For the others, their publishers say so.",
+    );
+  });
+  test("the results come first, and the project's own question last", () => {
+    const some = resultsOf({ dev: messages, "scam-text": others, sealed: messages }, [
+      [info("a"), perfect],
+    ]);
+    const speed: SpeedFile = JSON.parse(readFileSync("data/speed.json", "utf8"));
+    const copy: CopyFile = JSON.parse(readFileSync("data/shrunk-model.json", "utf8"));
+    const page = reportPage(summarise(some), some.statuses, { speed, copy, machine: copy.machine });
+    expect(page.split("\n").filter((line) => /^##? /.test(line))).toEqual([
+      "# Results",
+      "## Our public messages",
+      "## Messages by other people",
+      "## The closed test",
+      "## Speed and memory",
+      "## The tools",
+      "## How this was measured",
+      "## Missing outcomes",
+      "## Our smaller copy of a model",
+      "## Is a model of our own needed?",
+    ]);
+    expect(page.slice(page.indexOf("## How this"))).toContain(
+      "All tools read the messages in [one job]",
+    );
   });
 });
 

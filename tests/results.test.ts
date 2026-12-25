@@ -1,21 +1,33 @@
 /** What the pages say about the results, compared with results/. The report itself is checked by `npm run report`. */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { DRAWN } from "../src/bench/draw.ts";
 import { CORRECTED, changedSince } from "../src/bench/page.ts";
-import { MAIN_PART, type Summary, type Tally } from "../src/bench/report.ts";
+import { countAll, loadResults, MAIN_PART, type Summary, type Tally } from "../src/bench/report.ts";
 import { codeHash, type Manifest } from "../src/bench/run.ts";
 import { ENTRIES } from "../src/bench/tools.ts";
+import { PENNYWISE_WAYS, SMSLEDGER_PATTERNS } from "../src/bench/why.ts";
+import type { Message } from "../src/core/types.ts";
+import { COPIED } from "../src/messages/overlap.ts";
+import { BANKS } from "../src/messages/values.ts";
+import { createParser } from "../src/tools/vendor/indian-bank-sms-parser.js";
 import { parser } from "../src/tools/vendor/smsledger.js";
+import { FIRST_CHECK } from "./fixtures/pennywise.ts";
 
 const summary: Summary = JSON.parse(readFileSync("results/summary.json", "utf8"));
 const method = readFileSync("docs/method.md", "utf8");
 const flat = method.replace(/\s+/g, " ");
 const labelOf = (id: string) => summary.tools.find((tool) => tool.id === id)?.label ?? "";
 
-/** What a tool did in one part of a set, or in all sets together, always with the sender. */
-const tallyOf = (id: string, set: string, part = "all"): Tally => {
-  const own = summary.sets[set]?.groups.all?.tools[id]?.parts[part]?.withSender;
+/** What a tool did in one part of a set, or in all sets together, with the sender if nothing else is asked. */
+const tallyOf = (
+  id: string,
+  set: string,
+  part = "all",
+  way: "withSender" | "withoutSender" = "withSender",
+): Tally => {
+  const own = summary.sets[set]?.groups.all?.tools[id]?.parts[part]?.[way];
   if (own === undefined) throw new Error(`no results of ${id} on ${set}`);
   return own;
 };
@@ -116,30 +128,6 @@ describe("the page on the method gives the figures of the corrected tools", () =
   });
 });
 
-test("the strict rule on a name with its ID changes no tool's place, as the page on the method says", () => {
-  const now = new Map(
-    summary.tools.map(({ id, label }) => [label, tallyOf(id, "dev", MAIN_PART).right]),
-  );
-  const gains = [...flat.matchAll(/([\w-][\w ,-]*?) (\d+) instead of (\d+)(?=[,.]| and )/g)];
-  const named = gains.map(([, name = "", would, is]) => {
-    const label = name.replace(/^and /, "").trim();
-    const known = {
-      "our copy": labelOf("altslate-shrunk"),
-      "our own dozen lines": labelOf("naive"),
-    }[label];
-    return { label: known ?? label, would: Number(would), is: Number(is) };
-  });
-  expect(named.map(({ label }) => label)).toEqual(
-    ["altslate", "altslate-shrunk", "txnparse", "naive"].map(labelOf),
-  );
-  for (const { label, is } of named) expect(is, label).toBe(now.get(label));
-  const would = new Map([...now, ...named.map((one) => [one.label, one.would] as const)]);
-  const order = (list: Map<string, number>) =>
-    [...list].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1)).map(([label]) => label);
-  expect(order(would)).toEqual(order(now));
-  expect(flat).toContain("The order of the tools would stay the same.");
-});
-
 test("the report says who read wrong answers, and links to what came out", () => {
   const report = readFileSync("results/report.md", "utf8");
   expect(report).toContain("AI, not a person, read 20 wrong answers of each tool except our own");
@@ -147,19 +135,6 @@ test("the report says who read wrong answers, and links to what came out", () =>
   expect(method).toContain("\n### Which wrong answers we look at\n");
   const read = summary.tools.filter(({ id }) => id !== "naive").length * DRAWN;
   expect(flat).toContain(`has read ${read} wrong answers one by one: ${DRAWN} for each tool`);
-});
-
-test("the copy would fail its limit without the two strict rules too", () => {
-  const right = (id: string) => sum(id, every, (tally) => tally.right);
-  const all = sum("altslate", every, (tally) => tally.messages);
-  // Counted by reading the wrong answers again: 12 and 2 messages for the original, 12 and 14 for the copy.
-  const [original, copy] = [right("altslate") + 14, right("altslate-shrunk") + 26];
-  const points = ((original - copy) / all) * 100;
-  expect(flat).toContain(
-    `would read ${original.toLocaleString("en")} of all ${all.toLocaleString("en")} messages right and our copy ${copy.toLocaleString("en")}`,
-  );
-  expect(flat).toContain(`would still lose ${points.toFixed(1)} points`);
-  expect(points).toBeGreaterThan(1);
 });
 
 test("the report links to the page of every tool that isn't ours", () => {
@@ -171,6 +146,7 @@ test("the report links to the page of every tool that isn't ours", () => {
 test("smsledger covers as little as the page on the method says", () => {
   const { templates } = parser as unknown as { templates: { def: { patterns: unknown[] } }[] };
   const patterns = templates.reduce((all, { def }) => all + def.patterns.length, 0);
+  expect(SMSLEDGER_PATTERNS).toBe(patterns);
   expect(flat).toContain(`follows one of its ${patterns} patterns for four banks`);
   expect(flat).toContain(`none of our ${tallyOf("smsledger", "dev").payments} payments does`);
   expect(tallyOf("smsledger", "dev").readAsPayment).toBe(0);
@@ -181,4 +157,141 @@ test("smsledger covers as little as the page on the method says", () => {
     `It recognises ${seen} of the ${payments} payments by other people, all of them right in all four fields.`,
   );
   expect(sum("smsledger", every, (tally) => tally.falsePayments)).toBe(0);
+});
+
+describe("the part on why some tools score so low", () => {
+  const report = readFileSync("results/report.md", "utf8");
+  const part = report.slice(
+    report.indexOf("\n### Why some of these are so low\n"),
+    report.indexOf("\n### Looser rules"),
+  );
+  const set = loadResults("results").sets.dev;
+  const messages = new Map(
+    readFileSync("data/dev.jsonl", "utf8")
+      .trimEnd()
+      .split("\n")
+      .map((line) => JSON.parse(line) as Message)
+      .map((message) => [message.id, message]),
+  );
+  /** Our payments in English and Hinglish from the banks that a tool knows, and whether it took each for one. */
+  const paymentsOf = (id: string) => {
+    const banks = summary.tools.find((tool) => tool.id === id)?.knownBanks ?? [];
+    const index = set?.index.filter(
+      ({ payment, lang, bank = "" }) => payment && lang !== "hi" && banks.includes(bank),
+    );
+    return countAll(index ?? [], set?.outcomes[id] ?? [], { label: "guide", withSender: true }).map(
+      ({ item, counted }) => ({
+        message: messages.get(item.id) as Message,
+        isRead: ["right", "wrong"].includes(counted?.outcome.fields.direction ?? ""),
+      }),
+    );
+  };
+  test("has a reason for each of the five, so none was left out because the results say something else", () => {
+    const named = [...part.matchAll(/^- \*\*([^*]+)\*\* /gm)].map(([, name]) => name);
+    expect(named).toEqual([
+      "smsledger",
+      "indian-bank-sms-parser",
+      "omoi-sms-parser",
+      "PennyWise",
+      "transaction-sms-parser",
+    ]);
+  });
+  test("indian-bank-sms-parser itself says that it reads none of its banks' payments with their own rules", async () => {
+    const own = createParser({ requireKnownSender: true });
+    const payments = paymentsOf("indian-bank");
+    expect(part).toContain(`The remaining ${payments.length} have no wording that it knows.`);
+    for (const { message, isRead } of payments) {
+      const answer = await own.parse(message.text, message.sender, 0);
+      // Our types of the tool leave this one out, because the adapter doesn't use it yet.
+      const { status, generic } = answer as typeof answer & { generic: boolean };
+      // What it reads, it reads with its general rules.
+      expect({ isRead: status === "parsed", generic }, message.id).toEqual({
+        isRead,
+        generic: isRead,
+      });
+    }
+  });
+  test("most payments that PennyWise doesn't take for one have none of the words of its first check", () => {
+    const unread = paymentsOf("pennywise").filter(({ isRead }) => !isRead);
+    const without = unread.filter(
+      ({ message }) => !FIRST_CHECK.some((word) => message.text.toLowerCase().includes(word)),
+    );
+    // 105 of 112.
+    expect(without.length / unread.length).toBeGreaterThan(0.5);
+    for (const word of ["debited", "spent"]) expect(FIRST_CHECK).toContain(word);
+  });
+  test("our messages are as unlike the tools' files as the page on their making says", () => {
+    const made = readFileSync("docs/provenance.md", "utf8");
+    expect(made).toContain(
+      `no message may share ${COPIED} or more real words in a row with a public file`,
+    );
+    expect(part).toContain(`never share ${COPIED} words in a row with their files`);
+  });
+});
+
+test("PennyWise's two ways to read without a sender: what we publish is what the results give", () => {
+  const { ours, ourPayments, otherPayments } = PENNYWISE_WAYS;
+  const own = tallyOf("pennywise", "dev", MAIN_PART, "withoutSender");
+  const others = outside.map((set) => tallyOf("pennywise", set, "all", "withoutSender"));
+  const all = (of: (tally: Tally) => number) => others.reduce((n, tally) => n + of(tally), 0);
+  // After another run or a change of labels, count the other way again: tests/docker/pennywise-ways.test.ts.
+  expect(ours).toMatchObject({ messages: own.messages, asPublished: own.right });
+  expect(ourPayments).toMatchObject({ messages: own.payments, asPublished: own.paymentsRight });
+  expect(otherPayments).toMatchObject({
+    messages: all(({ payments }) => payments),
+    asPublished: all(({ paymentsRight }) => paymentsRight),
+  });
+  const start = method.indexOf("\n### PennyWise without a sender\n");
+  const rows = method
+    .slice(start, method.indexOf("\n### ", start + 1))
+    .split("\n")
+    .filter((line) => line.startsWith("| "))
+    .slice(2)
+    .map((line) => line.match(/\d+/g)?.map(Number));
+  expect(rows).toEqual([ours, ourPayments, otherPayments].map((way) => Object.values(way)));
+  const report = readFileSync("results/report.md", "utf8");
+  expect(report).toContain(
+    `That way it would get ${ours.asAndroid} of ${ours.messages} right and not ${ours.asPublished}.`,
+  );
+});
+
+test("the page on the method says how many of the banks our messages name", () => {
+  for (const { id, knownBanks } of summary.tools) {
+    const here = summary.sets.dev?.groups.all?.tools[id]?.banksHere;
+    expect(here === undefined, id).toBe(knownBanks === null);
+    if (here)
+      expect(flat).toContain(`Only ${here.known + here.others} of the ${BANKS.length} banks`);
+  }
+});
+
+test("every link from one page to a heading leads to one", () => {
+  const docs = readdirSync("docs").filter((name) => name.endsWith(".md"));
+  const pages = [
+    ...["README.md", "CONTRIBUTING.md", "labels/README.md", "results/report.md"],
+    ...docs.map((name) => `docs/${name}`),
+  ];
+  /** As GitHub makes them: a second heading with the same words gets a number. */
+  const anchorsOf = (path: string) => {
+    const seen = new Map<string, number>();
+    const headings = [...readFileSync(path, "utf8").matchAll(/^#{1,6} (.+)$/gm)];
+    return headings.map(([, heading = ""]) => {
+      const name = heading
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N} _-]/gu, "")
+        .replaceAll(" ", "-");
+      const n = seen.get(name) ?? 0;
+      seen.set(name, n + 1);
+      return n === 0 ? name : `${name}-${n}`;
+    });
+  };
+  let found = 0;
+  for (const page of pages) {
+    const links = [...readFileSync(page, "utf8").matchAll(/\]\(([\w./-]*)#([\w-]+)\)/g)];
+    found += links.length;
+    for (const [, path = "", anchor] of links) {
+      const target = path === "" ? page : join(dirname(page), path);
+      expect(anchorsOf(target), `${page} to ${target}`).toContain(anchor);
+    }
+  }
+  expect(found).toBeGreaterThan(20);
 });

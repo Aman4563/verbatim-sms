@@ -36,6 +36,8 @@ export interface Extras {
 }
 
 const pinned = (id: string) => (lock.models as LockedModel[]).find((model) => model.id === id);
+/** The size of a model as its author publishes it, or undefined for any other tool. */
+export const modelBytes = (id: string): number | undefined => pinned(id)?.files[0]?.bytes;
 const pinnedFile = () =>
   pinned("altslate-shrunk")?.files.find(({ path }) => path === "model_int8.onnx");
 
@@ -90,7 +92,7 @@ export function copyAddsUp({ machine: _, model, runtime, ...result }: CopyFile):
 
 const HOME = "https://github.com/Aman4563/verbatim-sms";
 const RUNS = `${HOME}/actions/runs`;
-const megabytes = (bytes: number, digits = 1) =>
+export const megabytes = (bytes: number, digits = 1) =>
   (bytes / 1e6).toLocaleString("en", {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
@@ -167,6 +169,7 @@ export function speedPart(
       ]),
       ["The same program without a tool", "–", "–", "–", "–", memory(withoutTool), "–"],
     ],
+    "The last column adds up the three jobs, so a message that a tool never answers counts three times.",
     "The Kotlin tools run in a container of their own. Their memory is that of the Java process alone, while the others include all of Node.",
   );
   if (absent.length > 0) page.text(`Not timed: ${absent.map(({ label }) => label).join(", ")}.`);
@@ -180,7 +183,7 @@ const points = ({ messages, originalRight, copyRight }: Compared): string => {
 
 export function copyPart(page: Page, file: CopyFile, labels: string): void {
   const { size, limits, all, sets, apart, accepted, problems } = file;
-  const original = pinned("altslate")?.files[0]?.bytes ?? 0;
+  const original = modelBytes("altslate") ?? 0;
   const { dev, ...outside } = sets;
   const row = (
     name: string,

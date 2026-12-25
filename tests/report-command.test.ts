@@ -34,7 +34,15 @@ test("the check passes for what was written, and fails after any change", async 
   expect(command("--check")).toContain("summary.json, report.md");
   expect(command()).toBeNull();
   expect(command("--check")).toBeNull();
-  change("report.md", (text) => text.replace("# Results", "# Great results"));
+  // One digit of a share, so that the page keeps its length.
+  change("report.md", (text) => {
+    const changed = text.replace(/\d(?=\.\d% \(\d+ of \d+\))/, (digit) =>
+      String((Number(digit) + 1) % 10),
+    );
+    expect(changed).toHaveLength(text.length);
+    expect(changed).not.toBe(text);
+    return changed;
+  });
   expect(command("--check")).toContain("report.md");
   expect(command()).toBeNull();
   // A changed outcome file is refused outright: its bytes no longer match the hash kept for the run.

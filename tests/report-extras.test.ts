@@ -29,6 +29,19 @@ const { files: _, ...machine }: Machine = {
   files: {},
 };
 const three = (middle: number, low = middle, high = middle) => ({ middle, low, high });
+/** The only table of a part: its headings and its rows. */
+const rowsOf = (text: string) => {
+  const rows = text
+    .split("\n")
+    .filter((line) => line.startsWith("| "))
+    .map((line) =>
+      line
+        .split("|")
+        .slice(1, -1)
+        .map((cell) => cell.trim()),
+    );
+  return rows.filter(([first = ""]) => !/^-+$/.test(first));
+};
 
 test("the report says in which job the messages were read, on what, and with which code", () => {
   const text = ranOn({ ...machine, processor: "Neoverse-V3" });
@@ -91,6 +104,32 @@ describe("speed and memory", () => {
     expect(row("Tool slow")).toContain("1,620 MB");
     expect(row("Tool slow")).toMatch(/\| 3 +\|$/);
     expect(row("The same program without a tool")).toContain("91 MB (91 to 92)");
+  });
+  test("every cell stands under its heading", () => {
+    expect(rowsOf(text)).toEqual([
+      [
+        "Tool",
+        "Half of the messages within",
+        "95% within",
+        "The longest",
+        "From the start to the first answer",
+        "Memory",
+        "Without an answer, in three jobs",
+      ],
+      [
+        "Tool quick",
+        "0.021 ms (0.020 to 0.025)",
+        "0.087 ms",
+        "3.4 ms",
+        "61 ms (58 to 70)",
+        "104 MB",
+        "0",
+      ],
+      ["Tool slow", "120 ms (120 to 130)", "240 ms", "1.2 s", "4.2 s", "1,620 MB", "3"],
+      ["The same program without a tool", "–", "–", "–", "–", "91 MB (91 to 92)", "–"],
+    ]);
+    // One message in each of the three jobs, or three in one. The figures don't say which.
+    expect(text).toContain("a message that a tool never answers counts three times");
   });
   test("what a page says under every table is said here too", () => {
     const own = new Page("The code has changed.");
@@ -168,6 +207,26 @@ describe("our smaller copy", () => {
     expect(text).toMatch(/\| Of these, with Tamil letters +\| 208 +\| 100 +\| 40 +\| -28\.8 +\|/);
     expect(text).toContain("96.0%");
     expect(text).toContain("_Labels: made up._");
+  });
+  test("every cell stands under its heading", () => {
+    expect(rowsOf(textOf())).toEqual([
+      [
+        "Messages",
+        "Number",
+        "Original right",
+        "Copy right",
+        "Points",
+        "Only the original right",
+        "Only the copy right",
+        "Same answer",
+        "Pieces with the same field",
+      ],
+      ["All together", "2117", "1000", "990", "-0.5", "11", "1", "1900", "96.0%"],
+      ["Our public messages", "360", "200", "199", "-0.3", "2", "1", "340", "90.0%"],
+      ["`scam-text`", "790", "700", "701", "+0.1", "1", "2", "780", "90.0%"],
+      ["Of these, with Tamil letters", "208", "100", "40", "-28.8", "61", "1", "–", "–"],
+      ["Of these, all others", "1909", "900", "950", "+2.6", "1", "51", "–", "–"],
+    ]);
   });
   test("what a page says under every table is said here too", () => {
     const page = new Page("The code has changed.");

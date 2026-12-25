@@ -1,63 +1,44 @@
 # Results
 
-How often each tool read a message right. All messages are invented, so nothing here says how a tool does on a real inbox. This page is written by `npm run report` from the files beside it. [What counts as right](../docs/LABEL_GUIDE.md), and [how the tools are run](../docs/method.md).
+How often each tool reads a bank message right: direction, amount, account and name, all four. Our own messages are invented. For the others, their publishers say so. So nothing here says how a tool does on a real inbox.
 
 **No person has checked the labels of our own messages yet.** So every score on them may still change.
 
-All tools read the messages in [one job](https://github.com/Aman4563/verbatim-sms/actions/runs/51662917568) on GitHub's free 4-core ARM machine (`ubuntu-24.04-arm`, Neoverse-N2, 16 GB), with the code of [commit `954d50f`](https://github.com/Aman4563/verbatim-sms/tree/954d50ffb89f905b60b25009f3fd8af4c5e302c8). [The rules for that](../docs/method.md#where-the-figures-come-from) were fixed before.
+**In short,** for our 315 messages in English and Hinglish:
 
-- **All four fields** means that direction, amount, account and counterparty are all right. If nothing was paid, only the direction counts.
-- **95% by wording** counts messages that say the same as one, however many there are. **By bank** does the same with banks.
-- **A message that a tool can't read counts as no payment.** So does one from a sender that it refuses.
-- **Where outcomes are missing**, the table says how many. Such a tool gets no share and no interval.
-
-## Is a model of our own needed?
-
-The rule was fixed before any tool ran. It looks at the English and Hinglish messages of the public set, with their sender, and at the tools that report all four fields and need at most 65 MB. If the highest of them reads under 92% right in all four fields, we train a model. Otherwise we don't.
-
-**No answer yet.** The rule needs labels that a person has checked.
-
-The share decides, not its interval. No tool can prove 92% on these messages: even one that reads all of them right gets 88.4 to 100.0%.
+- **altslate small reads the most right:** 67.9% of all and 63.2% of the 220 payments. It is a model with a file of 563 MB, too much for a web page.
+- **Of the tools without a model,** PennyWise reads the most right, 35.2% of all, and txnparse the most payments, 17.3%.
+- **Whoever answers "no payment" every time** gets 30.2% of all and no payment right.
+- **More:** [why some are so low](#why-some-of-these-are-so-low), [how fast they are](#speed-and-memory) and [versions, licences and links](#the-tools).
 
 ## Our public messages
 
-**What each tool reads of the English and Hinglish public messages, as sent and with the sender rule**
-
-| Tool                           | As sent | With the sender rule | Rescued by the rule |
-| ------------------------------ | ------- | -------------------- | ------------------- |
-| A dozen lines of our own       | 26.9%   | 26.9%                | 0                   |
-| transaction-sms-parser         | 15.2%   | 15.2%                | 0                   |
-| omoi-sms-parser                | 29.2%   | 29.2%                | 0                   |
-| indian-bank-sms-parser         | 30.7%   | 30.7%                | 0                   |
-| smsledger (repository version) | 30.1%   | 30.1%                | 0                   |
-| PennyWise                      | 34.9%   | 35.2%                | 1                   |
-| txnparse                       | 32.6%   | 32.6%                | 0                   |
-| altslate small                 | 67.9%   | 67.9%                | 0                   |
-| altslate small, shrunk by us   | 61.5%   | 61.5%                | 0                   |
-| IndicFin-Edge v2               | 35.2%   | 35.2%                | 0                   |
-
-_Labels: written by AI and checked by AI, not by a person._
-
-Of these 315 messages, 145 have a sender ending in -T, where the second form can apply. The rule weighs the share with the sender rule; the as-sent share shows what the rule changed. Shares are rounded down here, because the rule has a limit that none may reach by rounding.
-
 **Public messages, English and Hinglish: all four fields right, 315 messages, 220 of them payments**
 
-| Tool                           | With the sender     | 95% by wording | 95% by bank   | Without the sender  | 95% by wording |
-| ------------------------------ | ------------------- | -------------- | ------------- | ------------------- | -------------- |
-| altslate small                 | 67.9% (214 of 315)  | 52.2 to 81.2%  | 45.4 to 85.6% | 67.9% (214 of 315)  | 52.2 to 81.2%  |
-| altslate small, shrunk by us   | 61.6% (194 of 315)  | 45.7 to 75.8%  | 39.2 to 80.9% | 61.6% (194 of 315)  | 45.7 to 75.8%  |
-| PennyWise                      | 35.2% (111 of 315)  | 21.5 to 51.1%  | 16.7 to 57.7% | 31.4% (99 of 315)   | 18.3 to 47.2%  |
-| IndicFin-Edge v2               | 35.2% (111 of 315)  | 21.5 to 51.1%  | 16.7 to 57.7% | 35.2% (111 of 315)  | 21.5 to 51.1%  |
-| txnparse                       | 32.7% (103 of 315)  | 19.3 to 48.5%  | 14.8 to 55.2% | 32.7% (103 of 315)  | 19.3 to 48.5%  |
-| indian-bank-sms-parser         | 30.8% (97 of 315)   | 17.8 to 46.5%  | 13.5 to 53.3% | 33.3% (105 of 315)  | 19.9 to 49.1%  |
-| smsledger (repository version) | 30.2% (95 of 315)   | 17.3 to 45.8%  | 13.0 to 52.6% | 30.2% (95 of 315)   | 17.3 to 45.8%  |
-| omoi-sms-parser                | 29.2% (92 of 315) † | 16.5 to 44.8%  | 12.3 to 51.7% | 25.4% (80 of 315) † | 13.5 to 40.8%  |
-| A dozen lines of our own       | 27.0% (85 of 315)   | 14.7 to 42.5%  | 10.8 to 49.4% | 27.0% (85 of 315)   | 14.7 to 42.5%  |
-| transaction-sms-parser         | 15.2% (48 of 315)   | 6.2 to 29.3%   | 3.8 to 36.2%  | 15.2% (48 of 315)   | 6.2 to 29.3%   |
+| Tool                           | All messages, with the sender | Payments alone, with the sender | 95% by wording, all messages | 95% by bank, all messages | All messages, without the sender | 95% by wording, without the sender |
+| ------------------------------ | ----------------------------- | ------------------------------- | ---------------------------- | ------------------------- | -------------------------------- | ---------------------------------- |
+| altslate small                 | 67.9% (214 of 315)            | 63.2% (139 of 220)              | 52.2 to 81.2%                | 45.4 to 85.6%             | 67.9% (214 of 315)               | 52.2 to 81.2%                      |
+| altslate small, shrunk by us   | 61.6% (194 of 315)            | 52.3% (115 of 220)              | 45.7 to 75.8%                | 39.2 to 80.9%             | 61.6% (194 of 315)               | 45.7 to 75.8%                      |
+| PennyWise                      | 35.2% (111 of 315)            | 8.6% (19 of 220)                | 21.5 to 51.1%                | 16.7 to 57.7%             | 31.4% (99 of 315)                | 18.3 to 47.2%                      |
+| IndicFin-Edge v2               | 35.2% (111 of 315)            | 25.5% (56 of 220)               | 21.5 to 51.1%                | 16.7 to 57.7%             | 35.2% (111 of 315)               | 21.5 to 51.1%                      |
+| txnparse                       | 32.7% (103 of 315)            | 17.3% (38 of 220)               | 19.3 to 48.5%                | 14.8 to 55.2%             | 32.7% (103 of 315)               | 19.3 to 48.5%                      |
+| indian-bank-sms-parser         | 30.8% (97 of 315)             | 0.9% (2 of 220)                 | 17.8 to 46.5%                | 13.5 to 53.3%             | 33.3% (105 of 315)               | 19.9 to 49.1%                      |
+| "No payment" to everything     | 30.2% (95 of 315)             | 0.0% (0 of 220)                 | –                            | –                         | 30.2% (95 of 315)                | –                                  |
+| smsledger (repository version) | 30.2% (95 of 315)             | 0.0% (0 of 220)                 | 17.3 to 45.8%                | 13.0 to 52.6%             | 30.2% (95 of 315)                | 17.3 to 45.8%                      |
+| omoi-sms-parser                | 29.2% (92 of 315) †           | 0.0% (0 of 220) †               | 16.5 to 44.8%                | 12.3 to 51.7%             | 25.4% (80 of 315) †              | 13.5 to 40.8%                      |
+| A dozen lines of our own       | 27.0% (85 of 315)             | 9.1% (20 of 220)                | 14.7 to 42.5%                | 10.8 to 49.4%             | 27.0% (85 of 315)                | 14.7 to 42.5%                      |
+| transaction-sms-parser         | 15.2% (48 of 315)             | 6.4% (14 of 220)                | 6.2 to 29.3%                 | 3.8 to 36.2%              | 15.2% (48 of 315)                | 6.2 to 29.3%                       |
 
 _Labels: written by AI and checked by AI, not by a person._
 
-† The tool doesn't offer all four fields for some payments, and none of those can be right here. That isn't a wrong answer, but the share can't be compared with that of a tool that offers all four.
+† The tool never offers one of the four fields, or not for every payment, and no such payment can be right here.
+
+- **Right** means that direction, amount, account and counterparty are all right. If nothing was paid, only the direction counts. [All rules](../docs/LABEL_GUIDE.md).
+- **95% by wording** is an interval for chance: it shows how much the share depends on which wordings happen to be among the messages. Messages that say the same count as one. **By bank** does the same with banks.
+- **A message that a tool can't read counts as no payment.** So does one from a sender that it refuses.
+- **"No payment" to everything** is no tool. It shows what anybody gets who never reports a payment.
+
+Without a sender, PennyWise's Android app reads another way. That way it would get 115 of 315 right and not 99. [Why we don't take it](../docs/method.md#pennywise-without-a-sender).
 
 **Public messages, English and Hinglish: payments and other messages apart, with the sender**
 
@@ -78,28 +59,42 @@ _Labels: written by AI and checked by AI, not by a person._
 
 A tool that answers only when it is sure should do well in the last column, and pays for it in the first.
 
-† The tool doesn't offer all four fields for some payments, and none of those can be right here. That isn't a wrong answer, but the share can't be compared with that of a tool that offers all four.
+† The tool never offers one of the four fields, or not for every payment, and no such payment can be right here.
 
-Whoever says "no payment" to every message gets 30.2% (95 of 315) of all messages right.
+### Why some of these are so low
+
+Most of the tools without a model look for wordings that they know. Our messages never share 8 words in a row with their files, [on purpose](../docs/provenance.md#copy-check). That is harder on them than on a model, and doesn't show how they do on the messages they were made for. altslate small learned from [messages that a larger model wrote](../docs/outside-sets.md#where-a-tool-is-on-home-ground). An AI wrote ours too, which may favour it.
+
+- **smsledger** answers only if a message follows one of its 50 patterns for four banks. None of these 220 payments does: 178 come from other banks, and 42 from its own banks with other wordings.
+- **indian-bank-sms-parser** has rules for three banks and refuses the other 188 payments by their sender. The remaining 32 have no wording that it knows. It reads 15 of them with its general rules, 2 right.
+- **omoi-sms-parser** never gives an account, so no payment can be right in all four fields. It refuses 108 by their sender. On what it offers, 24 of the 220 are right.
+- **PennyWise** reads 95 of the 220, and the amount is right in all 95. In 76 of them the name is missing, wrong or made up. It takes none of the other 125 for a payment: 13 are from banks that it doesn't know, and most of the rest have none of the words that its first check looks for, such as "debited" or "spent".
+- **transaction-sms-parser** has the amount right in 195 of the 220, the account in 195, the direction in 130 and the name in 42. It also reads 61 of the 95 other messages as payments.
+
+These figures are for the payments above, with the sender. [More on the banks and wordings that they know](../docs/method.md#which-banks-they-know).
+
+### Looser rules, and field by field
 
 **Public messages, English and Hinglish: the same with looser rules, with the sender**
 
-| Tool                           | All four fields     | Counterparty left out | Lenient counterparty | Right on what it offers | Fields not offered, in payments                                       |
-| ------------------------------ | ------------------- | --------------------- | -------------------- | ----------------------- | --------------------------------------------------------------------- |
-| altslate small                 | 67.9% (214 of 315)  | 81.0% (255 of 315)    | 73.0% (230 of 315)   | 67.9% (214 of 315)      | None                                                                  |
-| altslate small, shrunk by us   | 61.6% (194 of 315)  | 73.3% (231 of 315)    | 67.6% (213 of 315)   | 61.6% (194 of 315)      | None                                                                  |
-| PennyWise                      | 35.2% (111 of 315)  | 56.2% (177 of 315)    | 36.5% (115 of 315)   | 35.2% (111 of 315)      | None                                                                  |
-| IndicFin-Edge v2               | 35.2% (111 of 315)  | 42.9% (135 of 315)    | 37.5% (118 of 315)   | 35.2% (111 of 315)      | None                                                                  |
-| txnparse                       | 32.7% (103 of 315)  | 55.6% (175 of 315)    | 34.3% (108 of 315)   | 32.7% (103 of 315)      | None                                                                  |
-| indian-bank-sms-parser         | 30.8% (97 of 315)   | 33.0% (104 of 315)    | 30.8% (97 of 315)    | 30.8% (97 of 315)       | None                                                                  |
-| smsledger (repository version) | 30.2% (95 of 315)   | 30.2% (95 of 315)     | 30.2% (95 of 315)    | 30.2% (95 of 315)       | None                                                                  |
-| omoi-sms-parser                | 29.2% (92 of 315) † | 29.2% (92 of 315)     | 29.2% (92 of 315)    | 36.8% (116 of 315)      | amount in 13 of 220, account in 220 of 220, counterparty in 13 of 220 |
-| A dozen lines of our own       | 27.0% (85 of 315)   | 42.9% (135 of 315)    | 28.6% (90 of 315)    | 27.0% (85 of 315)       | None                                                                  |
-| transaction-sms-parser         | 15.2% (48 of 315)   | 44.1% (139 of 315)    | 15.6% (49 of 315)    | 15.2% (48 of 315)       | None                                                                  |
+| Tool                           | All four fields     | Counterparty left out | Lenient counterparty | Right on what it offers | Payments right on what it offers | Fields not offered, in payments                                       |
+| ------------------------------ | ------------------- | --------------------- | -------------------- | ----------------------- | -------------------------------- | --------------------------------------------------------------------- |
+| altslate small                 | 67.9% (214 of 315)  | 81.0% (255 of 315)    | 73.0% (230 of 315)   | 67.9% (214 of 315)      | 63.2% (139 of 220)               | None                                                                  |
+| altslate small, shrunk by us   | 61.6% (194 of 315)  | 73.3% (231 of 315)    | 67.6% (213 of 315)   | 61.6% (194 of 315)      | 52.3% (115 of 220)               | None                                                                  |
+| PennyWise                      | 35.2% (111 of 315)  | 56.2% (177 of 315)    | 36.5% (115 of 315)   | 35.2% (111 of 315)      | 8.6% (19 of 220)                 | None                                                                  |
+| IndicFin-Edge v2               | 35.2% (111 of 315)  | 42.9% (135 of 315)    | 37.5% (118 of 315)   | 35.2% (111 of 315)      | 25.5% (56 of 220)                | None                                                                  |
+| txnparse                       | 32.7% (103 of 315)  | 55.6% (175 of 315)    | 34.3% (108 of 315)   | 32.7% (103 of 315)      | 17.3% (38 of 220)                | None                                                                  |
+| indian-bank-sms-parser         | 30.8% (97 of 315)   | 33.0% (104 of 315)    | 30.8% (97 of 315)    | 30.8% (97 of 315)       | 0.9% (2 of 220)                  | None                                                                  |
+| smsledger (repository version) | 30.2% (95 of 315)   | 30.2% (95 of 315)     | 30.2% (95 of 315)    | 30.2% (95 of 315)       | 0.0% (0 of 220)                  | None                                                                  |
+| omoi-sms-parser                | 29.2% (92 of 315) † | 29.2% (92 of 315)     | 29.2% (92 of 315)    | 36.8% (116 of 315)      | 10.9% (24 of 220)                | amount in 13 of 220, account in 220 of 220, counterparty in 13 of 220 |
+| A dozen lines of our own       | 27.0% (85 of 315)   | 42.9% (135 of 315)    | 28.6% (90 of 315)    | 27.0% (85 of 315)       | 9.1% (20 of 220)                 | None                                                                  |
+| transaction-sms-parser         | 15.2% (48 of 315)   | 44.1% (139 of 315)    | 15.6% (49 of 315)    | 15.2% (48 of 315)       | 6.4% (14 of 220)                 | None                                                                  |
 
 _Labels: written by AI and checked by AI, not by a person._
 
-† The tool doesn't offer all four fields for some payments, and none of those can be right here. That isn't a wrong answer, but the share can't be compared with that of a tool that offers all four.
+**Lenient counterparty** also takes a name that contains the right one, or a part of it. **Right on what it offers** leaves out the fields that a tool doesn't offer.
+
+† The tool never offers one of the four fields, or not for every payment, and no such payment can be right here.
 
 Even a tool that read every one of these messages right would get an interval of 88.4 to 100.0%.
 
@@ -170,24 +165,29 @@ _Labels: written by AI and checked by AI, not by a person._
 
 The direction is counted over all messages, and the other fields over payments. If a payment names no account or no counterparty, it is right to leave that out. So even a tool that says nothing gets some of these fields right.
 
+### Hindi
+
+These say that they read Hindi: altslate small; altslate small, shrunk by us. No other tool claims it, so a low share here is no broken promise.
+
 **Public messages, Hindi: all four fields right, 45 messages, 30 of them payments**
 
-| Tool                           | With the sender    | Without the sender |
-| ------------------------------ | ------------------ | ------------------ |
-| altslate small                 | 77.8% (35 of 45)   | 77.8% (35 of 45)   |
-| altslate small, shrunk by us   | 55.6% (25 of 45)   | 55.6% (25 of 45)   |
-| A dozen lines of our own       | 33.3% (15 of 45)   | 33.3% (15 of 45)   |
-| transaction-sms-parser         | 33.3% (15 of 45)   | 33.3% (15 of 45)   |
-| omoi-sms-parser                | 33.3% (15 of 45) † | 33.3% (15 of 45) † |
-| indian-bank-sms-parser         | 33.3% (15 of 45)   | 33.3% (15 of 45)   |
-| smsledger (repository version) | 33.3% (15 of 45)   | 33.3% (15 of 45)   |
-| PennyWise                      | 33.3% (15 of 45)   | 33.3% (15 of 45)   |
-| txnparse                       | 33.3% (15 of 45)   | 33.3% (15 of 45)   |
-| IndicFin-Edge v2               | 2.2% (1 of 45)     | 2.2% (1 of 45)     |
+| Tool                           | All messages, with the sender | Payments alone, with the sender | All messages, without the sender |
+| ------------------------------ | ----------------------------- | ------------------------------- | -------------------------------- |
+| altslate small                 | 77.8% (35 of 45)              | 66.7% (20 of 30)                | 77.8% (35 of 45)                 |
+| altslate small, shrunk by us   | 55.6% (25 of 45)              | 33.3% (10 of 30)                | 55.6% (25 of 45)                 |
+| "No payment" to everything     | 33.3% (15 of 45)              | 0.0% (0 of 30)                  | 33.3% (15 of 45)                 |
+| A dozen lines of our own       | 33.3% (15 of 45)              | 0.0% (0 of 30)                  | 33.3% (15 of 45)                 |
+| transaction-sms-parser         | 33.3% (15 of 45)              | 0.0% (0 of 30)                  | 33.3% (15 of 45)                 |
+| omoi-sms-parser                | 33.3% (15 of 45) †            | 0.0% (0 of 30) †                | 33.3% (15 of 45) †               |
+| indian-bank-sms-parser         | 33.3% (15 of 45)              | 0.0% (0 of 30)                  | 33.3% (15 of 45)                 |
+| smsledger (repository version) | 33.3% (15 of 45)              | 0.0% (0 of 30)                  | 33.3% (15 of 45)                 |
+| PennyWise                      | 33.3% (15 of 45)              | 0.0% (0 of 30)                  | 33.3% (15 of 45)                 |
+| txnparse                       | 33.3% (15 of 45)              | 0.0% (0 of 30)                  | 33.3% (15 of 45)                 |
+| IndicFin-Edge v2               | 2.2% (1 of 45)                | 3.3% (1 of 30)                  | 2.2% (1 of 45)                   |
 
 _Labels: written by AI and checked by AI, not by a person._
 
-† The tool doesn't offer all four fields for some payments, and none of those can be right here. That isn't a wrong answer, but the share can't be compared with that of a tool that offers all four.
+† The tool never offers one of the four fields, or not for every payment, and no such payment can be right here.
 
 Counts and shares only: a tool with outcomes missing gets no interval, and neither do payments with fewer than 10 independent wordings.
 
@@ -199,7 +199,7 @@ Counts and shares only: a tool with outcomes missing gets no interval, and neith
 | altslate small, shrunk by us   | 33.3% (10 of 30)                  | 100.0% (15 of 15)    | 30 of 45          | 33.3% (10 of 30)                   |
 | A dozen lines of our own       | 0.0% (0 of 30)                    | 100.0% (15 of 15)    | 0 of 45           | –                                  |
 | transaction-sms-parser         | 0.0% (0 of 30)                    | 100.0% (15 of 15)    | 0 of 45           | –                                  |
-| omoi-sms-parser                | 0.0% (0 of 30) †                  | 100.0% (15 of 15)    | 0 of 45           | – †                                |
+| omoi-sms-parser                | 0.0% (0 of 30) †                  | 100.0% (15 of 15)    | 0 of 45           | –                                  |
 | indian-bank-sms-parser         | 0.0% (0 of 30)                    | 100.0% (15 of 15)    | 0 of 45           | –                                  |
 | smsledger (repository version) | 0.0% (0 of 30)                    | 100.0% (15 of 15)    | 0 of 45           | –                                  |
 | PennyWise                      | 0.0% (0 of 30)                    | 100.0% (15 of 15)    | 0 of 45           | –                                  |
@@ -210,30 +210,30 @@ _Labels: written by AI and checked by AI, not by a person._
 
 A tool that answers only when it is sure should do well in the last column, and pays for it in the first.
 
-† The tool doesn't offer all four fields for some payments, and none of those can be right here. That isn't a wrong answer, but the share can't be compared with that of a tool that offers all four.
-
-Whoever says "no payment" to every message gets 33.3% (15 of 45) of all messages right.
+† The tool never offers one of the four fields, or not for every payment, and no such payment can be right here.
 
 **Public messages, Hindi: the same with looser rules, with the sender**
 
-| Tool                           | All four fields    | Counterparty left out | Lenient counterparty | Right on what it offers | Fields not offered, in payments |
-| ------------------------------ | ------------------ | --------------------- | -------------------- | ----------------------- | ------------------------------- |
-| altslate small                 | 77.8% (35 of 45)   | 100.0% (45 of 45)     | 77.8% (35 of 45)     | 77.8% (35 of 45)        | None                            |
-| altslate small, shrunk by us   | 55.6% (25 of 45)   | 84.4% (38 of 45)      | 55.6% (25 of 45)     | 55.6% (25 of 45)        | None                            |
-| A dozen lines of our own       | 33.3% (15 of 45)   | 33.3% (15 of 45)      | 33.3% (15 of 45)     | 33.3% (15 of 45)        | None                            |
-| transaction-sms-parser         | 33.3% (15 of 45)   | 33.3% (15 of 45)      | 33.3% (15 of 45)     | 33.3% (15 of 45)        | None                            |
-| omoi-sms-parser                | 33.3% (15 of 45) † | 33.3% (15 of 45)      | 33.3% (15 of 45)     | 33.3% (15 of 45)        | account in 30 of 30             |
-| indian-bank-sms-parser         | 33.3% (15 of 45)   | 33.3% (15 of 45)      | 33.3% (15 of 45)     | 33.3% (15 of 45)        | None                            |
-| smsledger (repository version) | 33.3% (15 of 45)   | 33.3% (15 of 45)      | 33.3% (15 of 45)     | 33.3% (15 of 45)        | None                            |
-| PennyWise                      | 33.3% (15 of 45)   | 33.3% (15 of 45)      | 33.3% (15 of 45)     | 33.3% (15 of 45)        | None                            |
-| txnparse                       | 33.3% (15 of 45)   | 33.3% (15 of 45)      | 33.3% (15 of 45)     | 33.3% (15 of 45)        | None                            |
-| IndicFin-Edge v2               | 2.2% (1 of 45)     | 2.2% (1 of 45)        | 2.2% (1 of 45)       | 2.2% (1 of 45)          | None                            |
+| Tool                           | All four fields    | Counterparty left out | Lenient counterparty | Right on what it offers | Payments right on what it offers | Fields not offered, in payments |
+| ------------------------------ | ------------------ | --------------------- | -------------------- | ----------------------- | -------------------------------- | ------------------------------- |
+| altslate small                 | 77.8% (35 of 45)   | 100.0% (45 of 45)     | 77.8% (35 of 45)     | 77.8% (35 of 45)        | 66.7% (20 of 30)                 | None                            |
+| altslate small, shrunk by us   | 55.6% (25 of 45)   | 84.4% (38 of 45)      | 55.6% (25 of 45)     | 55.6% (25 of 45)        | 33.3% (10 of 30)                 | None                            |
+| A dozen lines of our own       | 33.3% (15 of 45)   | 33.3% (15 of 45)      | 33.3% (15 of 45)     | 33.3% (15 of 45)        | 0.0% (0 of 30)                   | None                            |
+| transaction-sms-parser         | 33.3% (15 of 45)   | 33.3% (15 of 45)      | 33.3% (15 of 45)     | 33.3% (15 of 45)        | 0.0% (0 of 30)                   | None                            |
+| omoi-sms-parser                | 33.3% (15 of 45) † | 33.3% (15 of 45)      | 33.3% (15 of 45)     | 33.3% (15 of 45)        | 0.0% (0 of 30)                   | account in 30 of 30             |
+| indian-bank-sms-parser         | 33.3% (15 of 45)   | 33.3% (15 of 45)      | 33.3% (15 of 45)     | 33.3% (15 of 45)        | 0.0% (0 of 30)                   | None                            |
+| smsledger (repository version) | 33.3% (15 of 45)   | 33.3% (15 of 45)      | 33.3% (15 of 45)     | 33.3% (15 of 45)        | 0.0% (0 of 30)                   | None                            |
+| PennyWise                      | 33.3% (15 of 45)   | 33.3% (15 of 45)      | 33.3% (15 of 45)     | 33.3% (15 of 45)        | 0.0% (0 of 30)                   | None                            |
+| txnparse                       | 33.3% (15 of 45)   | 33.3% (15 of 45)      | 33.3% (15 of 45)     | 33.3% (15 of 45)        | 0.0% (0 of 30)                   | None                            |
+| IndicFin-Edge v2               | 2.2% (1 of 45)     | 2.2% (1 of 45)        | 2.2% (1 of 45)       | 2.2% (1 of 45)          | 3.3% (1 of 30)                   | None                            |
 
 _Labels: written by AI and checked by AI, not by a person._
 
-† The tool doesn't offer all four fields for some payments, and none of those can be right here. That isn't a wrong answer, but the share can't be compared with that of a tool that offers all four.
+**Lenient counterparty** also takes a name that contains the right one, or a part of it. **Right on what it offers** leaves out the fields that a tool doesn't offer.
 
-These say that they read Hindi: altslate small; altslate small, shrunk by us.
+† The tool never offers one of the four fields, or not for every payment, and no such payment can be right here.
+
+### By language, kind of message and bank
 
 **Public messages, by language: all four fields right, with the sender**
 
@@ -251,6 +251,8 @@ These say that they read Hindi: altslate small; altslate small, shrunk by us.
 | IndicFin-Edge v2               | 39.1% (86 of 220)   | 26.3% (25 of 95)   | 2.2% (1 of 45)     | 31.1% (112 of 360)   |
 
 _Labels: written by AI and checked by AI, not by a person._
+
+† The tool never offers one of the four fields, or not for every payment, and no such payment can be right here.
 
 **Public messages: messages without a payment that were read as one, with / without the sender**
 
@@ -275,37 +277,41 @@ A dash stands for a tool with outcomes missing.
 
 **Public messages: banks that a tool knows by their sender, and all others**
 
-| Tool                           | Bank senders it knows | Known banks, with the sender | Without it        | Other banks, with the sender | Without it        |
-| ------------------------------ | --------------------- | ---------------------------- | ----------------- | ---------------------------- | ----------------- |
-| A dozen lines of our own       | takes no sender       | –                            | –                 | –                            | –                 |
-| transaction-sms-parser         | takes no sender       | –                            | –                 | –                            | –                 |
-| omoi-sms-parser                | 15 of 30              | 25.0% (43 of 172)            | 25.0% (43 of 172) | 26.2% (44 of 168)            | 25.0% (42 of 168) |
-| indian-bank-sms-parser         | 3 of 30               | 32.7% (16 of 49)             | 32.7% (16 of 49)  | 26.1% (76 of 291)            | 32.3% (94 of 291) |
-| smsledger (repository version) | 4 of 30               | 27.0% (17 of 63)             | 27.0% (17 of 63)  | 26.4% (73 of 277)            | 26.4% (73 of 277) |
-| PennyWise                      | 26 of 30              | 31.8% (101 of 318)           | 30.2% (96 of 318) | 22.7% (5 of 22)              | 36.4% (8 of 22)   |
-| txnparse                       | 4 of 30               | 32.3% (21 of 65)             | 32.3% (21 of 65)  | 33.5% (92 of 275)            | 33.5% (92 of 275) |
-| altslate small                 | takes no sender       | –                            | –                 | –                            | –                 |
-| altslate small, shrunk by us   | takes no sender       | –                            | –                 | –                            | –                 |
-| IndicFin-Edge v2               | takes no sender       | –                            | –                 | –                            | –                 |
+| Tool                           | Banks in these messages    | Payments right, with the sender | Payments right, without it | Other messages right, with the sender | Other messages right, without it |
+| ------------------------------ | -------------------------- | ------------------------------- | -------------------------- | ------------------------------------- | -------------------------------- |
+| omoi-sms-parser                | 11 of the 15 that it knows | 0.0% (0 of 126) †               | 0.0% (0 of 126) †          | 93.5% (43 of 46)                      | 93.5% (43 of 46)                 |
+| omoi-sms-parser                | 11 others                  | 0.0% (0 of 124) †               | 0.0% (0 of 124) †          | 100.0% (44 of 44)                     | 95.5% (42 of 44)                 |
+| indian-bank-sms-parser         | 3 of the 3 that it knows   | 5.7% (2 of 35)                  | 5.7% (2 of 35)             | 100.0% (14 of 14)                     | 100.0% (14 of 14)                |
+| indian-bank-sms-parser         | 19 others                  | 0.0% (0 of 215)                 | 8.4% (18 of 215)           | 100.0% (76 of 76)                     | 100.0% (76 of 76)                |
+| smsledger (repository version) | 4 of the 4 that it knows   | 0.0% (0 of 46)                  | 0.0% (0 of 46)             | 100.0% (17 of 17)                     | 100.0% (17 of 17)                |
+| smsledger (repository version) | 18 others                  | 0.0% (0 of 204)                 | 0.0% (0 of 204)            | 100.0% (73 of 73)                     | 100.0% (73 of 73)                |
+| PennyWise                      | 20 of the 26 that it knows | 8.2% (19 of 233)                | 9.0% (21 of 233)           | 96.5% (82 of 85)                      | 88.2% (75 of 85)                 |
+| PennyWise                      | 2 others                   | 0.0% (0 of 17)                  | 17.6% (3 of 17)            | 100.0% (5 of 5)                       | 100.0% (5 of 5)                  |
+| txnparse                       | 4 of the 4 that it knows   | 16.7% (8 of 48)                 | 16.7% (8 of 48)            | 76.5% (13 of 17)                      | 76.5% (13 of 17)                 |
+| txnparse                       | 18 others                  | 14.9% (30 of 202)               | 14.9% (30 of 202)          | 84.9% (62 of 73)                      | 84.9% (62 of 73)                 |
 
 _Labels: written by AI and checked by AI, not by a person._
 
-A tool that refuses a sender gives no payment. That is right if nothing was paid and wrong otherwise. Messages about fraud name no real bank and are left out here.
+A tool that refuses a sender gives no payment. That is right if nothing was paid and wrong otherwise. Messages about fraud name no real bank and are left out here. These take no sender: A dozen lines of our own; transaction-sms-parser; altslate small; altslate small, shrunk by us; IndicFin-Edge v2.
+
+† The tool never offers one of the four fields, or not for every payment, and no such payment can be right here.
+
+### Second forms of a sender, failures and doubts
 
 **Public messages: senders tried in a second form**
 
-| Tool                           | -S for -T: tried | Result changed | Made right | VM-NAME-S for a name: tried | Result changed | Made right |
-| ------------------------------ | ---------------- | -------------- | ---------- | --------------------------- | -------------- | ---------- |
-| A dozen lines of our own       | 170              | 0              | 0          | 0                           | 0              | 0          |
-| transaction-sms-parser         | 170              | 0              | 0          | 0                           | 0              | 0          |
-| omoi-sms-parser                | 170              | 0              | 0          | 0                           | 0              | 0          |
-| indian-bank-sms-parser         | 170              | 0              | 0          | 0                           | 0              | 0          |
-| smsledger (repository version) | 170              | 0              | 0          | 0                           | 0              | 0          |
-| PennyWise                      | 170              | 4              | 1          | 0                           | 0              | 0          |
-| txnparse                       | 170              | 0              | 0          | 0                           | 0              | 0          |
-| altslate small                 | 170              | 0              | 0          | 0                           | 0              | 0          |
-| altslate small, shrunk by us   | 170              | 0              | 0          | 0                           | 0              | 0          |
-| IndicFin-Edge v2               | 170              | 0              | 0          | 0                           | 0              | 0          |
+| Tool                           | -S for -T: tried | -S for -T: result changed | -S for -T: made right | VM-NAME-S for a name: tried | VM-NAME-S for a name: result changed | VM-NAME-S for a name: made right |
+| ------------------------------ | ---------------- | ------------------------- | --------------------- | --------------------------- | ------------------------------------ | -------------------------------- |
+| A dozen lines of our own       | 170              | 0                         | 0                     | 0                           | 0                                    | 0                                |
+| transaction-sms-parser         | 170              | 0                         | 0                     | 0                           | 0                                    | 0                                |
+| omoi-sms-parser                | 170              | 0                         | 0                     | 0                           | 0                                    | 0                                |
+| indian-bank-sms-parser         | 170              | 0                         | 0                     | 0                           | 0                                    | 0                                |
+| smsledger (repository version) | 170              | 0                         | 0                     | 0                           | 0                                    | 0                                |
+| PennyWise                      | 170              | 4                         | 1                     | 0                           | 0                                    | 0                                |
+| txnparse                       | 170              | 0                         | 0                     | 0                           | 0                                    | 0                                |
+| altslate small                 | 170              | 0                         | 0                     | 0                           | 0                                    | 0                                |
+| altslate small, shrunk by us   | 170              | 0                         | 0                     | 0                           | 0                                    | 0                                |
+| IndicFin-Edge v2               | 170              | 0                         | 0                     | 0                           | 0                                    | 0                                |
 
 _Labels: written by AI and checked by AI, not by a person._
 
@@ -357,6 +363,8 @@ The checks look at the text and the answer and never change a score. Here an ans
 | txnparse                       | read with its general rules, which its author marks with low confidence | 175, 38 right   | 175, 38 right |
 
 _Labels: written by AI and checked by AI, not by a person._
+
+These have general rules too, and their answers from them aren't marked yet: indian-bank-sms-parser; PennyWise.
 
 ## Messages by other people
 
@@ -428,6 +436,8 @@ The checks look at the text and the answer and never change a score. Here an ans
 
 _Labels: the publisher's. AI, not a person, compared them with our guide, for some sets only in part._
 
+These have general rules too, and their answers from them aren't marked yet: indian-bank-sms-parser; PennyWise.
+
 **`paisaparse-hard`**
 
 | Tool                           | Payments right   | 95% by wording | Read as a payment although nothing was paid | Fields not offered, in payments                                 |
@@ -472,18 +482,18 @@ No tool crashed, or failed by the 2 seconds, on any of these messages that it re
 
 **`payment-corpus`**
 
-| Tool                           | Payments right, with the sender | Read as a payment although nothing was paid, with the sender | All messages right by the published labels, with the sender | Payments right, without it | Read as a payment although nothing was paid, without it | All messages right by the published labels, without it | Fields not offered, in payments                                       | Messages that its own examples informed |
-| ------------------------------ | ------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------- | -------------------------- | ------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------- | --------------------------------------- |
-| A dozen lines of our own       | 33 of 102                       | 15 of 54                                                     | 66 of 156                                                   | 33 of 102                  | 15 of 54                                                | 66 of 156                                              | None                                                                  | 0                                       |
-| transaction-sms-parser         | 21 of 102                       | 30 of 54                                                     | 36 of 156                                                   | 21 of 102                  | 30 of 54                                                | 36 of 156                                              | None                                                                  | 3                                       |
-| omoi-sms-parser                | 0 of 102                        | 3 of 54                                                      | 51 of 156                                                   | 0 of 102                   | 3 of 54                                                 | 51 of 156                                              | amount in 18 of 102, account in 102 of 102, counterparty in 24 of 102 | 141                                     |
-| indian-bank-sms-parser         | 27 of 102                       | 3 of 54                                                      | 72 of 156                                                   | 42 of 102                  | 6 of 54                                                 | 75 of 156                                              | None                                                                  | 0                                       |
-| smsledger (repository version) | 9 of 102                        | 0 of 54                                                      | 63 of 156                                                   | 9 of 102                   | 0 of 54                                                 | 63 of 156                                              | None                                                                  | 0                                       |
-| PennyWise                      | 30 of 102                       | 3 of 54                                                      | 78 of 156                                                   | 45 of 102                  | 12 of 54                                                | 87 of 156                                              | None                                                                  | 72                                      |
-| txnparse                       | 42 of 102                       | 12 of 54                                                     | 72 of 156                                                   | 42 of 102                  | 12 of 54                                                | 72 of 156                                              | None                                                                  | 0                                       |
-| altslate small                 | 77 of 102                       | 9 of 54                                                      | 101 of 156                                                  | 77 of 102                  | 9 of 54                                                 | 101 of 156                                             | None                                                                  | 0                                       |
-| altslate small, shrunk by us   | 64 of 102                       | 6 of 54                                                      | 98 of 156                                                   | 64 of 102                  | 6 of 54                                                 | 98 of 156                                              | None                                                                  | 0                                       |
-| IndicFin-Edge v2               | 30 of 102                       | 10 of 54                                                     | 66 of 156                                                   | 30 of 102                  | 10 of 54                                                | 66 of 156                                              | None                                                                  | 0                                       |
+| Tool                           | Payments right, with the sender | Read as a payment although nothing was paid, with the sender | All messages right by the published labels, with the sender | Fields not offered, in payments, with the sender                      | Payments right, without it | Read as a payment although nothing was paid, without it | All messages right by the published labels, without it | Fields not offered, in payments, without it                           | Messages that its own examples informed |
+| ------------------------------ | ------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------- | --------------------------------------- |
+| A dozen lines of our own       | 33 of 102                       | 15 of 54                                                     | 66 of 156                                                   | None                                                                  | 33 of 102                  | 15 of 54                                                | 66 of 156                                              | None                                                                  | 0                                       |
+| transaction-sms-parser         | 21 of 102                       | 30 of 54                                                     | 36 of 156                                                   | None                                                                  | 21 of 102                  | 30 of 54                                                | 36 of 156                                              | None                                                                  | 3                                       |
+| omoi-sms-parser                | 0 of 102                        | 3 of 54                                                      | 51 of 156                                                   | amount in 12 of 102, account in 102 of 102, counterparty in 18 of 102 | 0 of 102                   | 3 of 54                                                 | 51 of 156                                              | amount in 18 of 102, account in 102 of 102, counterparty in 24 of 102 | 141                                     |
+| indian-bank-sms-parser         | 27 of 102                       | 3 of 54                                                      | 72 of 156                                                   | None                                                                  | 42 of 102                  | 6 of 54                                                 | 75 of 156                                              | None                                                                  | 0                                       |
+| smsledger (repository version) | 9 of 102                        | 0 of 54                                                      | 63 of 156                                                   | None                                                                  | 9 of 102                   | 0 of 54                                                 | 63 of 156                                              | None                                                                  | 0                                       |
+| PennyWise                      | 30 of 102                       | 3 of 54                                                      | 78 of 156                                                   | None                                                                  | 45 of 102                  | 12 of 54                                                | 87 of 156                                              | None                                                                  | 72                                      |
+| txnparse                       | 42 of 102                       | 12 of 54                                                     | 72 of 156                                                   | None                                                                  | 42 of 102                  | 12 of 54                                                | 72 of 156                                              | None                                                                  | 0                                       |
+| altslate small                 | 77 of 102                       | 9 of 54                                                      | 101 of 156                                                  | None                                                                  | 77 of 102                  | 9 of 54                                                 | 101 of 156                                             | None                                                                  | 0                                       |
+| altslate small, shrunk by us   | 64 of 102                       | 6 of 54                                                      | 98 of 156                                                   | None                                                                  | 64 of 102                  | 6 of 54                                                 | 98 of 156                                              | None                                                                  | 0                                       |
+| IndicFin-Edge v2               | 30 of 102                       | 10 of 54                                                     | 66 of 156                                                   | None                                                                  | 30 of 102                  | 10 of 54                                                | 66 of 156                                              | None                                                                  | 0                                       |
 
 _Labels: the publisher's. AI, not a person, compared them with our guide, for some sets only in part._
 
@@ -491,18 +501,18 @@ _Labels: the publisher's. AI, not a person, compared them with our guide, for so
 
 **`payment-corpus`: senders tried in a second form**
 
-| Tool                           | -S for -T: tried | Result changed | Made right | VM-NAME-S for a name: tried | Result changed | Made right |
-| ------------------------------ | ---------------- | -------------- | ---------- | --------------------------- | -------------- | ---------- |
-| A dozen lines of our own       | 0                | 0              | 0          | 153                         | 0              | 0          |
-| transaction-sms-parser         | 0                | 0              | 0          | 153                         | 0              | 0          |
-| omoi-sms-parser                | 0                | 0              | 0          | 153                         | 0              | 0          |
-| indian-bank-sms-parser         | 0                | 0              | 0          | 153                         | 0              | 0          |
-| smsledger (repository version) | 0                | 0              | 0          | 153                         | 0              | 0          |
-| PennyWise                      | 0                | 0              | 0          | 153                         | 9              | 3          |
-| txnparse                       | 0                | 0              | 0          | 153                         | 0              | 0          |
-| altslate small                 | 0                | 0              | 0          | 153                         | 0              | 0          |
-| altslate small, shrunk by us   | 0                | 0              | 0          | 153                         | 0              | 0          |
-| IndicFin-Edge v2               | 0                | 0              | 0          | 153                         | 0              | 0          |
+| Tool                           | -S for -T: tried | -S for -T: result changed | -S for -T: made right | VM-NAME-S for a name: tried | VM-NAME-S for a name: result changed | VM-NAME-S for a name: made right |
+| ------------------------------ | ---------------- | ------------------------- | --------------------- | --------------------------- | ------------------------------------ | -------------------------------- |
+| A dozen lines of our own       | 0                | 0                         | 0                     | 153                         | 0                                    | 0                                |
+| transaction-sms-parser         | 0                | 0                         | 0                     | 153                         | 0                                    | 0                                |
+| omoi-sms-parser                | 0                | 0                         | 0                     | 153                         | 0                                    | 0                                |
+| indian-bank-sms-parser         | 0                | 0                         | 0                     | 153                         | 0                                    | 0                                |
+| smsledger (repository version) | 0                | 0                         | 0                     | 153                         | 0                                    | 0                                |
+| PennyWise                      | 0                | 0                         | 0                     | 153                         | 9                                    | 3                                |
+| txnparse                       | 0                | 0                         | 0                     | 153                         | 0                                    | 0                                |
+| altslate small                 | 0                | 0                         | 0                     | 153                         | 0                                    | 0                                |
+| altslate small, shrunk by us   | 0                | 0                         | 0                     | 153                         | 0                                    | 0                                |
+| IndicFin-Edge v2               | 0                | 0                         | 0                     | 153                         | 0                                    | 0                                |
 
 _Labels: the publisher's. AI, not a person, compared them with our guide, for some sets only in part._
 
@@ -555,6 +565,8 @@ The checks look at the text and the answer and never change a score. Here an ans
 
 _Labels: the publisher's. AI, not a person, compared them with our guide, for some sets only in part._
 
+These have general rules too, and their answers from them aren't marked yet: indian-bank-sms-parser; PennyWise.
+
 **`scam-text`**
 
 | Tool                           | Read as a payment although nothing was paid |
@@ -598,7 +610,38 @@ Measured on GitHub's free 4-core ARM machine (`ubuntu-24.04-arm`, Neoverse-N2, 1
 
 _The middle one of [three jobs](https://github.com/Aman4563/verbatim-sms/actions/runs/51662917568), with the lowest and the highest._
 
+The last column adds up the three jobs, so a message that a tool never answers counts three times.
+
 The Kotlin tools run in a container of their own. Their memory is that of the Java process alone, while the others include all of Node.
+
+## The tools
+
+- **A dozen lines of our own**, version 1, Apache-2.0. Reports: direction, amount, account, counterparty. Code: `87f48ed9`.
+- **[transaction-sms-parser](https://github.com/saurabhgupta050890/transaction-sms-parser)**, version 3.3.3 (9626d168), MIT. Reports: direction, amount, account, counterparty. Code: `2eea0822`.
+- **[omoi-sms-parser](https://github.com/abhirajsinha/omoi-sms-parser)**, version 0.1.0 (7a865eea), MIT. Reports: direction, amount, counterparty. Code: `0f4a924a`.
+- **[indian-bank-sms-parser](https://github.com/harshsingh-io/indian-bank-sms-parser)**, version 0.1.0 (e5363133), MIT. Reports: direction, amount, account, counterparty. Code: `953d5a17`.
+- **[smsledger (repository version)](https://github.com/safwanpp/smsledger)**, version 0.1.0 (4b15e490), MIT. Reports: direction, amount, account, counterparty. Code: `c1e94fbc`.
+- **[PennyWise](https://github.com/sarim2000/pennywiseai-tracker)**, version 0.1.0-SNAPSHOT (158fa6ff), AGPL-3.0. Reports: direction, amount, account, counterparty. Code: `b800ff8e`.
+- **[txnparse](https://github.com/akshar2324/txnparse)**, version 0.2.1 (0f23d666), MIT. Reports: direction, amount, account, counterparty. Code: `b800ff8e`.
+- **[altslate small](https://huggingface.co/altslate/indian-sms-transaction-parser-small)**, version small (d923e79a), Apache-2.0. Reports: direction, amount, account, counterparty. Code: `728f3cbc`. Its adapter was corrected after the first results were known.
+- **[altslate small, shrunk by us](https://huggingface.co/altslate/indian-sms-transaction-parser-small)**, version small-shrunk (d923e79a), Apache-2.0. Reports: direction, amount, account, counterparty. Code: `077e5c2c`. Its adapter was corrected after the first results were known.
+- **[IndicFin-Edge v2](https://huggingface.co/anish595/indic-fin-edge-v2-onnx)**, version v2 (01ac17b0), no licence stated. Reports: direction, amount, account, counterparty. Code: `14ba4d09`. Its adapter was corrected after the first results were known.
+
+**Code** names the version of the code that a tool was measured with. It is the start of a hash over its adapter and everything else here that decides its answers.
+
+The corrected tools read all messages again, and the figures here are the later ones. The adapters of all other tools are those of the first run. [What was corrected and why, with the earlier figures](../docs/method.md#what-we-changed-after-the-first-results).
+
+To find more such mistakes, AI, not a person, read 20 wrong answers of each tool except our own dozen lines. [What came out](../docs/method.md#which-wrong-answers-we-look-at).
+
+## How this was measured
+
+All tools read the messages in [one job](https://github.com/Aman4563/verbatim-sms/actions/runs/51662917568) on GitHub's free 4-core ARM machine (`ubuntu-24.04-arm`, Neoverse-N2, 16 GB), with the code of [commit `954d50f`](https://github.com/Aman4563/verbatim-sms/tree/954d50ffb89f905b60b25009f3fd8af4c5e302c8). [The rules for that](../docs/method.md#where-the-figures-come-from) were fixed before.
+
+This page is written by `npm run report` from the files beside it. [How the tools are run](../docs/method.md), and [what counts as right](../docs/LABEL_GUIDE.md).
+
+## Missing outcomes
+
+None: every tool has an outcome for every message that it should have read.
 
 ## Our smaller copy of a model
 
@@ -626,25 +669,31 @@ _Labels: written by AI and checked by AI, not by a person. For the messages by o
 
 The copy has no pieces for Tamil letters and reads them byte by byte. Messages that fill all the pieces that a model reads, so that their end may be missing: 0 for the original, 0 for the copy.
 
-## Missing outcomes
+## Is a model of our own needed?
 
-None: every tool has an outcome for every message that it should have read.
+The rule was fixed before any tool ran. It looks at the English and Hinglish messages of the public set, with their sender, and at the tools that report all four fields and need at most 65 MB. If the highest of them reads under 92% right in all four fields, we train a model. Otherwise we don't.
 
-## The tools
+**No answer yet.** The rule needs labels that a person has checked.
 
-- **A dozen lines of our own**, version 1, Apache-2.0. Reports: direction, amount, account, counterparty. Code: `87f48ed9`.
-- **[transaction-sms-parser](https://github.com/saurabhgupta050890/transaction-sms-parser)**, version 3.3.3 (9626d168), MIT. Reports: direction, amount, account, counterparty. Code: `2eea0822`.
-- **[omoi-sms-parser](https://github.com/abhirajsinha/omoi-sms-parser)**, version 0.1.0 (7a865eea), MIT. Reports: direction, amount, counterparty. Code: `0f4a924a`.
-- **[indian-bank-sms-parser](https://github.com/harshsingh-io/indian-bank-sms-parser)**, version 0.1.0 (e5363133), MIT. Reports: direction, amount, account, counterparty. Code: `953d5a17`.
-- **[smsledger (repository version)](https://github.com/safwanpp/smsledger)**, version 0.1.0 (4b15e490), MIT. Reports: direction, amount, account, counterparty. Code: `c1e94fbc`.
-- **[PennyWise](https://github.com/sarim2000/pennywiseai-tracker)**, version 0.1.0-SNAPSHOT (158fa6ff), AGPL-3.0. Reports: direction, amount, account, counterparty. Code: `b800ff8e`.
-- **[txnparse](https://github.com/akshar2324/txnparse)**, version 0.2.1 (0f23d666), MIT. Reports: direction, amount, account, counterparty. Code: `b800ff8e`.
-- **[altslate small](https://huggingface.co/altslate/indian-sms-transaction-parser-small)**, version small (d923e79a), Apache-2.0. Reports: direction, amount, account, counterparty. Code: `728f3cbc`. Its adapter was corrected after the first results were known.
-- **[altslate small, shrunk by us](https://huggingface.co/altslate/indian-sms-transaction-parser-small)**, version small-shrunk (d923e79a), Apache-2.0. Reports: direction, amount, account, counterparty. Code: `077e5c2c`. Its adapter was corrected after the first results were known.
-- **[IndicFin-Edge v2](https://huggingface.co/anish595/indic-fin-edge-v2-onnx)**, version v2 (01ac17b0), no licence stated. Reports: direction, amount, account, counterparty. Code: `14ba4d09`. Its adapter was corrected after the first results were known.
+The share decides, not its interval. No tool can prove 92% on these messages: even one that reads all of them right gets 88.4 to 100.0%.
 
-**Code** names the version of the code that a tool was measured with. It is the start of a hash over its adapter and everything else here that decides its answers.
+**What each tool reads of our messages in English and Hinglish, with the senders as they are and in the better of two forms**
 
-The corrected tools read all messages again, and the figures here are the later ones. The adapters of all other tools are those of the first run. [What was corrected and why, with the earlier figures](../docs/method.md#what-we-changed-after-the-first-results).
+| Tool                           | Senders as they are | The better of two forms | Right only in the second form |
+| ------------------------------ | ------------------- | ----------------------- | ----------------------------- |
+| A dozen lines of our own       | 27.0% (85 of 315)   | 27.0% (85 of 315)       | 0                             |
+| transaction-sms-parser         | 15.2% (48 of 315)   | 15.2% (48 of 315)       | 0                             |
+| omoi-sms-parser                | 29.2% (92 of 315) † | 29.2% (92 of 315) †     | 0                             |
+| indian-bank-sms-parser         | 30.8% (97 of 315)   | 30.8% (97 of 315)       | 0                             |
+| smsledger (repository version) | 30.2% (95 of 315)   | 30.2% (95 of 315)       | 0                             |
+| PennyWise                      | 34.9% (110 of 315)  | 35.2% (111 of 315)      | 1                             |
+| txnparse                       | 32.7% (103 of 315)  | 32.7% (103 of 315)      | 0                             |
+| altslate small                 | 67.9% (214 of 315)  | 67.9% (214 of 315)      | 0                             |
+| altslate small, shrunk by us   | 61.6% (194 of 315)  | 61.6% (194 of 315)      | 0                             |
+| IndicFin-Edge v2               | 35.2% (111 of 315)  | 35.2% (111 of 315)      | 0                             |
 
-To find more such mistakes, AI, not a person, read 20 wrong answers of each tool except our own dozen lines. [What came out](../docs/method.md#which-wrong-answers-we-look-at).
+_Labels: written by AI and checked by AI, not by a person._
+
+Of these 315 messages, 145 have a sender that ends in -T, and a tool may take only -S. So every tool reads them both ways, and the better one counts, here and in all other tables. [Why](../docs/method.md#what-each-tool-gets). If the two columns would give different answers, a person decides.
+
+† The tool never offers one of the four fields, or not for every payment, and no such payment can be right here.

@@ -104,7 +104,8 @@ those files, without any tool.
 
 - **One type of machine for everything:** `ubuntu-24.04-arm`, which GitHub lends to public repositories for free. It has
   4 processors and 16 GB of memory. The JavaScript and Kotlin tools run there too, because the models are compared with
-  them. No figure from another computer is put beside these.
+  them. No figure from another computer is put beside these. Where we [make an exception](#pennywise-without-a-sender),
+  this page says so.
 - **The processor is written down**, because GitHub's machines of this type don't all have the same one. The jobs whose times
   are put together must have the same. **We loosened this rule when the files of the first run came in**, before we had
   looked at any result. Until then the code asked for one processor in all four jobs, and it would have refused that run:
@@ -172,6 +173,7 @@ any of them ran:
   Node with the messages in it, so we also give the same program without a tool. For the Kotlin tools it is the Java
   process alone, whose heap is limited to 64 MB.
 - **We publish the middle one of the three jobs**, with the lowest and the highest. A phone or a page will differ.
+- **Messages without an answer** are added up over the three jobs. So one that a tool never answers counts three times.
 
 ### Which wrong answers we look at
 
@@ -197,20 +199,13 @@ adapters with their authors' code.
 
 - **A name and its payment ID in one answer count as wrong**, as in "NAME (VPA ID)". The label guide accepts either, but not
   both together. **This treats two tools differently.** For one bank PennyWise itself writes "UPI - NAME (ID)", and there our
-  adapter takes the name. With the sender, that gave PennyWise no right answer in our messages. If every tool were treated
-  that way, these would read more of our 315 messages in English and Hinglish right: altslate small 226 instead of 214, our
-  copy 206 instead of 194, txnparse 105 instead of 103, and our own dozen lines 87 instead of 85. The order of the tools
-  would stay the same. The report's lenient figure counts such answers as right.
+  adapter takes the name. With the sender, that gave PennyWise no right answer in our messages. The report's lenient figure
+  counts such answers as right, from every tool.
 - **An amount that begins inside the currency word counts as wrong**, such as "R 877.00" from "INR 877.00", although the
-  number is complete. This concerns 3 of the 644 payments for altslate small and 27 for our copy. 2 and 14 messages would
-  become right.
+  number is complete. This happens to altslate small and, more often, to our copy.
 
-If both counted, altslate small would read 1,806 of all 2,117 messages right and our copy 1,699. The copy would still lose
-5.1 points, and 1 is allowed.
-
-**These counts come from another computer**, an exception to [our rule](#where-the-figures-come-from). The published files
-hold no answers, so we read the messages again on our own computer. There, altslate small, our copy, txnparse and our own
-dozen lines have the same outcome for every message as on GitHub's machine.
+**How much each of them costs can't be said yet.** The published files hold no answers, and they don't mark such a case. The
+next run will, without any text, and the report will then count them.
 
 ## When we would train a model
 
@@ -223,16 +218,21 @@ fields, we train a model. Otherwise we don't.
   rule only decides whether to train one of our own).
 - **The share decides, not its interval.** No tool can prove 92% here: even one that reads everything right gets an
   interval that starts lower.
-- **The sender rule is per message, but both readings are shown.** Beside the share with the rule, the report gives
-  the share with the senders exactly as sent, and, per tool, how many messages the rule rescued and how many of the
-  messages end in `-T`. If the two readings would give different answers, the rule waits for a person to decide.
+- **A sender may be read in two forms, and the better one counts**, [for every tool](#what-each-tool-gets). Beside that share,
+  the report gives the one with the senders as they are, how many messages are right only in the second form, and how many
+  senders end in `-T`. If the two shares would give different answers, a person decides.
 - If the answer hangs on names alone, the report says so.
 
 ## Which banks they know
 
 Of our 30 bank sender names, omoi-sms-parser knows 15, smsledger 4 and indian-bank-sms-parser 3. With a sender, each
 refuses all other banks, as its author intends. So results with the sender mostly show which banks a tool covers,
-and results without it show how well it reads. transaction-sms-parser takes no sender.
+and results without it show how well it reads. For PennyWise that depends on
+[which of its two ways](#pennywise-without-a-sender) is taken. transaction-sms-parser takes no sender.
+
+Only 22 of the 30 banks are in our public messages.
+[The report](../results/report.md#by-language-kind-of-message-and-bank) says how many of them each tool knows, and
+[why some tools score so low](../results/report.md#why-some-of-these-are-so-low).
 
 **smsledger knows wordings, not only banks.** It reads a message only if that follows one of its 50 patterns for four banks,
 and none of our 250 payments does. So it gives no payment for any of our messages, and its share there is that of an answer
@@ -284,7 +284,8 @@ made before any tool saw our messages.
 - **`requireKnownSender`** is `true` with a sender and `false` without one, as the readme asks. With a sender it
   refuses banks that it has no profile for. `false` for all might score better, but the readme warns against it.
 - `ignored` and `unparsed` count as `none`.
-- The general rules stay on, which is the default.
+- The general rules stay on, which is the default. The tool says which answers come from them. Our adapter doesn't pass that
+  on yet, so the report can't count them apart.
 - The counterparty is `payee_raw`, or `vpa` if there is no payee. **Ours:** the readme's example prints only the
   payee.
 
@@ -377,6 +378,8 @@ All choices were made before either tool saw our messages.
   goes straight to the general rules. We compared the two on the
   272 payments in Indian rupees among its samples, without their senders. Looking for the bank gave the same four fields
   as with the sender for 251, and the general rules alone for 85.
+  [On our messages it is the other way round](#pennywise-without-a-sender). The report doesn't count the answers from the
+  general rules apart yet.
 - `INCOME` is `credit`. `EXPENSE`, `CREDIT` (a purchase with a credit card) and `INVESTMENT` are `debit`, as the
   app counts them.
 - `TRANSFER` has no direction of its own. **Ours:** it is `credit` if a card receives it, which is a paid card bill, and
@@ -398,6 +401,24 @@ All choices were made before either tool saw our messages.
   that has reached the card is a `credit`, so these count as wrong. That is a difference of aim, not a mistake in reading.
 - An answer from its general rules, which it marks with low confidence, counts like any other and has a note.
 - The name is `merchant` and the account is `accountTail`.
+
+### PennyWise without a sender
+
+The author's two apps read such a message in two ways. We chose the one of the iPhone app before any tool saw our messages,
+for the reason given above. **On our messages the other one reads more, and of the payments by other people fewer:**
+
+| Right without a sender                   | As we read them | As its Android app does |
+| ---------------------------------------- | --------------- | ----------------------- |
+| Our 315 messages in English and Hinglish | 99              | 115                     |
+| The 220 payments among them              | 24              | 40                      |
+| The 394 payments by other people         | 56              | 51                      |
+
+_Labels: written by AI and checked by AI, not by a person. Those of messages by other people are their publishers'._
+
+- **We don't change the adapter**, because that would be choosing by the result. With a sender, both ways are the same.
+- **The last column isn't from the run**, which is an exception to [our rule](#where-the-figures-come-from).
+  [A test](../tests/docker/pennywise-ways.test.ts) counts it in the same container on another computer. There, the first
+  way gives the same outcome for each of these messages as in the run.
 
 ### Are our invented values fair to them?
 
@@ -468,7 +489,7 @@ time, in a thread of their own and with the same limit of 2 seconds. Loading a m
   the money went: `debit`, `credit` or `none`.
 - It reads the first 192 pieces of a message, as on its card.
 - Values count as the message writes them. If the amount is cut off, as in "Rs 8" for "Rs 899.00" on its card, it stays
-  cut off and counts as wrong. [What two such strict rules cost it](#which-wrong-answers-we-look-at) is counted.
+  cut off and counts as wrong. [Two such strict rules](#which-wrong-answers-we-look-at) cost it right answers.
 - **Ours:** an amount may be written as "Rs 500/-", "ரூ. 500" or "Rs . 500" too. The model marks it in the message, and turning
   it into a number is our part. [Our code refused these three forms at first](#what-we-changed-after-the-first-results).
 

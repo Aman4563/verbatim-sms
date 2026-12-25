@@ -111,6 +111,8 @@ jobs:
           node-version: "26.13.1"
           package-manager-cache: false
       - run: npm ci --ignore-scripts
+      # A test in the container reads these. They are downloaded before the image takes up disk space.
+      - run: npm run outside-sets -- --check
       - run: npm run jvm-image
       - run: npm run test:docker
       - run: npm run tool-examples -- --jvm
