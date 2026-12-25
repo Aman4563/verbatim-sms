@@ -1,0 +1,17 @@
+(version 1)
+; Everything that isn't allowed here is refused: the network (also to this computer itself), the sockets of other
+; programs, the look-up of names, the services of macOS (so no clipboard, no opening of an address), and writing.
+(deny default)
+; Node, and a second Node that it starts for the check. No other program.
+(allow process-fork)
+(allow process-exec (literal (param "NODE")))
+(allow signal (target same-sandbox))
+(allow sysctl-read)
+; Reading is no way out, because there is nowhere to send to.
+(allow file-read*)
+; The one place where anything can be written: the file of counts beside the messages.
+; It can be made as a plain file, not as a link or a folder, and written.
+(allow file-write-create (require-all (literal (param "COUNTS")) (vnode-type REGULAR-FILE)))
+(allow file-write-data (literal (param "COUNTS")))
+; To read one key at a time from the Terminal. Text goes to the Terminal that is already open.
+(allow file-ioctl (literal "/dev/tty") (regex #"^/dev/ttys[0-9]+$"))

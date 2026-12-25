@@ -109,6 +109,11 @@ online yet.
 The page sends the message nowhere. [How that works and how we test it](docs/demo.md#how-a-message-is-kept-in) says which
 ways out we tried, in three browsers, and what stays open.
 
+## Your own messages
+
+On a Mac, [`./try-private`](docs/try-your-own.md) shows what the tools read in your real bank messages and lets you mark
+it. It runs inside a lock that denies the network, and it keeps counts and no message.
+
 ## Messages by other people
 
 Our own messages may miss what others would think of, so the tools also read three sets that other people
@@ -149,7 +154,8 @@ number or an invented name. A tool that trusts only senders it knows gets these 
 
 **Every report will give the results with and without the sender.**
 
-Nobody's real messages are collected, asked for or stored.
+We don't collect, ask for or store anybody's real messages. [The command for your own](docs/try-your-own.md) reads them on your
+Mac and keeps counts there.
 
 ## Licence
 
