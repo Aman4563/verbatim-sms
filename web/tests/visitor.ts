@@ -10,6 +10,8 @@ const LIKE_A_VISITOR: Record<string, LaunchOptions> = {
   chromium: { channel: "chromium" },
   firefox: {
     firefoxUserPrefs: {
+      // Otherwise WebRTC leaves out this computer, and here is where the listeners are.
+      "media.peerconnection.ice.loopback": true,
       "network.dns.disablePrefetch": false,
       "network.http.speculative-parallel-limit": 20,
       "network.prefetch-next": true,

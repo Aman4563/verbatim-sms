@@ -14,17 +14,12 @@ export interface Served {
   close(): void;
 }
 
-export async function serve(
-  { html, headers }: Page,
-  { port = 0, withHeaders = true } = {},
-): Promise<Served> {
+export async function serve({ html, headers }: Page, port = 0): Promise<Served> {
   const asked: string[] = [];
   const server = createServer((request, response) => {
     asked.push(request.url ?? "");
     const { pathname } = new URL(request.url ?? "/", "http://localhost");
-    if (withHeaders) {
-      for (const [name, value] of Object.entries(headers)) response.setHeader(name, value);
-    }
+    for (const [name, value] of Object.entries(headers)) response.setHeader(name, value);
     response.setHeader("Content-Type", "text/html; charset=utf-8");
     response.statusCode = pathname === "/" ? 200 : 404;
     response.end(pathname === "/" ? html : "");
@@ -45,6 +40,6 @@ export async function serve(
 }
 
 if (import.meta.main) {
-  const { url } = await serve(await buildPage(), { port: Number(process.argv[2] ?? 4320) });
+  const { url } = await serve(await buildPage(), Number(process.argv[2] ?? 4320));
   console.log(`page: ${url}`);
 }

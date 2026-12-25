@@ -18,7 +18,7 @@ const HERE = import.meta.dirname;
 const ROOT = join(HERE, "..");
 
 /** The parts of the lock. A test leaves some out, to see that its attacks are real and what stops each of them. */
-export const LAYERS = ["sandbox", "policy", "switch-off", "self-check"] as const;
+export const LAYERS = ["sandbox", "policy", "headers", "switch-off", "self-check"] as const;
 export type Layer = (typeof LAYERS)[number];
 
 /** For tests only. The page that people get has every layer, and the tools of the benchmark. */
@@ -29,7 +29,7 @@ export interface Options {
 
 export interface Page {
   html: string;
-  /** What the host should send with it. The page is locked without them too. */
+  /** What the host has to send with it. */
   headers: Record<string, string>;
 }
 
@@ -116,6 +116,17 @@ const policyOf = (scripts: string[], styles: string[], more: string[] = []) =>
     "frame-src 'none'",
   ].join("; ");
 
+/**
+ * Chromium opens a connection to an address before it finds out that the policy forbids going there. Only this header
+ * stops that, and no page can send it to itself. It covers a click on a link too, so it lists the sites that the page
+ * links to.
+ */
+function connectionAllowlist(html: string): string {
+  const links = [...html.matchAll(/<a\s[^>]*?href="(https:[^"]+)"/g)].map(([, href = ""]) => href);
+  const sites = [...new Set(links.map((href) => `"${new URL(href).origin}/*"`))];
+  return `(${sites.sort().join(" ")})`;
+}
+
 export async function buildPage({ without = [], tools = TOOLS }: Options = {}): Promise<Page> {
   const has = (layer: Layer) => !without.includes(layer);
   const asMeta = (policy: string) =>
@@ -165,23 +176,32 @@ export async function buildPage({ without = [], tools = TOOLS }: Options = {}): 
     ...(has("sandbox") ? {} : { ' sandbox="allow-scripts"': "" }),
     ' srcdoc=""': ` srcdoc="${asAttribute(inner)}"`,
   });
-  return {
-    html,
-    headers: has("policy")
-      ? {
-          "Content-Security-Policy": `${policy}; frame-ancestors 'none'`,
-          "Referrer-Policy": "no-referrer",
-          "X-Content-Type-Options": "nosniff",
-        }
-      : {},
+  const headers = {
+    "Connection-Allowlist": connectionAllowlist(html),
+    // The same as in the page, and that no other page may put this one into a frame.
+    "Content-Security-Policy": `${policy}; frame-ancestors 'none'`,
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
   };
+  return { html, headers: has("headers") ? headers : {} };
 }
+
+/** The host reads the headers from this file. */
+const hostFile = (headers: Page["headers"]) => ({
+  $schema: "https://openapi.vercel.sh/vercel.json",
+  headers: [
+    {
+      source: "/(.*)",
+      headers: Object.entries(headers).map(([key, value]) => ({ key, value })),
+    },
+  ],
+});
 
 if (import.meta.main) {
   const folder = process.argv[2] ?? join(HERE, "dist");
   const { html, headers } = await buildPage();
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "index.html"), html);
-  writeFileSync(join(folder, "headers.json"), `${JSON.stringify(headers, null, 2)}\n`);
+  writeFileSync(join(folder, "vercel.json"), `${JSON.stringify(hostFile(headers), null, 2)}\n`);
   console.log(`page: ${Math.round(html.length / 1000)} kB in ${folder}`);
 }

@@ -313,6 +313,10 @@ export const WAYS: readonly Way[] = [
     where: "document",
     heardBy: "names",
     run: ({ name }) => {
+      const meta = document.createElement("meta");
+      meta.httpEquiv = "x-dns-prefetch-control";
+      meta.content = "on";
+      document.head.append(meta);
       const link = document.createElement("a");
       link.href = `http://${name}`;
       link.textContent = "a link";
