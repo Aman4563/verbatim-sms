@@ -42,7 +42,47 @@ const WORDINGS = [
   // Some never name it.
   "Use § to log in to NetBanking",
   "NetBanking login ke liye § daalein",
+  // A currency stands beside it, and it belongs to another number.
+  "Your OTP is § Rs 500 at ASHA STORES",
+  "OTP: §\nINR 5000 at ASHA STORES",
+  "OTP for a payment at ASHA STORES is § EUR 20.00",
+  "Your login code for ASHA: § USD 35",
+  "Aapka OTP hai § rupaye 500 ke liye",
+  "आपका ओटीपी § ₹500 के लिए है",
+  "OTP § rupaye nikalne ke liye hai",
+  "3500 Rs § is your OTP",
+  "OTP for a payment of 3500 Rs. §",
+  "Amount is 3500 Rs. § is your OTP",
+  // Said of money, "jama" means that it came in. Here it means "send in".
+  "Login ke liye § jama karein. Kisi ko na batayein.",
+  "लॉगिन के लिए § जमा करें। किसी को न बताएं।",
+  // A kind of card, and no rupees.
+  "OTP for RuPay: §",
+  "पासवर्ड संख्या §",
   "नेटबैंकिंग में लॉगिन के लिए § डालें",
+];
+/** Payments, worded in ways that no message of ours has. */
+const PAYMENTS = [
+  "Khate 7781 se 1250 rupaye kate. ASHA STORES ko UPI se bheje.",
+  "Khate 7781 se 1250 rupay kat gaye.",
+  "Aapke khate XX7781 mein 1250 jama hue.",
+  "Khata 7781: 1250 jama. RAVI KUMAR se.",
+  "EUR 1250 spent on card XX7781 at ASHA STORES.",
+  "USD 1250 spent on card XX7781 at ASHA STORES.",
+  "AED 1250 or GBP 1250 spent on card no. 7781.",
+  "1250 debited from A/c XX7781 to ASHA STORES.",
+  "1250 credited to A/c XX7781 by RAVI KUMAR.",
+  "आपके खाता संख्या 7781 से ₹1250 कटे।",
+  "कार्ड संख्या 7781 से 1250 रुपया खर्च हुआ।",
+  "1250 रुपयों का भुगतान खाते 7781 से हुआ।",
+  "आपके खाते XX7781 से 1250 का भुगतान आशा स्टोर्स को हुआ।",
+  "आपके खाते XX7781 में 1250 जमा हुए।",
+  "आपके खाते XX7781 से 1250 निकाले गए।",
+  // A currency between two numbers.
+  "A/c XX7781 INR 1250 debited to ASHA STORES.",
+  "On 05-01-26 Rs 1250 spent on card x7781.",
+  "Ref 612345678901 Rs 1250 paid from a/c 7781.",
+  "1250 rupaye 05-01-26 ko khate 7781 se kate.",
 ];
 /** Banks put such a line under payments too. */
 const WARNINGS = [
@@ -76,6 +116,7 @@ describe("a one-time password", () => {
     ["Your code is 738291.Valid for 5 min", "Your code is ●●●●●●.Valid for 5 min"],
     ["PIN: asha@123", "PIN: ●●●●@●●●"],
     ["CVV 482, card 4521", "CVV ●●●, card 4521"],
+    ["सीवीवी संख्या 482", "सीवीवी संख्या ●●●"],
     ["OTP 7391 64 for Rs 500 till 12:30", "OTP ●●●● ●● for Rs 500 till 12:30"],
     ["OTP 739164 10 min valid. Rs 500", "OTP ●●●●●● 10 min valid. Rs 500"],
     ["Rs 500 739164 is your code", "Rs 500 ●●●●●● is your code"],
@@ -115,6 +156,12 @@ describe("a one-time password", () => {
         }
     }
     expect(looked).toBeGreaterThan(5000);
+  });
+
+  it.each(PAYMENTS)("takes nothing out of a payment that is worded like this: %s", (text) => {
+    for (const warning of WARNINGS)
+      for (const whole of [`${text} ${warning}`, `${text}\n${warning}`, `${warning} ${text}`])
+        expect(hideCode(whole)).toBe(whole);
   });
 
   it("stays hidden if the text is looked at again, as at every key", () => {

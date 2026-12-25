@@ -285,6 +285,10 @@ test("odd messages are read like any other, and stay text", async ({ page, open 
     "0".repeat(1999),
     "\n".repeat(200),
     "Rs.".repeat(600),
+    // Browsers have different engines for our rules. In a bad one, these would take from seconds to forever.
+    `OTP ${"no.".repeat(660)}`,
+    `OTP ${"*".repeat(1990)}`,
+    `Rs 1${" ".repeat(1990)}!`,
     "Rs 9,99,99,99,99,99,99,99,999.99 debited from a/c **** to (((((((((((",
   ]) {
     await demo.read(text);

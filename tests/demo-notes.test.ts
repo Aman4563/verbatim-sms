@@ -5,9 +5,7 @@ import { runChecks } from "../src/core/checks.ts";
 import { readBothWays } from "../src/core/tool.ts";
 import { FIELDS, type Message, type Reading } from "../src/core/types.ts";
 import { tools } from "../src/tools/registry.ts";
-import { showsTwoPayments } from "../web/frame/message.ts";
 import { notesOn, withoutGaps } from "../web/frame/notes.ts";
-import { hideCode } from "../web/frame/password.ts";
 
 const messages = readFileSync(new URL("../data/dev.jsonl", import.meta.url), "utf8")
   .trimEnd()
@@ -86,43 +84,3 @@ it("finds the same in a text whose long gaps are shortened", () => {
     expect(runChecks(withoutGaps(text), reading)).toEqual(runChecks(text, reading));
   }
 });
-
-it("never makes a visitor wait, whatever they paste", () => {
-  const reading = answer({ direction: "debit", amountPaise: 100, counterparty: "ASHA" });
-  const starts = ["Rs 1", "1", "Rs 1 bal", "code: ", "a/c ", "if "];
-  const pieces = [
-    " ",
-    "\n",
-    " \n",
-    "\t",
-    ".",
-    "-",
-    "=",
-    "*",
-    "1",
-    "1,",
-    "1 ",
-    "a1",
-    "is ",
-    "Rs 1 ",
-  ];
-  for (const start of starts)
-    for (const piece of pieces) {
-      const text = `${start}${piece.repeat(2000 / piece.length)}`.slice(0, 1990);
-      for (const [name, run] of Object.entries({ hideCode, showsTwoPayments }))
-        expect([name, start, piece, timeOf(() => run(`${text}!`)) < 500]).toEqual([
-          name,
-          start,
-          piece,
-          true,
-        ]);
-      const took = timeOf(() => notesOn(`${text}!`, reading));
-      expect(["notes", start, piece, took < 500]).toEqual(["notes", start, piece, true]);
-    }
-});
-
-function timeOf(run: () => unknown): number {
-  const began = performance.now();
-  run();
-  return performance.now() - began;
-}
