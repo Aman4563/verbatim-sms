@@ -1,6 +1,6 @@
 // faults.mjs <part> <parts>: plants one fault at a time and names the tests that notice it.
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 
 const TRY = "src/private/try.ts";
 const RUN = "src/private/run.sh";
@@ -31,13 +31,13 @@ const FAULTS = [
 ];
 
 function noticedBy() {
-  const { stdout } = spawnSync("npx", ["vitest", "run", "tests/private.test.ts", "--reporter=json"], {
-    encoding: "utf8",
+  const file = `${process.env.RUNNER_TEMP ?? "/tmp"}/report-${process.pid}.json`;
+  rmSync(file, { force: true });
+  spawnSync("npx", ["vitest", "run", "tests/private.test.ts", "--reporter=json", `--outputFile=${file}`], {
+    stdio: "ignore",
     timeout: 400_000,
-    maxBuffer: 50_000_000,
   });
-  const report = JSON.parse(stdout.slice(stdout.indexOf('{"')));
-  const all = report.testResults.flatMap((file) => file.assertionResults);
+  const all = JSON.parse(readFileSync(file, "utf8")).testResults.flatMap((one) => one.assertionResults);
   return { total: all.length, failed: all.filter((one) => one.status === "failed").map((one) => one.title) };
 }
 
