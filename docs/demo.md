@@ -150,6 +150,10 @@ the same ones. The hashes in them change with every change of the page, so both 
 can't set headers, such as GitHub Pages, leaves open what only they can close, and there the box says so. The page has to come
 over HTTPS, because browsers ignore `Cross-Origin-Opener-Policy` otherwise.
 
+That header has a price. With it, WebKit now and then doesn't arrive at a page: the old one stays, and a second try usually
+works ([bug 327297](https://bugs.webkit.org/show_bug.cgi?id=327297)). In our tests, on Linux, that happened once in more than
+a thousand times. We don't know whether Safari does it too.
+
 `Connection-Allowlist` also covers links that somebody clicks on, so it lists the sites that the page links to.
 
 ## Try it

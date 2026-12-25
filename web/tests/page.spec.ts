@@ -10,7 +10,7 @@ import { tools } from "../../src/tools/registry.ts";
 import { CLOSED_SINCE } from "../chromium.ts";
 import { agreementOn } from "../frame/agree.ts";
 import { pickSamples } from "../samples.ts";
-import { type Case, type Demo, expect, test } from "./open.ts";
+import { type Case, type Demo, expect, goTo, test } from "./open.ts";
 
 const ROOT = new URL("../../", import.meta.url);
 const linesOf = <Row>(path: string): Row[] =>
@@ -468,7 +468,7 @@ test("the box says so if a way out of it is open, and why", async ({
           },
     );
     const page = await context.newPage();
-    await page.goto(url);
+    await goTo(page, url);
     await expect(page.locator("html[data-ready]")).toHaveCount(1, { timeout: 15_000 });
     const line = await page.frameLocator("iframe").locator(".lock").innerText();
     await context.close();

@@ -10,7 +10,7 @@ import { type Served, serve } from "../serve.ts";
 import { tryEverything } from "./everything.ts";
 import type { Order } from "./hostile.ts";
 import { listen, listenForNames, ZONE } from "./listen.ts";
-import { type Case, serveCase } from "./open.ts";
+import { arrive, type Case, goTo, serveCase } from "./open.ts";
 import { expect, test } from "./visitor.ts";
 import { type Target, WAYS, type Way } from "./ways.ts";
 
@@ -131,7 +131,7 @@ async function open(
   const served = await serveCase(options);
   const page = await visitor.newPage();
   await before(page);
-  await page.goto(served.url);
+  await goTo(page, served.url);
   const frame = await enter(page.mainFrame(), served);
   const close = async () => {
     await page.close();
@@ -157,32 +157,38 @@ async function openBySite(
   visitor: BrowserContext,
   options: Case,
   how: "opener" | "framer",
+  timeout: number,
 ): Promise<Opened | null> {
   const served = await serveCase(options);
   const site = await serve({ html: otherSite(how, served.url), headers: {} });
   const first = await visitor.newPage();
+  const pages = [first];
   const close = async () => {
-    await first.close();
+    for (const page of pages) await page.close();
     served.close();
     site.close();
   };
-  // By another name of this computer. For the browser that is another site.
-  await first.goto(site.url.replace("127.0.0.1", "localhost"));
-  if (how === "framer") {
-    const [outer] = first.mainFrame().childFrames();
+  try {
+    // By another name of this computer. For the browser that is another site.
+    await first.goto(site.url.replace("127.0.0.1", "localhost"), { timeout });
+    let outer = first.mainFrame().childFrames()[0];
+    if (how === "opener") {
+      const isOpened = first.waitForEvent("popup", { timeout });
+      const [page] = await Promise.all([isOpened, first.click("button")]);
+      pages.push(page);
+      outer = page.mainFrame();
+      await outer.locator("html[data-ready]").waitFor({ state: "attached", timeout });
+    }
     if (outer === undefined || outer.childFrames().length === 0) {
       await close();
       return null;
     }
-    return { page: first, frame: await enter(outer, served), served, told: site.asked, close };
-  }
-  const [page] = await Promise.all([first.waitForEvent("popup"), first.click("button")]);
-  const frame = await enter(page.mainFrame(), served);
-  const closeBoth = async () => {
-    await page.close();
+    const frame = await enter(outer, served);
+    return { page: outer.page(), frame, served, told: site.asked, close };
+  } catch (error) {
     await close();
-  };
-  return { page, frame, served, told: site.asked, close: closeBoth };
+    throw error;
+  }
 }
 
 let count = 0;
@@ -240,7 +246,7 @@ async function tryTogether(visitor: BrowserContext, ways: Way[], options: Case):
   const [by] = ways.map(({ heardBy }) => heardBy);
   const opened =
     by === "opener" || by === "framer"
-      ? await openBySite(visitor, bare, by)
+      ? await arrive((timeout) => openBySite(visitor, bare, by, timeout))
       : await open(visitor, bare);
   const said: Result["said"] = {};
   if (opened === null) {
@@ -596,7 +602,7 @@ test.describe("if a part of the lock is lost on the way", () => {
     test(`without ${name} the page takes no message`, async ({ visitor }) => {
       const served = await serve(await buildPage({ without }));
       const page = await visitor.newPage();
-      await page.goto(served.url);
+      await goTo(page, served.url);
       await expectNoMessage(page, why);
       await page.close();
       served.close();
@@ -609,7 +615,7 @@ test.describe("if a part of the lock is lost on the way", () => {
     });
     const served = await serve(await buildPage({ tools: [], first }));
     const page = await visitor.newPage();
-    await page.goto(served.url);
+    await goTo(page, served.url);
     await expectNoMessage(page, "this browser keeps fetch");
     await page.close();
     served.close();

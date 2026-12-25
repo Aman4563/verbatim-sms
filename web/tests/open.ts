@@ -65,6 +65,23 @@ function build(options: Options): Promise<Built> {
   return page;
 }
 
+/**
+ * Open the page, and in WebKit once more if it doesn't arrive. Our opener header makes a browser change its process on the
+ * way, and there WebKit now and then gets stuck: https://bugs.webkit.org/show_bug.cgi?id=327297. Only the way to the page
+ * may be tried again, and never anything that a test checks. A way out that works only sometimes is one too.
+ */
+export async function arrive<Value>(go: (timeout: number) => Promise<Value>): Promise<Value> {
+  const SOON = 10_000;
+  const LATE = 30_000;
+  if (base.info().project.name !== "webkit") return go(LATE);
+  return go(SOON).catch((error: Error) => {
+    console.log(`WebKit didn't arrive, once more: ${error.message.split("\n")[0]}`);
+    return go(LATE);
+  });
+}
+
+export const goTo = (page: Page, url: string) => arrive((timeout) => page.goto(url, { timeout }));
+
 /** How the page is built and sent. */
 export interface Case extends Options {
   /** A header that gets lost on the way. */
@@ -83,7 +100,7 @@ export const test = base.extend<{ open: (options?: Case) => Promise<Demo> }>({
     await use(async (options = {}) => {
       const served = await serveCase(options);
       servers.push(served);
-      await page.goto(served.url);
+      await goTo(page, served.url);
       await expect(page.locator("html")).toHaveAttribute("data-ready", /.*/, { timeout: 15_000 });
       const demo = new Demo(page, served);
       await demo.settled();
