@@ -37,6 +37,8 @@ const HARMLESS = new Set([
   "x-vercel-error",
   "x-vercel-id",
 ]);
+/** Packing that every browser undoes by itself. Other kinds need a file that the server picks. */
+const PACKINGS = new Set(["br", "gzip", "zstd"]);
 
 interface Answer {
   status: number;
@@ -87,7 +89,8 @@ export function headerFaults(headers: [string, string][], page: Page): string[] 
     if (wanted.has(name)) continue;
     // Anybody may read a public page. With another value, the header would name a site that is trusted.
     const isOpen = name === "access-control-allow-origin" && value !== "*";
-    if (!HARMLESS.has(name) || isOpen) faults.push(`the host added ${name}`);
+    const isPacked = name === "content-encoding" && PACKINGS.has(value);
+    if (!(HARMLESS.has(name) || isPacked) || isOpen) faults.push(`the host added ${name}`);
   }
   return faults;
 }

@@ -2,7 +2,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, test } from "vitest";
-import { checkSite } from "../web/check-site.ts";
+import { checkSite, headerFaults } from "../web/check-site.ts";
 
 const PAGE = {
   html: "<!doctype html><title>Page</title><script>1</script>",
@@ -71,6 +71,28 @@ describe("a host that sends what is built", () => {
     expect(problems).toEqual([]);
     expect(added).toContain("server: a host");
     expect(added).toContain("access-control-allow-origin: *");
+  });
+});
+
+describe("packing for the way", () => {
+  const sent = (coding: string) =>
+    headerFaults(
+      [
+        ...Object.entries(PAGE.headers).map(
+          ([name, value]) => [name.toLowerCase(), value] as [string, string],
+        ),
+        ["content-encoding", coding],
+      ],
+      PAGE,
+    );
+
+  // A browser asks for it, and unpacks before it reads. The bytes are compared after that.
+  test.each(["br", "gzip", "zstd"])("%s changes nothing", (coding) => {
+    expect(sent(coding)).toEqual([]);
+  });
+
+  test("another kind, which needs a file of its own to unpack, is looked at first", () => {
+    expect(sent("dcb")).toEqual(["the host added content-encoding"]);
   });
 });
 
