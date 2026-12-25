@@ -58,7 +58,9 @@ wording, so leave such messages out.** [`web/frame/password.ts`](../web/frame/pa
 OTP, password or PIN, in Hindi and Hinglish too, and hides the digits near them, also if spaces, hyphens, stars or letters
 stand in between. It rather hides too much: in a message that speaks of a password, every longer number goes that isn't
 clearly something else. What only may be an amount, such as "1250 debited", stays if its own sentence doesn't speak of a
-password. The amount and the account of a payment have to stay readable, and a test checks that on all public messages.
+password. And if a sentence names a password but has no other number for it, the one after "is" or a colon goes, even if it
+looks like an account, as in "Code to verify your account: 738291". The amount and the account of a payment have to stay
+readable, and a test checks that on all public messages.
 
 ## Ways out, and what stops them
 

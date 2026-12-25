@@ -67,6 +67,11 @@ const WORDINGS = [
   "§ rupaye is your OTP",
   "Your code for ASHA is § rupaye",
   "§ EUR 20.00 is your OTP",
+  // The word before it would make any other number an account, a card, a limit or a phone number.
+  "Use this code to verify your account: §",
+  "OTP to activate your new debit card: §",
+  "OTP to increase your credit card limit is §",
+  "OTP to link your mobile number: §",
   // Not every full stop ends a sentence.
   "OTP for card no. 4521 is § debited",
   "Your code for a/c no. XX4521 is § rupaye",
@@ -152,8 +157,26 @@ describe("a one-time password", () => {
       "OTP for card 4521 at a shop on 05-01-26 is ●●●●●●",
     ],
     ["OTP for txn of 2000 at ASHA is 482913", "OTP for txn of 2000 at ASHA is ●●●●●●"],
+    // The sentence has its password, so the other number isn't one.
+    ["482913 is the OTP for a/c no: 4521", "●●●●●● is the OTP for a/c no: 4521"],
+    ["OTP for card no: 4521 is 482913", "OTP for card no: 4521 is ●●●●●●"],
   ])("goes, and what stands around it stays: %s", (text, wanted) => {
     expect(hideCode(text)).toBe(wanted);
+  });
+
+  it.each([
+    "A/c no: 4521 is safe if you never share your OTP",
+    "Log in to see what your a/c no: 4521 got",
+    "OTP verified on: 05-01-26",
+    "OTP verified for the card ending: XX4521",
+    "OTP verified for a payment, ref no: 612345678901",
+    "OTP verified for a payment, amount: 1,250",
+    "OTP verified for a payment, amount: 1250.00",
+    "OTP verified for a payment, amount: Rs1250",
+    "OTP verified for a payment, amount: 1250 Rs",
+    "PIN changed, helpline: 1800 123 4567",
+  ])("isn't seen in a number that is clearly something else: %s", (text) => {
+    expect(hideCode(text)).toBe(text);
   });
 
   it("is hidden in every message of ours that has one, and nothing else is hidden in any", () => {
