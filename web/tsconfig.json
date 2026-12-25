@@ -1,6 +1,6 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": { "lib": ["es2025", "dom", "dom.iterable"] },
-  "include": [".", "../tests/demo-page.test.ts"],
+  "include": [".", "../tests/demo-page.test.ts", "../tests/check-site.test.ts"],
   "exclude": []
 }

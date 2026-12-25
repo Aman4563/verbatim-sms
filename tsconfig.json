@@ -25,5 +25,10 @@
     "vitest.docker.config.ts",
     "playwright.config.ts"
   ],
-  "exclude": ["src/check/page", "tests/demo-page.test.ts", "node_modules"]
+  "exclude": [
+    "src/check/page",
+    "tests/demo-page.test.ts",
+    "tests/check-site.test.ts",
+    "node_modules"
+  ]
 }

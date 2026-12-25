@@ -159,6 +159,18 @@ over HTTPS, because browsers ignore `Cross-Origin-Opener-Policy` otherwise.
 
 `Connection-Allowlist` also covers links that somebody clicks on, so it lists the sites that the page links to.
 
+## Is a hosted copy this page?
+
+`npm run check-site <address>` builds the page from your checkout and asks the address for it. It says whether the same bytes
+arrive at `/` and at `/index.html`, whether each of the five headers arrives once and unchanged, also where nothing is found,
+whether `http://` leads to `https://`, and what else the server sends. Any header that could change what the page does counts
+as a fault. A copy of an older or newer page fails too, so check out the commit that was published.
+
+The check asks as a program does, and a server could answer a browser differently.
+`SITE_URL=<address> npx playwright test live` looks at the same in a browser. It also reads a message there, watches that
+nothing is asked of another address, and tries the ways out that only a header closes. Then it takes that header away, to see
+that the way does get out from there.
+
 ## Try it
 
 - `npm run page` serves the page on your own computer, with its headers.
