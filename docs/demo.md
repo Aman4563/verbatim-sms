@@ -42,11 +42,11 @@ it is done. We treat the tools as if they were hostile. They aren't, but they ar
 | Lock                        | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **One file**                | Scripts, styles, typefaces and tools stand in the page itself. So its rules can name no address at all, not even the page's own, where a server could read what is asked.                                                                                                                                                                                                                                                                                 |
-| **Sandbox**                 | The box is a frame with `sandbox="allow-scripts"` and nothing else. It has no origin, no storage, no forms and no new windows, and it can't move the page around it.                                                                                                                                                                                                                                                                                      |
+| **Sandbox**                 | The box is a frame with `sandbox="allow-scripts"` and nothing else. It has no origin, no storage, no forms and no new windows, and it can't load another page into the tab.                                                                                                                                                                                                                                                                               |
 | **Policy**                  | It begins with `default-src 'none'`. Only the page's own scripts and styles may run, each named by its hash.                                                                                                                                                                                                                                                                                                                                              |
 | **Outer page**              | [It takes two things from the frame](../web/page/main.ts): the word "ready", and a height. Otherwise a message could leave through it. Its own policy lets it send nothing either.                                                                                                                                                                                                                                                                        |
 | **A worker for each tool**  | [Before the code of a tool runs](../web/tool/start.ts), everything is taken away that isn't plain JavaScript. The tool gets a sender and a text and can only answer. If it takes over 2 seconds, it is stopped.                                                                                                                                                                                                                                           |
-| **Switched off in the box** | [What no policy covers](../web/frame/lock.ts): WebRTC, voices that are computed on a server, and what makes a new element out of a name, a text or a class. Browsers connect to some elements before anybody clicks. Whatever has HTML in its name goes too, wherever it is, because browsers get new functions for that.                                                                                                                                 |
+| **Switched off in the box** | [What no policy covers](../web/frame/lock.ts): WebRTC, the history of the tab, voices that are computed on a server, and what makes a new element out of a name, a text or a class. Browsers connect to some elements before anybody clicks. Whatever has HTML in its name goes too, wherever it is, because browsers get new functions for that.                                                                                                         |
 | **Headers**                 | Lines that the server sends along with the page. A site that opened the page could hear the box if `Cross-Origin-Opener-Policy` didn't cut the two apart. So could one that shows the page in a frame, but the policy also comes as the header `Content-Security-Policy`, and there it says `frame-ancestors 'none'`. Chromium connects to an address before it checks whether the policy allows to go there, and only `Connection-Allowlist` stops that. |
 | **Check at the start**      | If the sandbox or the policy got lost on the way, or the browser won't let go of something, the box takes no message and says why. If the policy didn't come as a header, it says that a way out is open. It looks for this header alone, so it doesn't notice if only another one is missing. To see its policies it tries what they forbid, and some browsers write that into their console.                                                            |
 
@@ -64,22 +64,24 @@ readable, and a test checks that on all public messages.
 
 ## Ways out, and what stops them
 
-The box is built to have no way out. [`web/tests/ways.ts`](../web/tests/ways.ts) holds 63 ways to get something out of a
+The box is built to have no way out. [`web/tests/ways.ts`](../web/tests/ways.ts) holds 64 ways to get something out of a
 page. We know of none that still gets a message out. But we have missed some before, such as a link that is made from a class
-of one's own in Firefox, or a word to a site that opened the page.
+of one's own in Firefox, or a word to a site that opened the page. The last one was the history of the tab: Firefox and
+WebKit let the box send the whole tab back, and the site before could read a number from how far it went, so `history` is now
+switched off in the box.
 
-For each way, somebody on the same computer listens: for a connection, a request, a packet, the look-up of a name, or a word
-to another site. The same ways are tried on a page without the locks, and there they have to get out. Otherwise "nothing
-arrived" might only mean that an attack doesn't work. 62 of them can be tried in the box, and 13 where a tool runs, by a
-hostile tool.
+For each way, somebody on the same computer listens: for a connection, a request, a packet, the look-up of a name, a word to
+another site, or a tab that comes back to one. The same ways are tried on a page without the locks, and there they have to
+get out. Otherwise "nothing arrived" might only mean that an attack doesn't work. 63 of them can be tried in the box, and 13
+where a tool runs, by a hostile tool.
 
 So many of them get out in Chromium 161, Firefox 162 and WebKit 27.2, as Playwright builds them for Linux. That WebKit isn't
 Safari, and the page wasn't tested in Safari.
 
 | In force                                       | Chromium | Firefox | WebKit |
 | ---------------------------------------------- | -------- | ------- | ------ |
-| No lock                                        | 61       | 57      | 53     |
-| Sandbox and policy                             | 18       | 10      | 9      |
+| No lock                                        | 62       | 58      | 54     |
+| Sandbox and policy                             | 18       | 11      | 10     |
 | And what is switched off in the box            | 5        | 3       | 3      |
 | And the headers: the page as it should be sent | 0        | 0       | 0      |
 | From a tool's place, no lock                   | 13       | 13      | 11     |
@@ -116,15 +118,16 @@ those that get nothing out of this browser even without a lock.
 | word to a site that opened the page                     | a header     | a header     | a header     |
 | answer to a site that opened the page and calls the box | a header     | a header     | a header     |
 | word to a site that shows the page in a frame           | a header     | a header     | a header     |
+| way back to the site before                             |              | switched off | switched off |
 
 **A list is never complete, because browsers get new ways all the time.** So [a search](../web/tests/everything.ts) looks for
 others. It calls the functions and sets the properties that a script in the box can reach, each with an address of its own.
 That makes 80,000 to 300,000 tries, depending on the browser. Without the locks it hears from `innerHTML`, `fetch` and many
 others. With them it hears nothing, and nothing makes an element of a new kind.
 
-**The search can miss a way too.** It leaves out what moves the frame, such as `location`, and the windows around it, such
-as `top`. The list has those ways, and some of them only a header stops. It also leaves out the history of the tab and what
-asks a person something. It can only guess what a function wants to be given, and it tries one step at a time.
+**The search can miss a way too.** It leaves out what moves the frame or the tab, such as `location` and `history`, and the
+windows around it, such as `top`. The list has those ways, and some of them only a header stops. It also leaves out what asks
+a person something. It can only guess what a function wants to be given, and it tries one step at a time.
 
 ## What stays open
 
@@ -133,9 +136,10 @@ asks a person something. It can only guess what a function wants to be given, an
   could speak to a site that opened the page or shows it in a frame. Only our own code runs there, and it does neither. A tool
   can't. The box says so itself: it knows the version, and it sees whether the policy from the headers came. If a host loses
   nothing but `Connection-Allowlist` or `Cross-Origin-Opener-Policy`, the box doesn't notice.
-- **Faint signals.** The code of the box can add entries to the history of the tab, and the next site in the same tab can
-  count them. Browsers keep 50 or 64, so this holds a small number, but no message. `location.hash` can't be taken away from
-  a page, so this stays open. We haven't tried whether the box can give a signal by how busy it keeps the computer.
+- **Faint signals.** The code of the box can still add entries to the history of the tab, because `location.hash` can't be
+  taken away from a page. Other sites in the same tab can count them: the next one, and the one before if somebody goes back
+  to it. In our tests Chromium and Firefox kept 50 entries and WebKit 100, so this holds a small number, but no message. We
+  haven't tried whether the box can give a signal by how busy it keeps the computer.
 - **Extensions and keyboards.** An extension of the browser or a keyboard app can read what is typed, here as on every page.
   Some keyboards also keep what was copied.
 - **Apps with a browser of their own.** Some apps show a website inside of themselves, and there they can read along.

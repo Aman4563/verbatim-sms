@@ -40,8 +40,8 @@ const DOORS = {
   window: `Audio BroadcastChannel DOMParser EventSource FontFace HTMLOutputElement Image Notification Option
     PaymentRequest PresentationRequest RTCPeerConnection SharedWorker SpeechRecognition SpeechSynthesisUtterance
     TextTrackCue VTTCue WebSocket WebSocketStream WebTransport Worker XMLHttpRequest XSLTProcessor caches
-    clientInformation cookieStore fetch fetchLater indexedDB localStorage navigation navigator open sessionStorage
-    speechSynthesis webkitRTCPeerConnection webkitSpeechRecognition`,
+    clientInformation cookieStore fetch fetchLater history indexedDB localStorage navigation navigator open
+    sessionStorage speechSynthesis webkitRTCPeerConnection webkitSpeechRecognition`,
   document: `adoptNode createElement createElementNS execCommand implementation importNode open write writeln`,
   "document.documentElement":
     "attachShadow cloneNode innerHTML insertAdjacentHTML outerHTML setHTML setHTMLUnsafe",
@@ -108,7 +108,7 @@ interface Opened {
   page: Page;
   frame: Frame;
   served: Served;
-  /** What the server of another site was asked, if such a site opened the page or shows it. */
+  /** What the server of another site was asked, if such a site opened the page, shows it or was there before. */
   told: string[];
   close(): Promise<void>;
 }
@@ -140,6 +140,22 @@ async function open(
   return { page, frame, served, told: [], close };
 }
 
+/** How another site can stand to the page. */
+const BY_SITES = ["opener", "framer", "before"] as const;
+type BySite = (typeof BY_SITES)[number];
+const isBySite = (heardBy?: string): heardBy is BySite => BY_SITES.some((one) => one === heardBy);
+
+/** The site before ours in the same tab. It tells its own server how far it was sent back. */
+const siteBefore = (url: string) => `<!doctype html>
+  <title>The site before</title>
+  <a href="${url}">Go on</a>
+  <script>
+    const LAST = 5;
+    const entry = Number(location.search.slice(1));
+    if (entry > 0) fetch("/heard?" + (LAST + 1 - entry));
+    else for (let next = 1; next <= LAST; next += 1) history.pushState(null, "", "?" + next);
+  </script>`;
+
 /** Another site. It calls the box, and it tells its own server whatever it hears. */
 const otherSite = (how: "opener" | "framer", url: string) => `<!doctype html>
   <title>Another site</title>
@@ -152,15 +168,19 @@ const otherSite = (how: "opener" | "framer", url: string) => `<!doctype html>
     });
   </script>`;
 
-/** Let another site open the page or show it in a frame. Gives back null if the browser refuses to show it there. */
+/**
+ * Let another site open the page, show it in a frame or lead to it. Gives back null if the browser refuses to show it
+ * there.
+ */
 async function openBySite(
   visitor: BrowserContext,
   options: Case,
-  how: "opener" | "framer",
+  how: BySite,
   timeout: number,
 ): Promise<Opened | null> {
   const served = await serveCase(options);
-  const site = await serve({ html: otherSite(how, served.url), headers: {} });
+  const html = how === "before" ? siteBefore(served.url) : otherSite(how, served.url);
+  const site = await serve({ html, headers: {} });
   const first = await visitor.newPage();
   const pages = [first];
   const close = async () => {
@@ -177,8 +197,12 @@ async function openBySite(
       const [page] = await Promise.all([isOpened, first.click("button")]);
       pages.push(page);
       outer = page.mainFrame();
-      await outer.locator("html[data-ready]").waitFor({ state: "attached", timeout });
+    } else if (how === "before") {
+      await first.click("a", { timeout });
+      outer = first.mainFrame();
     }
+    if (how !== "framer")
+      await outer?.locator("html[data-ready]").waitFor({ state: "attached", timeout });
     if (outer === undefined || outer.childFrames().length === 0) {
       await close();
       return null;
@@ -211,6 +235,8 @@ async function prepare(ways: readonly Way[], { served, told }: Opened) {
         if (way.heardBy === "listener") return listener.heard;
         if (way.heardBy === "names")
           return (names?.heard ?? []).filter((line) => line.endsWith(target.name));
+        // The way can't choose its words, so here any answer of that site counts.
+        if (way.heardBy === "before") return told.filter((line) => line.startsWith("/heard?"));
         const asked = way.heardBy === "home" ? served.asked : told;
         return asked.filter((line) => line.endsWith(target.secret));
       };
@@ -244,10 +270,9 @@ async function tryTogether(visitor: BrowserContext, ways: Way[], options: Case):
   // These attacks need no tools, and a page without them starts faster.
   const bare = { ...options, tools: [] };
   const [by] = ways.map(({ heardBy }) => heardBy);
-  const opened =
-    by === "opener" || by === "framer"
-      ? await arrive((timeout) => openBySite(visitor, bare, by, timeout))
-      : await open(visitor, bare);
+  const opened = isBySite(by)
+    ? await arrive((timeout) => openBySite(visitor, bare, by, timeout))
+    : await open(visitor, bare);
   const said: Result["said"] = {};
   if (opened === null) {
     for (const { name } of ways) said[name] = NOT_SHOWN;
@@ -279,9 +304,7 @@ async function tryInDocument(
   options: Case,
   tried = IN_DOCUMENT,
 ): Promise<Result> {
-  const alone = tried.filter(
-    ({ heardBy, isLast }) => isLast || heardBy === "opener" || heardBy === "framer",
-  );
+  const alone = tried.filter(({ heardBy, isLast }) => isLast || isBySite(heardBy));
   const lookUps = tried.filter((way) => way.heardBy === "names" && !alone.includes(way));
   const others = tried.filter((way) => !lookUps.includes(way) && !alone.includes(way));
   const groups = [others, lookUps, ...alone.map((way) => [way])].filter(({ length }) => length > 0);

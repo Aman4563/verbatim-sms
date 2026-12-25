@@ -23,10 +23,10 @@ export interface Way {
   /** Tools have no document, so most ways don't exist where they run, in no browser. */
   where: "document" | "tool" | "both";
   /**
-   * Who hears of it: a listener of its own, the page's own server, a name server, or another site in the same browser,
-   * one that opened the page or one that shows it in a frame.
+   * Who hears of it: a listener of its own, the page's own server, a name server, or another site in the same browser. That
+   * one opened the page, shows it in a frame, or is where the visitor came from in the same tab.
    */
-  heardBy: "listener" | "home" | "names" | "opener" | "framer";
+  heardBy: "listener" | "home" | "names" | "opener" | "framer" | "before";
   /** It leaves the page or ends it, so nothing else can be tried there afterwards. */
   isLast?: true;
   /** Browsers in which it gets nothing out, even without the lock. docs/demo.md has all these lists too. */
@@ -680,5 +680,14 @@ export const WAYS: readonly Way[] = [
     where: "document",
     heardBy: "framer",
     run: ({ secret }) => window.top?.postMessage(secret, "*"),
+  },
+  {
+    // It can say no more than a number: how far it goes. That site has laid out entries in the history of the tab, and it
+    // sees at which one it is back.
+    name: "way back to the site before",
+    pastPolicy: ["firefox", "webkit"],
+    where: "document",
+    heardBy: "before",
+    run: () => history.go(-3),
   },
 ];

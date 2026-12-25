@@ -7,11 +7,13 @@ type Door = [where: object, names: string];
 
 /** Doors to the outside, by where they are found. Whatever the page itself needs is kept elsewhere before they go. */
 const DOORS: Door[] = [
+  // `history` is among them because Firefox and WebKit let a frame send the whole tab back, even out of a sandbox. The site
+  // that the visitor came from could see how far.
   [
     globalThis,
     `BroadcastChannel EventSource FontFace RTCPeerConnection SharedWorker WebSocket WebSocketStream WebTransport Worker
-    XMLHttpRequest caches clientInformation cookieStore fetch fetchLater indexedDB localStorage navigation navigator
-    open sessionStorage webkitRTCPeerConnection`,
+    XMLHttpRequest caches clientInformation cookieStore fetch fetchLater history indexedDB localStorage navigation
+    navigator open sessionStorage webkitRTCPeerConnection`,
   ],
   // Some of these work on a server of the browser's maker, such as a voice that reads a text out.
   [
