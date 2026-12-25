@@ -1,0 +1,49 @@
+name: Site
+
+# Once a day: does the public copy of the page still send what is in main, with its five headers?
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      # A repository variable. Until it is set there is no site to check.
+      SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - if: env.SITE_URL == ''
+        run: echo "::notice::Skipped, because the repository variable SITE_URL is not set."
+      - if: env.SITE_URL != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: env.SITE_URL != ''
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.13.1"
+          package-manager-cache: false
+      - if: env.SITE_URL != ''
+        run: npm ci --ignore-scripts
+      - if: env.SITE_URL != ''
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      # As in the checks of every change: a name that is looked up can carry a message, so this computer asks a name server
+      # that the test starts.
+      - if: env.SITE_URL != ''
+        run: |
+          sudo sysctl -w net.ipv4.ip_unprivileged_port_start=53
+          sudo rm /etc/resolv.conf
+          printf 'nameserver 127.0.0.1\nnameserver 127.0.0.53\n' | sudo tee /etc/resolv.conf
+      - if: env.SITE_URL != ''
+        run: npx playwright test live --project=${{ matrix.browser }}
+        env:
+          NAME_SERVER: ours

@@ -113,6 +113,15 @@ jobs:
       - run: npx playwright test --project=${{ matrix.browser }}
         env:
           NAME_SERVER: ours
+      # The tests of a hosted copy, here against the page as this computer serves it, so that they don't run for the first
+      # time on the day it is published.
+      - run: |
+          node web/serve.ts 4320 &
+          curl --silent --output /dev/null --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:4320/
+          npx playwright test live --project=${{ matrix.browser }}
+        env:
+          NAME_SERVER: ours
+          SITE_URL: http://127.0.0.1:4320
 
   kotlin-tools:
     runs-on: ubuntu-latest
