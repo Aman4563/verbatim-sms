@@ -1,0 +1,60 @@
+// faults.mjs <part> <parts>: plants one fault at a time and names the tests that notice it.
+import { spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+
+const TRY = "src/private/try.ts";
+const RUN = "src/private/run.sh";
+const LOCK = "src/private/no-network.sb";
+const [part, parts] = process.argv.slice(2).map(Number);
+
+const FAULTS = [
+  ["wrong is counted as right", [TRY, 'pressed === "r" ? "right"', 'pressed !== "n" ? "right"']],
+  ["not sure is counted as wrong", [TRY, ': "notSure";', ': "wrong";']],
+  ["a second name of the file is not noticed", [TRY, "info.nlink > 1", "info.nlink > 99"]],
+  ["a link is judged by where it stands only", [TRY, "of [resolve(given), path])", "of [resolve(given)])"]],
+  ["the temporary folder stays", [RUN, 'rmdir "$DIR" 2>/dev/null', ":"]],
+  ["q reports all messages as done", [TRY, "countsFile(counts, done, tools)", "countsFile(counts, messages.length, tools)"]],
+  ["a message that was cut is not said to be cut", [TRY, "text.length > hidden.length ?", "text.length < 0 ?"]],
+  ["a file that is no plain text is read", [TRY, 'if (text.includes("\\0") || text.includes("\\ufffd"))', "if (text.length < 0)"]],
+  ["what a tool prints goes to the Terminal", [TRY, "guarded(tool, { silent: true })", "guarded(tool)"]],
+  ["messages stand on the normal screen", [TRY, 'const ENTER = "\\x1b[?1049h', 'const ENTER = "']],
+  [
+    "a closed window is not handled",
+    [TRY, '["SIGINT", "SIGTERM", "SIGHUP"]', '["SIGINT", "SIGTERM"]'],
+    [RUN, "trap 'exit 129' HUP", "trap '' HUP"],
+  ],
+  ["a tool that failed is shown as No payment", [TRY, "reading.failed !== undefined || ", ""]],
+  ["no warning with few messages", [TRY, "if (done < FEW)", "if (done < 0)"]],
+  ["the tools get the password", [TRY, "text: forTools(hidden) }", "text }"]],
+  ["the check tries no second process", [TRY, '    ["a connection from a second process", fromChild(port4)],\n', ""]],
+  ["the counts may be a link", [LOCK, '(require-all (literal (param "COUNTS")) (vnode-type REGULAR-FILE))', '(literal (param "COUNTS"))']],
+];
+
+function noticedBy() {
+  const { stdout } = spawnSync("npx", ["vitest", "run", "tests/private.test.ts", "--reporter=json"], {
+    encoding: "utf8",
+    timeout: 400_000,
+    maxBuffer: 50_000_000,
+  });
+  const report = JSON.parse(stdout.slice(stdout.indexOf('{"')));
+  const all = report.testResults.flatMap((file) => file.assertionResults);
+  return { total: all.length, failed: all.filter((one) => one.status === "failed").map((one) => one.title) };
+}
+
+if (part === 0) {
+  const { total, failed } = noticedBy();
+  console.log(`without a fault: ${total} tests, ${failed.length} fail ${failed.join(" | ")}`);
+}
+for (const [at, [name, ...edits]] of FAULTS.entries()) {
+  if (at % parts !== part) continue;
+  const before = new Map();
+  for (const [file, from, to] of edits) {
+    const text = readFileSync(file, "utf8");
+    if (!before.has(file)) before.set(file, text);
+    if (text.split(from).length !== 2) throw new Error(`${name}: ${text.split(from).length - 1} places in ${file}`);
+    writeFileSync(file, text.replace(from, () => to));
+  }
+  const { failed } = noticedBy();
+  for (const [file, text] of before) writeFileSync(file, text);
+  console.log(`${failed.length === 0 ? "NOT NOTICED" : "noticed"}: ${name}${failed.map((one) => `\n      by "${one}"`).join("")}`);
+}
