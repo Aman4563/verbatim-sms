@@ -66,8 +66,16 @@ export interface Tally {
   /** Late, without the one more try. */
   waiting: number;
   right: number;
+  /** The payments among those. The others are right if the tool says that nothing was paid. */
+  paymentsRight: number;
+  /** How often the tool says that something was paid, in or out. */
+  readAsPayment: number;
   /** Right in every field that the tool offered for the message. */
   rightOnOffered: number;
+  /** The payments among those. */
+  paymentsRightOnOffered: number;
+  /** Of the payments that the tool takes for one, how many have this field right. */
+  whenRead: Partial<Record<Field, number>>;
   withoutCounterparty: number;
   lenientCounterparty: number;
   /** Right with the sender exactly as sent, before the better-of-two sender rule. */
@@ -158,9 +166,15 @@ export function tally(set: string, items: CountedItem[], intervals: boolean): Ta
   const missing = items.filter(({ counted }) => counted === null).map(({ item }) => item.id);
   const index = items.map(({ item }) => item);
   const paid = found.filter(({ item }) => item.payment);
+  // A failure has a wrong direction, but it says nothing.
+  const read = paid.filter(
+    ({ outcome: { failed, fields: own } }) =>
+      !failed && (own.direction === "right" || own.direction === "wrong"),
+  );
 
   const notOffered: Tally["notOffered"] = {};
   const fields: Tally["fields"] = {};
+  const whenRead: Tally["whenRead"] = {};
   for (const field of FIELDS) {
     const results = (field === "direction" ? found : paid).flatMap(
       ({ outcome }) => outcome.fields[field] ?? [],
@@ -174,6 +188,7 @@ export function tally(set: string, items: CountedItem[], intervals: boolean): Ta
       invented: of("invented"),
       "not-offered": of("not-offered"),
     };
+    whenRead[field] = read.filter(({ outcome }) => outcome.fields[field] === "right").length;
     const without = paid.filter(({ outcome }) => outcome.fields[field] === "not-offered").length;
     if (without > 0) notOffered[field] = without;
   }
@@ -206,7 +221,15 @@ export function tally(set: string, items: CountedItem[], intervals: boolean): Ta
     missing,
     waiting: count(({ waiting }) => waiting),
     right: count(({ outcome }) => outcome.right),
+    paymentsRight: count(({ item, outcome }) => item.payment && outcome.right),
+    readAsPayment:
+      read.length +
+      count(({ item, outcome }) => !item.payment && outcome.fields.direction === "invented"),
     rightOnOffered: count(({ item, outcome }) => isRightOnOffered(outcome, item.payment)),
+    paymentsRightOnOffered: count(
+      ({ item, outcome }) => item.payment && isRightOnOffered(outcome, true),
+    ),
+    whenRead,
     withoutCounterparty: count(({ item, outcome }) => rightBut(outcome, item.payment)),
     lenientCounterparty: count(({ item, outcome }) => lenientlyRight(outcome, item.payment)),
     rightAsSent: count(({ asSent }) => asSent.right),
@@ -248,6 +271,8 @@ export interface CheckCounts {
 export interface ToolResult {
   /** By part of the set, such as a language. */
   parts: Record<string, BothTallies>;
+  /** How many banks these messages name: those that the tool knows by their sender, and all others. */
+  banksHere?: { known: number; others: number };
   /** The whole set by the publisher's labels, if we changed any. */
   published?: BothTallies;
   /** Messages without a payment that were read as one, by the kind of message. */
@@ -313,6 +338,11 @@ export interface Summary {
 }
 
 export const MAIN_PART = "en-hinglish";
+/** The banks that a tool knows, and all others, among the messages of the main part. */
+export const MAIN_KNOWN = "en-hinglish-known-banks";
+export const MAIN_OTHERS = "en-hinglish-other-banks";
+/** No page gives an interval for these, and each one takes a while. */
+const COUNTS_ONLY: ReadonlySet<string> = new Set([MAIN_KNOWN, MAIN_OTHERS]);
 export const UNLIKE_PUBLIC = "without-public-counterpart";
 const isOwn = (set: string) => set === "dev" || set === CLOSED;
 const KNOWN_NAMES = new Set(BANKS.map(({ name }) => name));
@@ -327,10 +357,14 @@ function partsOf(set: string, index: Indexed[], tool: ToolInfo): Record<string, 
       others: index.filter(({ payment }) => !payment),
     };
   }
-  const named = index.filter(({ bank }) => KNOWN_NAMES.has(bank ?? ""));
   const { knownBanks } = tool;
+  const main = inLangs("en", "hinglish");
+  const from = (items: Indexed[], isKnown: boolean) =>
+    items.filter(
+      ({ bank = "" }) => KNOWN_NAMES.has(bank) && knownBanks?.includes(bank) === isKnown,
+    );
   return {
-    [MAIN_PART]: inLangs("en", "hinglish"),
+    [MAIN_PART]: main,
     all: index,
     en: inLangs("en"),
     hinglish: inLangs("hinglish"),
@@ -338,8 +372,10 @@ function partsOf(set: string, index: Indexed[], tool: ToolInfo): Record<string, 
     ...(knownBanks === null
       ? {}
       : {
-          "known-banks": named.filter(({ bank }) => knownBanks.includes(bank ?? "")),
-          "other-banks": named.filter(({ bank }) => !knownBanks.includes(bank ?? "")),
+          "known-banks": from(index, true),
+          "other-banks": from(index, false),
+          [MAIN_KNOWN]: from(main, true),
+          [MAIN_OTHERS]: from(main, false),
         }),
   };
 }
@@ -356,16 +392,16 @@ function toolResult(
   outcomes: BenchOutcome[],
   { labels, intervals }: { labels: Label[]; intervals: boolean },
 ): ToolResult {
-  const tallies = (items: Indexed[], label: Label) =>
-    bothWays((withSender) =>
-      tally(set, countAll(items, outcomes, { label, withSender }), intervals),
-    );
+  const tallies = (items: Indexed[], label: Label, wanted = intervals) =>
+    bothWays((withSender) => tally(set, countAll(items, outcomes, { label, withSender }), wanted));
+  const itemsOf = partsOf(set, index, tool);
   const parts = Object.fromEntries(
-    Object.entries(partsOf(set, index, tool)).map(([name, items]) => [
+    Object.entries(itemsOf).map(([name, items]) => [
       name,
-      tallies(items, "guide"),
+      tallies(items, "guide", intervals && !COUNTS_ONLY.has(name)),
     ]),
   );
+  const banksIn = (part: string) => new Set(itemsOf[part]?.map(({ bank }) => bank)).size;
   const others = Map.groupBy(
     index.filter(({ payment }) => !payment),
     ({ kind = "" }) => kind,
@@ -389,6 +425,9 @@ function toolResult(
   );
   return {
     parts,
+    ...(itemsOf["known-banks"]
+      ? { banksHere: { known: banksIn("known-banks"), others: banksIn("other-banks") } }
+      : {}),
     ...(labels.includes("published") ? { published: tallies(index, "published") } : {}),
     ...(isOwn(set) ? { falseByKind } : {}),
   };

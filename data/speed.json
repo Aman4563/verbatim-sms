@@ -1,0 +1,303 @@
+{
+  "machine": {
+    "machine": "ubuntu-24.04-arm",
+    "processor": "Neoverse-N2",
+    "processors": 4,
+    "memoryBytes": 16715898880,
+    "system": "Ubuntu 24.04.5 LTS",
+    "image": "ubuntu24-arm64, version 20261213.212.1",
+    "node": "v26.13.1",
+    "onnxruntime": "1.31.1",
+    "docker": "28.0.4",
+    "commit": "954d50ffb89f905b60b25009f3fd8af4c5e302c8",
+    "run": "51662917568"
+  },
+  "messages": 2117,
+  "withoutTool": {
+    "middle": 160030720,
+    "low": 158388224,
+    "high": 161730560
+  },
+  "tools": {
+    "naive": {
+      "failed": 0,
+      "startMs": {
+        "middle": 48,
+        "low": 46,
+        "high": 48
+      },
+      "middle": {
+        "middle": 0.064,
+        "low": 0.063,
+        "high": 0.064
+      },
+      "most": {
+        "middle": 0.09,
+        "low": 0.088,
+        "high": 0.092
+      },
+      "longest": {
+        "middle": 1.811,
+        "low": 1.659,
+        "high": 2.161
+      },
+      "memoryBytes": {
+        "middle": 180518912,
+        "low": 176734208,
+        "high": 180887552
+      }
+    },
+    "transaction-sms-parser": {
+      "failed": 3,
+      "startMs": {
+        "middle": 48,
+        "low": 47,
+        "high": 49
+      },
+      "middle": {
+        "middle": 0.104,
+        "low": 0.103,
+        "high": 0.107
+      },
+      "most": {
+        "middle": 0.166,
+        "low": 0.159,
+        "high": 0.177
+      },
+      "longest": {
+        "middle": 1.803,
+        "low": 1.689,
+        "high": 2.674
+      },
+      "memoryBytes": {
+        "middle": 179474432,
+        "low": 178143232,
+        "high": 182210560
+      }
+    },
+    "omoi": {
+      "failed": 0,
+      "startMs": {
+        "middle": 49,
+        "low": 49,
+        "high": 51
+      },
+      "middle": {
+        "middle": 0.079,
+        "low": 0.075,
+        "high": 0.084
+      },
+      "most": {
+        "middle": 0.114,
+        "low": 0.112,
+        "high": 0.125
+      },
+      "longest": {
+        "middle": 4.411,
+        "low": 4.349,
+        "high": 4.451
+      },
+      "memoryBytes": {
+        "middle": 183476224,
+        "low": 180199424,
+        "high": 184111104
+      }
+    },
+    "indian-bank": {
+      "failed": 0,
+      "startMs": {
+        "middle": 56,
+        "low": 55,
+        "high": 60
+      },
+      "middle": {
+        "middle": 0.168,
+        "low": 0.163,
+        "high": 0.174
+      },
+      "most": {
+        "middle": 0.234,
+        "low": 0.23,
+        "high": 0.243
+      },
+      "longest": {
+        "middle": 7.819,
+        "low": 7.711,
+        "high": 7.869
+      },
+      "memoryBytes": {
+        "middle": 180858880,
+        "low": 180338688,
+        "high": 183906304
+      }
+    },
+    "smsledger": {
+      "failed": 0,
+      "startMs": {
+        "middle": 53,
+        "low": 53,
+        "high": 55
+      },
+      "middle": {
+        "middle": 0.084,
+        "low": 0.078,
+        "high": 0.085
+      },
+      "most": {
+        "middle": 0.117,
+        "low": 0.111,
+        "high": 0.125
+      },
+      "longest": {
+        "middle": 10.998,
+        "low": 10.853,
+        "high": 11.046
+      },
+      "memoryBytes": {
+        "middle": 180719616,
+        "low": 176922624,
+        "high": 186359808
+      }
+    },
+    "pennywise": {
+      "failed": 0,
+      "startMs": {
+        "middle": 918,
+        "low": 866,
+        "high": 1416
+      },
+      "middle": {
+        "middle": 1.52,
+        "low": 1.475,
+        "high": 1.732
+      },
+      "most": {
+        "middle": 2.627,
+        "low": 2.542,
+        "high": 3.036
+      },
+      "longest": {
+        "middle": 8.557,
+        "low": 8.225,
+        "high": 9.201
+      },
+      "memoryBytes": {
+        "middle": 67014656,
+        "low": 66703360,
+        "high": 67067904
+      }
+    },
+    "txnparse": {
+      "failed": 0,
+      "startMs": {
+        "middle": 411,
+        "low": 392,
+        "high": 436
+      },
+      "middle": {
+        "middle": 0.55,
+        "low": 0.537,
+        "high": 0.629
+      },
+      "most": {
+        "middle": 1.065,
+        "low": 1.033,
+        "high": 1.326
+      },
+      "longest": {
+        "middle": 19.336,
+        "low": 18.989,
+        "high": 22.43
+      },
+      "memoryBytes": {
+        "middle": 68255744,
+        "low": 68034560,
+        "high": 69103616
+      }
+    },
+    "altslate": {
+      "failed": 0,
+      "startMs": {
+        "middle": 2660,
+        "low": 2589,
+        "high": 2997
+      },
+      "middle": {
+        "middle": 35.523,
+        "low": 35.38,
+        "high": 37.135
+      },
+      "most": {
+        "middle": 52.91,
+        "low": 52.874,
+        "high": 53.575
+      },
+      "longest": {
+        "middle": 81.466,
+        "low": 75.402,
+        "high": 83.537
+      },
+      "memoryBytes": {
+        "middle": 1225166848,
+        "low": 1224925184,
+        "high": 1227452416
+      }
+    },
+    "altslate-shrunk": {
+      "failed": 0,
+      "startMs": {
+        "middle": 911,
+        "low": 906,
+        "high": 951
+      },
+      "middle": {
+        "middle": 50.756,
+        "low": 50.594,
+        "high": 51.231
+      },
+      "most": {
+        "middle": 146.641,
+        "low": 145.944,
+        "high": 148.832
+      },
+      "longest": {
+        "middle": 234.448,
+        "low": 233.817,
+        "high": 239.452
+      },
+      "memoryBytes": {
+        "middle": 382279680,
+        "low": 380321792,
+        "high": 388263936
+      }
+    },
+    "indicfin": {
+      "failed": 0,
+      "startMs": {
+        "middle": 319,
+        "low": 310,
+        "high": 322
+      },
+      "middle": {
+        "middle": 16.859,
+        "low": 16.797,
+        "high": 17.597
+      },
+      "most": {
+        "middle": 18.085,
+        "low": 17.985,
+        "high": 18.78
+      },
+      "longest": {
+        "middle": 30.065,
+        "low": 27.266,
+        "high": 32.194
+      },
+      "memoryBytes": {
+        "middle": 311164928,
+        "low": 311009280,
+        "high": 315174912
+      }
+    }
+  }
+}

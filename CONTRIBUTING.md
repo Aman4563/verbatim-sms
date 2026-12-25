@@ -60,6 +60,9 @@ The second command needs Docker. The third downloads 615 MB. `npm run bench` sav
 `--set`, `--tool` and `--limit` run a part of it. `--late` reads messages once more that failed only by the time limit, and
 refuses on a busy computer. CI repeats the report with `npm run report -- --check`.
 
+**After a change in `src/core`, `src/external` or a tool's own files, run `npm run report` and commit the page.** That takes a
+few seconds and needs no new run. The page then says beside the figures that the code has changed since they were measured.
+
 **The published figures come from GitHub's machines**, not from anybody's own computer. In a fork, a push to a branch
 `runs/<name>` starts the jobs of [`runs.yml`](.github/workflows/runs.yml), and these commands take in what they gave:
 
@@ -121,7 +124,9 @@ To measure it, add an entry to `src/bench/tools.ts`: its facts, how it starts, a
 That holds for a small model too. The report takes everything else from the results.
 
 **Never run a tool on our messages to try something.** Test an adapter with the tool's documented examples and small
-messages of your own. Write down in [docs/method.md](docs/method.md) what each answer is taken to mean.
+messages of your own. Write down in [docs/method.md](docs/method.md) what each answer is taken to mean. Two tests do show a
+tool our messages, but only to check what the report says about results that are already known: `tests/results.test.ts` and
+`tests/docker/pennywise-ways.test.ts`. Nothing may be chosen by them.
 
 Pass on what the tool returns, even if it looks wrong. Scoring marks a value that can't be used as
 wrong and adds a note, so it never stops a run.

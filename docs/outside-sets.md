@@ -3,9 +3,9 @@
 Which messages from other publishers the tools read, what we changed about their labels, and how much one
 public dataset repeats itself. The rules for a right answer are in the [label guide](LABEL_GUIDE.md).
 
-**The tools have read these messages, but how each one did isn't here yet.** Their text isn't in this repository. We publish row IDs, counts and
-results. `npm run outside-sets` downloads the files to a folder that Git ignores and refuses any whose SHA-256 differs from
-[`data/sources.lock.json`](../data/sources.lock.json).
+[**How each tool did on them**](../results/report.md#messages-by-other-people) is in the report. The text of these messages
+isn't in this repository. We publish row IDs, counts and results. `npm run outside-sets` downloads the files to a folder
+that Git ignores and refuses any whose SHA-256 differs from [`data/sources.lock.json`](../data/sources.lock.json).
 
 ## The sets
 
@@ -56,6 +56,11 @@ results on this set may be better than on unfamiliar wording. Of the 156 message
 | transaction-sms-parser | 3                                       |
 
 One message may name several projects.
+
+The two small models were trained on made-up texts, according to their authors:
+[altslate small](https://huggingface.co/altslate/indian-sms-transaction-parser-small) on 22,397 messages that a larger model
+wrote, and [IndicFin-Edge v2](https://github.com/anishpandey595/expenseflow-slm-finetune) on texts from 166 families of
+templates. Neither author names one of these sets.
 
 ## Where the labels differ from our guide
 

@@ -18,14 +18,26 @@ export type CopyFile = ReturnType<typeof pinnedCopy> & {
   machine: RanOn;
 } & ReturnType<typeof shrunkResult>;
 
+/** The code that a tool was measured with. */
+export interface MeasuredCode {
+  /** The hash that the run recorded. */
+  version: string;
+  /** Whether the code here is another one by now. */
+  hasChanged: boolean;
+}
+
 export interface Extras {
   /** Of the job that read the messages. */
   machine?: RanOn;
   speed?: SpeedFile;
   copy?: CopyFile;
+  /** By tool. */
+  code?: Record<string, MeasuredCode>;
 }
 
 const pinned = (id: string) => (lock.models as LockedModel[]).find((model) => model.id === id);
+/** The size of a model as its author publishes it, or undefined for any other tool. */
+export const modelBytes = (id: string): number | undefined => pinned(id)?.files[0]?.bytes;
 const pinnedFile = () =>
   pinned("altslate-shrunk")?.files.find(({ path }) => path === "model_int8.onnx");
 
@@ -78,8 +90,9 @@ export function copyAddsUp({ machine: _, model, runtime, ...result }: CopyFile):
   );
 }
 
-const RUNS = "https://github.com/Aman4563/verbatim-sms/actions/runs";
-const megabytes = (bytes: number, digits = 1) =>
+const HOME = "https://github.com/Aman4563/verbatim-sms";
+const RUNS = `${HOME}/actions/runs`;
+export const megabytes = (bytes: number, digits = 1) =>
   (bytes / 1e6).toLocaleString("en", {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
@@ -89,7 +102,7 @@ const machineIn = ({ machine, processor, memoryBytes }: RanOn) =>
   `GitHub's free 4-core ARM machine (\`${machine}\`, ${processor}, ${Math.round(memoryBytes / 2 ** 30)} GB)`;
 
 export const ranOn = (machine: RanOn): string =>
-  `All tools read the messages in [one job](${RUNS}/${machine.run}) on ${machineIn(machine)}. [The rules for that](../docs/method.md#where-the-figures-come-from) were fixed before.`;
+  `All tools read the messages in [one job](${RUNS}/${machine.run}) on ${machineIn(machine)}, with the code of [commit \`${machine.commit.slice(0, 7)}\`](${HOME}/tree/${machine.commit}). [The rules for that](../docs/method.md#where-the-figures-come-from) were fixed before.`;
 
 /** Two digits that count. The files in data/ have more. */
 function short(value: number): string {
@@ -108,7 +121,13 @@ const time = (over: OverMachines) =>
     : spread(over, "s", (milliseconds) => short(milliseconds / 1000));
 const memory = (over: OverMachines) => spread(over, "MB", (bytes) => megabytes(bytes, 0));
 
-export function speedPart(page: Page, tools: readonly ToolInfo[], speed: SpeedFile): void {
+/** `reading` is the machine of the job that read the messages for the other tables. */
+export function speedPart(
+  page: Page,
+  tools: readonly ToolInfo[],
+  speed: SpeedFile,
+  reading?: RanOn,
+): void {
   const { machine, messages, withoutTool } = speed;
   const timed = tools
     .flatMap(({ id, label }) => {
@@ -120,6 +139,11 @@ export function speedPart(page: Page, tools: readonly ToolInfo[], speed: SpeedFi
   page.text(
     "## Speed and memory",
     `Measured on ${machineIn(machine)}, so that anybody can repeat it. A phone or a page will differ. Each tool read the ${messages} messages one at a time, without a sender. [How this is measured](../docs/method.md#speed-and-memory).`,
+    ...(reading !== undefined && reading.processor !== machine.processor
+      ? [
+          `The job that read the messages for the other tables had another processor, a ${reading.processor}.`,
+        ]
+      : []),
   );
   page.table(
     "How long a caller waits for an answer, and the most memory that a tool took",
@@ -145,6 +169,7 @@ export function speedPart(page: Page, tools: readonly ToolInfo[], speed: SpeedFi
       ]),
       ["The same program without a tool", "–", "–", "–", "–", memory(withoutTool), "–"],
     ],
+    "The last column adds up the three jobs, so a message that a tool never answers counts three times.",
     "The Kotlin tools run in a container of their own. Their memory is that of the Java process alone, while the others include all of Node.",
   );
   if (absent.length > 0) page.text(`Not timed: ${absent.map(({ label }) => label).join(", ")}.`);
@@ -158,7 +183,7 @@ const points = ({ messages, originalRight, copyRight }: Compared): string => {
 
 export function copyPart(page: Page, file: CopyFile, labels: string): void {
   const { size, limits, all, sets, apart, accepted, problems } = file;
-  const original = pinned("altslate")?.files[0]?.bytes ?? 0;
+  const original = modelBytes("altslate") ?? 0;
   const { dev, ...outside } = sets;
   const row = (
     name: string,

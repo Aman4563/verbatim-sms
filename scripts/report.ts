@@ -4,6 +4,8 @@
  * It also works out data/shrunk-model.json again, which says whether our smaller copy of a model is accepted. As long as
  * there are no outcomes, that file must at least follow from its own figures.
  *
+ * A tool's code may change after the run. The report then says so beside its figures, and --check fails until it does.
+ *
  * Usage: node scripts/report.ts [--check] [--from FOLDER]
  *   --check  only compare results/summary.json and results/report.md with what would be written
  *   --from   another folder than results/
@@ -17,11 +19,14 @@ import {
   copyFile,
   type Extras,
   type Measured,
+  type MeasuredCode,
   type SpeedFile,
 } from "../src/bench/extras.ts";
 import type { Machine } from "../src/bench/packed.ts";
 import { reportPage } from "../src/bench/page.ts";
 import { hasResults, loadResults, type Results, summarise } from "../src/bench/report.ts";
+import { codeHash, type Manifest } from "../src/bench/run.ts";
+import { ENTRIES, type Entry } from "../src/bench/tools.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const COPY = "data/shrunk-model.json";
@@ -47,11 +52,24 @@ function isCopyRight(root: string, results?: Results): boolean {
   return isDeepStrictEqual(copy, copyFile(results, measured, machine));
 }
 
+/** The code that each tool was measured with, compared with the code that is running now. */
+function measuredCode({ tools, runs }: Manifest, entries: readonly Entry[]) {
+  const here = new Map(entries.map((entry) => [entry.info.id, codeHash(entry)]));
+  const code: Record<string, MeasuredCode> = {};
+  for (const { id } of tools) {
+    // It is the same on every set, or loadResults refuses the results.
+    const version = Object.values(runs).find((run) => run[id])?.[id]?.code;
+    if (version !== undefined) code[id] = { version, hasChanged: version !== here.get(id) };
+  }
+  return code;
+}
+
 /** What went wrong, or null. */
 export function report(
   args: string[],
   say: (line: string) => void = console.log,
   root = ROOT,
+  entries: readonly Entry[] = ENTRIES,
 ): string | null {
   const { values } = parseArgs({
     args,
@@ -78,17 +96,26 @@ export function report(
     ...(speed && { speed }),
     ...(copy && { copy }),
   };
+  const code = measuredCode(results.manifest, entries);
   const summary = summarise(results);
   const texts = [
     `${JSON.stringify(summary, null, 2)}\n`,
-    reportPage(summary, results.statuses, isOurs ? beside : {}),
+    reportPage(summary, results.statuses, { ...(isOurs ? beside : {}), code }),
   ];
   const stale = names.filter((name, i) => {
     const path = join(folder, name);
     return !existsSync(path) || readFileSync(path, "utf8") !== texts[i];
   });
   if (values.check) {
-    if (stale.length > 0) return `not what the outcomes give: ${stale.join(", ")}`;
+    if (stale.length > 0) {
+      const all = Object.values(code);
+      const changed = all.filter(({ hasChanged }) => hasChanged).length;
+      const why =
+        changed === 0
+          ? ""
+          : ` The code has changed since the run for ${changed} of ${all.length} tools, and the page has to say so.`;
+      return `not what the outcomes give: ${stale.join(", ")}.${why} npm run report repairs that, without a new run`;
+    }
     say("report: both files are what the outcomes give");
     return null;
   }

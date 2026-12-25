@@ -20,7 +20,8 @@ export interface Overlap {
 
 const MASK = "#";
 const RUN = 5;
-const COPIED = 8;
+/** So many real words in a row, shared with a file of a tool, count as copied. */
+export const COPIED = 8;
 /** How many words of other text one masked value may stand for, such as a long shop name. */
 const LONGEST_VALUE = 6;
 

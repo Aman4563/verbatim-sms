@@ -55,7 +55,7 @@ export const canDecide = ({ id, offered, phoneSized }: ToolInfo): boolean =>
   id !== "naive" && phoneSized && FIELDS.every((field) => offered.includes(field));
 
 /** In whole numbers, so that 92% is never missed or reached by rounding. */
-const reaches = (right: number, total: number) => right * 100 >= LIMIT_PERCENT * total;
+export const reaches = (right: number, total: number) => right * 100 >= LIMIT_PERCENT * total;
 
 /**
  * `labels` is the state of the English and Hinglish part alone. The answer is given only when the better-of-two
@@ -98,7 +98,7 @@ export function gate(
       state: "waiting",
       sendersDiffer: true,
       reason:
-        "The sender rule changes the answer: with the senders as sent the rule points the other way, so a person must decide.",
+        "It depends on the senders: as they are, the answer would be the other one than with the better of two forms. So a person must decide.",
     };
   }
   const { highest } = byRule;

@@ -1,0 +1,723 @@
+{
+  "tools": [
+    {
+      "knownBanks": null,
+      "id": "naive",
+      "label": "A dozen lines of our own",
+      "version": "1",
+      "licence": "Apache-2.0",
+      "hostable": true,
+      "phoneSized": true,
+      "offered": [
+        "direction",
+        "amountPaise",
+        "accountTail",
+        "counterparty"
+      ],
+      "claimsHindi": false
+    },
+    {
+      "knownBanks": null,
+      "id": "transaction-sms-parser",
+      "label": "transaction-sms-parser",
+      "version": "3.3.3 (9626d168)",
+      "licence": "MIT",
+      "hostable": true,
+      "phoneSized": true,
+      "offered": [
+        "direction",
+        "amountPaise",
+        "accountTail",
+        "counterparty"
+      ],
+      "claimsHindi": false
+    },
+    {
+      "knownBanks": [
+        "AU Small Finance Bank",
+        "Axis Bank",
+        "Bank of Baroda",
+        "Canara Bank",
+        "Federal Bank",
+        "HDFC Bank",
+        "ICICI Bank",
+        "IDFC FIRST Bank",
+        "IndusInd Bank",
+        "Kotak Mahindra Bank",
+        "Punjab National Bank",
+        "RBL Bank",
+        "State Bank of India",
+        "Union Bank of India",
+        "Yes Bank"
+      ],
+      "id": "omoi",
+      "label": "omoi-sms-parser",
+      "version": "0.1.0 (7a865eea)",
+      "licence": "MIT",
+      "hostable": true,
+      "phoneSized": true,
+      "offered": [
+        "direction",
+        "amountPaise",
+        "counterparty"
+      ],
+      "claimsHindi": false
+    },
+    {
+      "knownBanks": [
+        "HDFC Bank",
+        "ICICI Bank",
+        "State Bank of India"
+      ],
+      "id": "indian-bank",
+      "label": "indian-bank-sms-parser",
+      "version": "0.1.0 (e5363133)",
+      "licence": "MIT",
+      "hostable": true,
+      "phoneSized": true,
+      "offered": [
+        "direction",
+        "amountPaise",
+        "accountTail",
+        "counterparty"
+      ],
+      "claimsHindi": false
+    },
+    {
+      "knownBanks": [
+        "Federal Bank",
+        "HDFC Bank",
+        "ICICI Bank",
+        "State Bank of India"
+      ],
+      "id": "smsledger",
+      "label": "smsledger (repository version)",
+      "version": "0.1.0 (4b15e490)",
+      "licence": "MIT",
+      "hostable": true,
+      "phoneSized": true,
+      "offered": [
+        "direction",
+        "amountPaise",
+        "accountTail",
+        "counterparty"
+      ],
+      "claimsHindi": false,
+      "marks": {
+        "read with an HDFC Bank template that isn't in the npm package": "repository-only"
+      }
+    },
+    {
+      "knownBanks": [
+        "AU Small Finance Bank",
+        "Axis Bank",
+        "Bandhan Bank",
+        "Bank of Baroda",
+        "Bank of India",
+        "Canara Bank",
+        "Central Bank of India",
+        "City Union Bank",
+        "Federal Bank",
+        "HDFC Bank",
+        "ICICI Bank",
+        "IDBI Bank",
+        "IDFC FIRST Bank",
+        "Indian Bank",
+        "Indian Overseas Bank",
+        "IndusInd Bank",
+        "J&K Bank",
+        "Karnataka Bank",
+        "Kotak Mahindra Bank",
+        "Punjab & Sind Bank",
+        "Punjab National Bank",
+        "South Indian Bank",
+        "State Bank of India",
+        "UCO Bank",
+        "Union Bank of India",
+        "Yes Bank"
+      ],
+      "id": "pennywise",
+      "label": "PennyWise",
+      "version": "0.1.0-SNAPSHOT (158fa6ff)",
+      "licence": "AGPL-3.0",
+      "hostable": false,
+      "phoneSized": true,
+      "offered": [
+        "direction",
+        "amountPaise",
+        "accountTail",
+        "counterparty"
+      ],
+      "claimsHindi": false
+    },
+    {
+      "knownBanks": [
+        "Axis Bank",
+        "HDFC Bank",
+        "ICICI Bank",
+        "State Bank of India"
+      ],
+      "id": "txnparse",
+      "label": "txnparse",
+      "version": "0.2.1 (0f23d666)",
+      "licence": "MIT",
+      "hostable": false,
+      "phoneSized": true,
+      "offered": [
+        "direction",
+        "amountPaise",
+        "accountTail",
+        "counterparty"
+      ],
+      "claimsHindi": false,
+      "marks": {
+        "read with its general rules": "general-rules"
+      }
+    },
+    {
+      "knownBanks": null,
+      "id": "altslate",
+      "label": "altslate small",
+      "version": "small (d923e79a)",
+      "licence": "Apache-2.0",
+      "hostable": false,
+      "phoneSized": false,
+      "claimsHindi": true,
+      "offered": [
+        "direction",
+        "amountPaise",
+        "accountTail",
+        "counterparty"
+      ]
+    },
+    {
+      "knownBanks": null,
+      "id": "altslate-shrunk",
+      "label": "altslate small, shrunk by us",
+      "version": "small-shrunk (d923e79a)",
+      "licence": "Apache-2.0",
+      "hostable": true,
+      "phoneSized": true,
+      "claimsHindi": true,
+      "offered": [
+        "direction",
+        "amountPaise",
+        "accountTail",
+        "counterparty"
+      ]
+    },
+    {
+      "knownBanks": null,
+      "id": "indicfin",
+      "label": "IndicFin-Edge v2",
+      "version": "v2 (01ac17b0)",
+      "licence": "none stated",
+      "hostable": false,
+      "phoneSized": true,
+      "claimsHindi": false,
+      "offered": [
+        "direction",
+        "amountPaise",
+        "accountTail",
+        "counterparty"
+      ]
+    }
+  ],
+  "sets": {
+    "dev": {
+      "messages": "44ce27ff388318121a43ad2f258748789cc1c85613715b13e66faf7a98f97f2c",
+      "count": 360,
+      "leftOut": 0,
+      "labels": [
+        "guide"
+      ],
+      "tools": [
+        "naive",
+        "transaction-sms-parser",
+        "omoi",
+        "indian-bank",
+        "smsledger",
+        "pennywise",
+        "txnparse",
+        "altslate",
+        "altslate-shrunk",
+        "indicfin"
+      ]
+    },
+    "paisaparse-test": {
+      "messages": "85f34b530f70b5e1d8c55ad7d6304ac7a8aec10148b0b40e4e2a7c45d5f58fd3",
+      "count": 600,
+      "leftOut": 0,
+      "labels": [
+        "guide"
+      ],
+      "tools": [
+        "naive",
+        "transaction-sms-parser",
+        "omoi",
+        "indian-bank",
+        "smsledger",
+        "pennywise",
+        "txnparse",
+        "altslate",
+        "altslate-shrunk",
+        "indicfin"
+      ]
+    },
+    "paisaparse-hard": {
+      "messages": "8e84418cd048c2f6620664eaa85b6446804024e1356bc7d84a8459c0bcec6c9a",
+      "count": 151,
+      "leftOut": 1,
+      "labels": [
+        "guide"
+      ],
+      "tools": [
+        "naive",
+        "transaction-sms-parser",
+        "omoi",
+        "indian-bank",
+        "smsledger",
+        "pennywise",
+        "txnparse",
+        "altslate",
+        "altslate-shrunk",
+        "indicfin"
+      ]
+    },
+    "paisaparse-warning": {
+      "messages": "15f41dd155620054742744996b8cb3ac8b2ee2ca290c659b5ffe08c37bacccc7",
+      "count": 60,
+      "leftOut": 0,
+      "labels": [
+        "guide"
+      ],
+      "tools": [
+        "naive",
+        "transaction-sms-parser",
+        "omoi",
+        "indian-bank",
+        "smsledger",
+        "pennywise",
+        "txnparse",
+        "altslate",
+        "altslate-shrunk",
+        "indicfin"
+      ]
+    },
+    "payment-corpus": {
+      "messages": "15ad367803331d0666ad6aac1846ec8355cf71689193d066447e33c26043e8dc",
+      "count": 156,
+      "leftOut": 16,
+      "labels": [
+        "guide",
+        "published"
+      ],
+      "tools": [
+        "naive",
+        "transaction-sms-parser",
+        "omoi",
+        "indian-bank",
+        "smsledger",
+        "pennywise",
+        "txnparse",
+        "altslate",
+        "altslate-shrunk",
+        "indicfin"
+      ]
+    },
+    "scam-text": {
+      "messages": "45bde5f156a1a42698bab209e32bcd41b3639013d772f644cc3208ed39fb61e2",
+      "count": 790,
+      "leftOut": 7,
+      "labels": [
+        "guide"
+      ],
+      "tools": [
+        "naive",
+        "transaction-sms-parser",
+        "omoi",
+        "indian-bank",
+        "smsledger",
+        "pennywise",
+        "txnparse",
+        "altslate",
+        "altslate-shrunk",
+        "indicfin"
+      ]
+    }
+  },
+  "runs": {
+    "dev": {
+      "naive": {
+        "messages": "44ce27ff388318121a43ad2f258748789cc1c85613715b13e66faf7a98f97f2c",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "87f48ed9b54024c131a4c79039e207c89203e182990e3fe466a9a51df9d91869",
+        "digest": "30c279ecc2ec455bb68f593423d5990720d2cbf742932172633848b675877ce9"
+      },
+      "transaction-sms-parser": {
+        "messages": "44ce27ff388318121a43ad2f258748789cc1c85613715b13e66faf7a98f97f2c",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "2eea08224d10964978d3586a888d66c5d152a04c12121a2c209a973071a9258e",
+        "digest": "ad30ba7224ac22851c0f8703affd090b0240d54c56372d0c349bd0b7018766d5"
+      },
+      "omoi": {
+        "messages": "44ce27ff388318121a43ad2f258748789cc1c85613715b13e66faf7a98f97f2c",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "0f4a924a32f3486d1e0bf92e3463994e2231f433c3d91a740056215456c7f5d0",
+        "digest": "c2d6d9782df0a7fe9ca8c3248964073f63c7db1bb013b6a0798413c38510a5df"
+      },
+      "indian-bank": {
+        "messages": "44ce27ff388318121a43ad2f258748789cc1c85613715b13e66faf7a98f97f2c",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "953d5a179bf119cfdb2b4bbc0ab4b58ba82427e562df2b4bdcff811a7abc4b0b",
+        "digest": "8e6146990a4a4fd022d5b37eb1e5870b644b8f3c1bed0ccb067571a0db551236"
+      },
+      "smsledger": {
+        "messages": "44ce27ff388318121a43ad2f258748789cc1c85613715b13e66faf7a98f97f2c",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "c1e94fbc6b5cf7a0f91d9035fe92eb4fc0d0d19c2ac8a41d2678575e9ef381e4",
+        "digest": "94c7824b82de1d801e1b3dc53392c72da06226025859359df562597a8314a9d2"
+      },
+      "pennywise": {
+        "messages": "44ce27ff388318121a43ad2f258748789cc1c85613715b13e66faf7a98f97f2c",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "b800ff8ee0d408deddd65d45c868727adf97141660de4b64d3a3a757965bd174",
+        "digest": "902e7b356980cfe79ee94fb91dcb4db9ac87368f84fbec51a0ea5a0b170c95fe"
+      },
+      "txnparse": {
+        "messages": "44ce27ff388318121a43ad2f258748789cc1c85613715b13e66faf7a98f97f2c",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "b800ff8ee0d408deddd65d45c868727adf97141660de4b64d3a3a757965bd174",
+        "digest": "0d324e566c860be6178862edd4ed6a7fbd18e58e27600ba0f7e913fcd5ff4d0d"
+      },
+      "altslate": {
+        "messages": "44ce27ff388318121a43ad2f258748789cc1c85613715b13e66faf7a98f97f2c",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "728f3cbc9e6c0767aceb9a670a9bd66bf127c1527ee584a056b444375c4fdb02",
+        "digest": "f47dd64f59065785a409e5aa7b4c6b7d685fc24224858ccfe30412a231ba9218"
+      },
+      "altslate-shrunk": {
+        "messages": "44ce27ff388318121a43ad2f258748789cc1c85613715b13e66faf7a98f97f2c",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "077e5c2c55740c6cf3fcf5b965705c031c48c1926016ee79283f9404d315b0cf",
+        "digest": "29ab3bbd0ee91b4ab9f275dc21ecbe9e63cbfebd1cbeede0ca9a58674811706f"
+      },
+      "indicfin": {
+        "messages": "44ce27ff388318121a43ad2f258748789cc1c85613715b13e66faf7a98f97f2c",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "14ba4d09377a83099ce30ecbb0dfdb4234d99b5065597cc3d7a454e8b4376971",
+        "digest": "26388bd9cc22092838809330e99035117d6a2087dd708676d7ccd8529bcd77b3"
+      }
+    },
+    "paisaparse-test": {
+      "naive": {
+        "messages": "85f34b530f70b5e1d8c55ad7d6304ac7a8aec10148b0b40e4e2a7c45d5f58fd3",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "87f48ed9b54024c131a4c79039e207c89203e182990e3fe466a9a51df9d91869",
+        "digest": "0660d9beb5777b30859f3f92f84fd0969f44004c247acf2a9c3c9f62906642bd"
+      },
+      "transaction-sms-parser": {
+        "messages": "85f34b530f70b5e1d8c55ad7d6304ac7a8aec10148b0b40e4e2a7c45d5f58fd3",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "2eea08224d10964978d3586a888d66c5d152a04c12121a2c209a973071a9258e",
+        "digest": "d7009169b1898522bea5a6a5961ef75760ef85a111dfb2698a50de15550c93d0"
+      },
+      "omoi": {
+        "messages": "85f34b530f70b5e1d8c55ad7d6304ac7a8aec10148b0b40e4e2a7c45d5f58fd3",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "0f4a924a32f3486d1e0bf92e3463994e2231f433c3d91a740056215456c7f5d0",
+        "digest": "d675ed66922cbf0a3ddeb8ee384a71df6c6a03df7c89293930c20cb08a700214"
+      },
+      "indian-bank": {
+        "messages": "85f34b530f70b5e1d8c55ad7d6304ac7a8aec10148b0b40e4e2a7c45d5f58fd3",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "953d5a179bf119cfdb2b4bbc0ab4b58ba82427e562df2b4bdcff811a7abc4b0b",
+        "digest": "265719f5120492fac1c5e9a1ac911a6bfbc2ae660ffa8e28c151c6624c9da5f4"
+      },
+      "smsledger": {
+        "messages": "85f34b530f70b5e1d8c55ad7d6304ac7a8aec10148b0b40e4e2a7c45d5f58fd3",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "c1e94fbc6b5cf7a0f91d9035fe92eb4fc0d0d19c2ac8a41d2678575e9ef381e4",
+        "digest": "4f5cf79ae613a8542c8e581962eac9824b6f8cbfa3d9889bedf24090f880dc84"
+      },
+      "pennywise": {
+        "messages": "85f34b530f70b5e1d8c55ad7d6304ac7a8aec10148b0b40e4e2a7c45d5f58fd3",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "b800ff8ee0d408deddd65d45c868727adf97141660de4b64d3a3a757965bd174",
+        "digest": "c08c9a45046afe96778da4b4184e5f29464f3d53d606e273096ae643223c3ccf"
+      },
+      "txnparse": {
+        "messages": "85f34b530f70b5e1d8c55ad7d6304ac7a8aec10148b0b40e4e2a7c45d5f58fd3",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "b800ff8ee0d408deddd65d45c868727adf97141660de4b64d3a3a757965bd174",
+        "digest": "2082ebf42b8b13acea30556ea7b5e750bdc0f05a1599f503c7b5d9f8243c12e7"
+      },
+      "altslate": {
+        "messages": "85f34b530f70b5e1d8c55ad7d6304ac7a8aec10148b0b40e4e2a7c45d5f58fd3",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "728f3cbc9e6c0767aceb9a670a9bd66bf127c1527ee584a056b444375c4fdb02",
+        "digest": "47f4418c5ada4e9454f77a786744ada516754387fce3de335cfffb815ba81da1"
+      },
+      "altslate-shrunk": {
+        "messages": "85f34b530f70b5e1d8c55ad7d6304ac7a8aec10148b0b40e4e2a7c45d5f58fd3",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "077e5c2c55740c6cf3fcf5b965705c031c48c1926016ee79283f9404d315b0cf",
+        "digest": "803b2409df172b5fee28bbc4e9ca6bb09b1ef6e72837cdf76ce5fe9869559ad9"
+      },
+      "indicfin": {
+        "messages": "85f34b530f70b5e1d8c55ad7d6304ac7a8aec10148b0b40e4e2a7c45d5f58fd3",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "14ba4d09377a83099ce30ecbb0dfdb4234d99b5065597cc3d7a454e8b4376971",
+        "digest": "7223e50533a740c3e64a93f67e5527f19bde9ed514241f3a95470c21a1e43899"
+      }
+    },
+    "paisaparse-hard": {
+      "naive": {
+        "messages": "8e84418cd048c2f6620664eaa85b6446804024e1356bc7d84a8459c0bcec6c9a",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "87f48ed9b54024c131a4c79039e207c89203e182990e3fe466a9a51df9d91869",
+        "digest": "aa06b0fd23557ee5ab3bb47800f036fb7816a43467c1f173f24743c5c5ba7a56"
+      },
+      "transaction-sms-parser": {
+        "messages": "8e84418cd048c2f6620664eaa85b6446804024e1356bc7d84a8459c0bcec6c9a",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "2eea08224d10964978d3586a888d66c5d152a04c12121a2c209a973071a9258e",
+        "digest": "6309bf1696e363338e8ebf6a39e494f50a18654c649cc4e35b8c43183d934e35"
+      },
+      "omoi": {
+        "messages": "8e84418cd048c2f6620664eaa85b6446804024e1356bc7d84a8459c0bcec6c9a",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "0f4a924a32f3486d1e0bf92e3463994e2231f433c3d91a740056215456c7f5d0",
+        "digest": "53fd85ccfdecbd6917b5b35e3f500dfe78fe87d0fcfcaaae56131fb86f363084"
+      },
+      "indian-bank": {
+        "messages": "8e84418cd048c2f6620664eaa85b6446804024e1356bc7d84a8459c0bcec6c9a",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "953d5a179bf119cfdb2b4bbc0ab4b58ba82427e562df2b4bdcff811a7abc4b0b",
+        "digest": "a11d74aba59d0e60383013a72bd5c1801fed6df78fbf2496c282ae13ed56882d"
+      },
+      "smsledger": {
+        "messages": "8e84418cd048c2f6620664eaa85b6446804024e1356bc7d84a8459c0bcec6c9a",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "c1e94fbc6b5cf7a0f91d9035fe92eb4fc0d0d19c2ac8a41d2678575e9ef381e4",
+        "digest": "0dca98e963ab7ea672d979c66a6a50843831ed1c459093852556e3ba405a8b5b"
+      },
+      "pennywise": {
+        "messages": "8e84418cd048c2f6620664eaa85b6446804024e1356bc7d84a8459c0bcec6c9a",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "b800ff8ee0d408deddd65d45c868727adf97141660de4b64d3a3a757965bd174",
+        "digest": "bb51babd9eb00bff48de6199881a36b8d76c6a71aefdc8d18acd01d382b648b9"
+      },
+      "txnparse": {
+        "messages": "8e84418cd048c2f6620664eaa85b6446804024e1356bc7d84a8459c0bcec6c9a",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "b800ff8ee0d408deddd65d45c868727adf97141660de4b64d3a3a757965bd174",
+        "digest": "ddf6ac1645bde2e5e6ac31812c777e1deb8e31c880b7837dfd212c9bd84507a1"
+      },
+      "altslate": {
+        "messages": "8e84418cd048c2f6620664eaa85b6446804024e1356bc7d84a8459c0bcec6c9a",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "728f3cbc9e6c0767aceb9a670a9bd66bf127c1527ee584a056b444375c4fdb02",
+        "digest": "001b37ef161b9cdaaa56173b9e98c4b36109a770e7ea4daeecfe8d6aee048eff"
+      },
+      "altslate-shrunk": {
+        "messages": "8e84418cd048c2f6620664eaa85b6446804024e1356bc7d84a8459c0bcec6c9a",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "077e5c2c55740c6cf3fcf5b965705c031c48c1926016ee79283f9404d315b0cf",
+        "digest": "7a5d54ebd0e910bc8d5a7b55aab42450b60d7c307f26c74da6fce5e95e72fd56"
+      },
+      "indicfin": {
+        "messages": "8e84418cd048c2f6620664eaa85b6446804024e1356bc7d84a8459c0bcec6c9a",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "14ba4d09377a83099ce30ecbb0dfdb4234d99b5065597cc3d7a454e8b4376971",
+        "digest": "abb7eac6fdd1e3752ca001f4afa19633a88cbd9bf97f0cbb4b380f4db40ab386"
+      }
+    },
+    "paisaparse-warning": {
+      "naive": {
+        "messages": "15f41dd155620054742744996b8cb3ac8b2ee2ca290c659b5ffe08c37bacccc7",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "87f48ed9b54024c131a4c79039e207c89203e182990e3fe466a9a51df9d91869",
+        "digest": "df3e1d3f6d2994e8cdc52ae5b8a7d694c91c4ee984bfda3862eb8c5fea2f8c45"
+      },
+      "transaction-sms-parser": {
+        "messages": "15f41dd155620054742744996b8cb3ac8b2ee2ca290c659b5ffe08c37bacccc7",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "2eea08224d10964978d3586a888d66c5d152a04c12121a2c209a973071a9258e",
+        "digest": "8b12c488af735b96fb3a31b35eb58e9d9adef0bfc326e858b4a8ec5570128613"
+      },
+      "omoi": {
+        "messages": "15f41dd155620054742744996b8cb3ac8b2ee2ca290c659b5ffe08c37bacccc7",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "0f4a924a32f3486d1e0bf92e3463994e2231f433c3d91a740056215456c7f5d0",
+        "digest": "f4ebb26e704365769100ecfd5086e9d6de67a6707d2363f44988bbe687ef8970"
+      },
+      "indian-bank": {
+        "messages": "15f41dd155620054742744996b8cb3ac8b2ee2ca290c659b5ffe08c37bacccc7",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "953d5a179bf119cfdb2b4bbc0ab4b58ba82427e562df2b4bdcff811a7abc4b0b",
+        "digest": "4609b96bb682264fe071fe99815d41b9fd81f46b7c6d2d35859604720a24e007"
+      },
+      "smsledger": {
+        "messages": "15f41dd155620054742744996b8cb3ac8b2ee2ca290c659b5ffe08c37bacccc7",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "c1e94fbc6b5cf7a0f91d9035fe92eb4fc0d0d19c2ac8a41d2678575e9ef381e4",
+        "digest": "b7fd8bdc94fdd104be772a73812c95d3ae6fa3f3577def100d1ddf0e0f8fabcb"
+      },
+      "pennywise": {
+        "messages": "15f41dd155620054742744996b8cb3ac8b2ee2ca290c659b5ffe08c37bacccc7",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "b800ff8ee0d408deddd65d45c868727adf97141660de4b64d3a3a757965bd174",
+        "digest": "fa4d4da718b98fa9efc3ee9d6b44bca30edf737520a16ef2cb58dbaa9e74647c"
+      },
+      "txnparse": {
+        "messages": "15f41dd155620054742744996b8cb3ac8b2ee2ca290c659b5ffe08c37bacccc7",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "b800ff8ee0d408deddd65d45c868727adf97141660de4b64d3a3a757965bd174",
+        "digest": "cb6549f5013b2daaf23a21fef526c4cc48e6e94231de2dd5b71fed0caf3fde97"
+      },
+      "altslate": {
+        "messages": "15f41dd155620054742744996b8cb3ac8b2ee2ca290c659b5ffe08c37bacccc7",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "728f3cbc9e6c0767aceb9a670a9bd66bf127c1527ee584a056b444375c4fdb02",
+        "digest": "ec59b34e7e7da54d3d8717a7cb30c1f82a5b7cd9e3985c0cbb7fb9278e0ec1c3"
+      },
+      "altslate-shrunk": {
+        "messages": "15f41dd155620054742744996b8cb3ac8b2ee2ca290c659b5ffe08c37bacccc7",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "077e5c2c55740c6cf3fcf5b965705c031c48c1926016ee79283f9404d315b0cf",
+        "digest": "e1058767a0d4676eb7721762a9a04a812cf0cb0d17b6760f3eafca478012cf27"
+      },
+      "indicfin": {
+        "messages": "15f41dd155620054742744996b8cb3ac8b2ee2ca290c659b5ffe08c37bacccc7",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "14ba4d09377a83099ce30ecbb0dfdb4234d99b5065597cc3d7a454e8b4376971",
+        "digest": "11714126d8a050706f9a56ef76be8c2ef9dfcda5b87f72ce8d85932dde23549e"
+      }
+    },
+    "payment-corpus": {
+      "naive": {
+        "messages": "15ad367803331d0666ad6aac1846ec8355cf71689193d066447e33c26043e8dc",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "87f48ed9b54024c131a4c79039e207c89203e182990e3fe466a9a51df9d91869",
+        "digest": "c66925af2f2ba3ff1524d0c5264601cf70e7bd871554d2451dae182199971c77"
+      },
+      "transaction-sms-parser": {
+        "messages": "15ad367803331d0666ad6aac1846ec8355cf71689193d066447e33c26043e8dc",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "2eea08224d10964978d3586a888d66c5d152a04c12121a2c209a973071a9258e",
+        "digest": "4418ed7b11a4f2ea8b97bf164504625dc6d9e716e77bbf367f2698706b5de77f"
+      },
+      "omoi": {
+        "messages": "15ad367803331d0666ad6aac1846ec8355cf71689193d066447e33c26043e8dc",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "0f4a924a32f3486d1e0bf92e3463994e2231f433c3d91a740056215456c7f5d0",
+        "digest": "a2c890feb015f1eb77700d91a37fd27bd88c91b940b8dd80f2892f04bc5746e5"
+      },
+      "indian-bank": {
+        "messages": "15ad367803331d0666ad6aac1846ec8355cf71689193d066447e33c26043e8dc",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "953d5a179bf119cfdb2b4bbc0ab4b58ba82427e562df2b4bdcff811a7abc4b0b",
+        "digest": "deb7dfd0fd49a18ff4914f49fdac3af9e6cdf70bad18c8fc01e38c8772dd9641"
+      },
+      "smsledger": {
+        "messages": "15ad367803331d0666ad6aac1846ec8355cf71689193d066447e33c26043e8dc",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "c1e94fbc6b5cf7a0f91d9035fe92eb4fc0d0d19c2ac8a41d2678575e9ef381e4",
+        "digest": "f98d81b2a64f90a60ff7d6e31d0176ae9b5b0402ba865f516fb93d8ad665c69f"
+      },
+      "pennywise": {
+        "messages": "15ad367803331d0666ad6aac1846ec8355cf71689193d066447e33c26043e8dc",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "b800ff8ee0d408deddd65d45c868727adf97141660de4b64d3a3a757965bd174",
+        "digest": "a231bf01800e341d561e203c5deab4a649d01364aa3381d225b768056568a7e7"
+      },
+      "txnparse": {
+        "messages": "15ad367803331d0666ad6aac1846ec8355cf71689193d066447e33c26043e8dc",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "b800ff8ee0d408deddd65d45c868727adf97141660de4b64d3a3a757965bd174",
+        "digest": "daef4fadb26c5bf369218a5102890161519be19cc81583dcf0fc4b3e575c1458"
+      },
+      "altslate": {
+        "messages": "15ad367803331d0666ad6aac1846ec8355cf71689193d066447e33c26043e8dc",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "728f3cbc9e6c0767aceb9a670a9bd66bf127c1527ee584a056b444375c4fdb02",
+        "digest": "4fd4d130a512fece749717f047def5e50adf8bff0d2cc6f87fde12c4da0538f6"
+      },
+      "altslate-shrunk": {
+        "messages": "15ad367803331d0666ad6aac1846ec8355cf71689193d066447e33c26043e8dc",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "077e5c2c55740c6cf3fcf5b965705c031c48c1926016ee79283f9404d315b0cf",
+        "digest": "a8c68ffd6e63ced9553634b3c2ad891e5accb2b40ced301ad6740e786b9259c6"
+      },
+      "indicfin": {
+        "messages": "15ad367803331d0666ad6aac1846ec8355cf71689193d066447e33c26043e8dc",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "14ba4d09377a83099ce30ecbb0dfdb4234d99b5065597cc3d7a454e8b4376971",
+        "digest": "f699ddd2b5c44752d7c7fcbaa8673ac7df9b69e2e3a81d3f498972c98de1ab8f"
+      }
+    },
+    "scam-text": {
+      "naive": {
+        "messages": "45bde5f156a1a42698bab209e32bcd41b3639013d772f644cc3208ed39fb61e2",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "87f48ed9b54024c131a4c79039e207c89203e182990e3fe466a9a51df9d91869",
+        "digest": "50c0057c560e6f60b600676cbd6f3873cd8ce5330e8bf3c0f8d7ecf2a4bb3941"
+      },
+      "transaction-sms-parser": {
+        "messages": "45bde5f156a1a42698bab209e32bcd41b3639013d772f644cc3208ed39fb61e2",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "2eea08224d10964978d3586a888d66c5d152a04c12121a2c209a973071a9258e",
+        "digest": "905970cadd7ed463e3ab506a244978fe9b493193ccab3d2c2d650a080fe6e9f9"
+      },
+      "omoi": {
+        "messages": "45bde5f156a1a42698bab209e32bcd41b3639013d772f644cc3208ed39fb61e2",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "0f4a924a32f3486d1e0bf92e3463994e2231f433c3d91a740056215456c7f5d0",
+        "digest": "f5b103c2ef86121bd4dc652bc7bc9df9bc9bce1eac5da5f6ae99c72f7d4a17cf"
+      },
+      "indian-bank": {
+        "messages": "45bde5f156a1a42698bab209e32bcd41b3639013d772f644cc3208ed39fb61e2",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "953d5a179bf119cfdb2b4bbc0ab4b58ba82427e562df2b4bdcff811a7abc4b0b",
+        "digest": "1943bc6bc2e9ea828be05bd54abf4edbda188b3150d0a28841e36af5856cb1f5"
+      },
+      "smsledger": {
+        "messages": "45bde5f156a1a42698bab209e32bcd41b3639013d772f644cc3208ed39fb61e2",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "c1e94fbc6b5cf7a0f91d9035fe92eb4fc0d0d19c2ac8a41d2678575e9ef381e4",
+        "digest": "23b05da0a15e34c495704b9d6fd80e97e5a228bf201aaa07e74f50a82c481a49"
+      },
+      "pennywise": {
+        "messages": "45bde5f156a1a42698bab209e32bcd41b3639013d772f644cc3208ed39fb61e2",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "b800ff8ee0d408deddd65d45c868727adf97141660de4b64d3a3a757965bd174",
+        "digest": "a114dd06cfd79c2cdf3e4ee7fe302f0020b5cd834b453cde1d2be668840c51b6"
+      },
+      "txnparse": {
+        "messages": "45bde5f156a1a42698bab209e32bcd41b3639013d772f644cc3208ed39fb61e2",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "b800ff8ee0d408deddd65d45c868727adf97141660de4b64d3a3a757965bd174",
+        "digest": "2f3f31e74b3a4bac4bb084bfd0a8a688c24ff8c5f6f2d2bd489dbd5b6150af29"
+      },
+      "altslate": {
+        "messages": "45bde5f156a1a42698bab209e32bcd41b3639013d772f644cc3208ed39fb61e2",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "728f3cbc9e6c0767aceb9a670a9bd66bf127c1527ee584a056b444375c4fdb02",
+        "digest": "8a1dbd3e134573b7f1284ef664a7601b11cf073f912b180a60f482ee9cc4ecb0"
+      },
+      "altslate-shrunk": {
+        "messages": "45bde5f156a1a42698bab209e32bcd41b3639013d772f644cc3208ed39fb61e2",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "077e5c2c55740c6cf3fcf5b965705c031c48c1926016ee79283f9404d315b0cf",
+        "digest": "8cb190bf31e4dfefdd24609e400f17dcbca76c855b35614fb2f5da72a9191c67"
+      },
+      "indicfin": {
+        "messages": "45bde5f156a1a42698bab209e32bcd41b3639013d772f644cc3208ed39fb61e2",
+        "common": "698ab900ec15b6421a87f15f8fd95883c1c8b712eb3732990899fcc7752d09a9",
+        "code": "14ba4d09377a83099ce30ecbb0dfdb4234d99b5065597cc3d7a454e8b4376971",
+        "digest": "1fd57e66a484da4416c9bba3cd3f8bdd261b656bee86a3ee138f71ff51e66273"
+      }
+    }
+  }
+}

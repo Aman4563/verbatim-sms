@@ -1,0 +1,5 @@
+# Written by our scripts. GitHub folds them up when it shows a change.
+results/messages/** linguist-generated
+results/outcomes/** linguist-generated
+results/summary.json linguist-generated
+data/first-run.json linguist-generated
