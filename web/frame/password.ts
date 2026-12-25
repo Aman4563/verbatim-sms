@@ -16,7 +16,7 @@ const CODE = words(
 );
 /** Such a message may hold a password even if it never names one. */
 const SPEAKS_OF_ONE = new RegExp(
-  `${CODE}|${words(String.raw`(?:not|never)\s+share|kisi\s+(?:ko|se)\s+(?:na|mat|nahi)|किसी\s+(?:को|से)\s+(?:न|मत|नहीं)`)}`,
+  `${CODE}|${words(String.raw`(?:log|sign)[\s-]?in|लॉग\s?इन|लॉगिन|(?:not|never)\s+share|kisi\s+(?:ko|se)\s+(?:na|mat|nahi)|किसी\s+(?:को|से)\s+(?:न|मत|नहीं)`)}`,
   "iu",
 );
 

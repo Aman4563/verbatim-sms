@@ -17,7 +17,7 @@ const DOORS: [where: object, names: string][] = [
     `Notification PaymentRequest PresentationRequest SpeechRecognition SpeechSynthesisUtterance speechSynthesis
     webkitSpeechRecognition`,
   ],
-  // Browsers connect to some elements before anybody clicks on them, and no policy covers that. So nothing makes one.
+  // Browsers connect to some elements before anybody clicks on them, and no policy covers that. So what makes one goes.
   [globalThis, "Audio DOMParser HTMLOutputElement Image Option TextTrackCue VTTCue XSLTProcessor"],
   // A class of one's own can be a link, and `new` makes one.
   [CustomElementRegistry.prototype, "define"],

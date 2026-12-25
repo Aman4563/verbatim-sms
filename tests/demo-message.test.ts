@@ -39,12 +39,17 @@ const WORDINGS = [
   "§ डालकर ₹500 के भुगतान की पुष्टि करें। कार्ड x9887। यह कोड गोपनीय रखें।",
   "आपका पासवर्ड § है",
   "सत्यापन कोड: §",
+  // Some never name it.
+  "Use § to log in to NetBanking",
+  "NetBanking login ke liye § daalein",
+  "नेटबैंकिंग में लॉगिन के लिए § डालें",
 ];
 /** Banks put such a line under payments too. */
 const WARNINGS = [
   "Never share your OTP, PIN or password with anybody.",
   "Do not share OTP/PIN/CVV. Not you? Call 1800 123 4567 or SMS BLOCK 1234 to 56161.",
   "OTP kisi ko na batayein.",
+  "Log in to NetBanking to see more.",
   "अपना ओटीपी या पिन किसी को न बताएं।",
 ];
 
