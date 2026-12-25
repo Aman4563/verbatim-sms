@@ -21,8 +21,10 @@ export async function serve({ html, headers }: Page, port = 0): Promise<Served> 
     const { pathname } = new URL(request.url ?? "/", "http://localhost");
     for (const [name, value] of Object.entries(headers)) response.setHeader(name, value);
     response.setHeader("Content-Type", "text/html; charset=utf-8");
-    response.statusCode = pathname === "/" ? 200 : 404;
-    response.end(pathname === "/" ? html : "");
+    // A host of plain files has the page under its file's name too.
+    const found = pathname === "/" || pathname === "/index.html";
+    response.statusCode = found ? 200 : 404;
+    response.end(found ? html : "");
   });
   server.listen(port, "127.0.0.1");
   await new Promise<void>((resolve, reject) => {

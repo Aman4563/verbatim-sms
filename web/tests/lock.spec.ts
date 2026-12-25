@@ -11,6 +11,7 @@ import { tryEverything } from "./everything.ts";
 import type { Order } from "./hostile.ts";
 import { listen, listenForNames, ZONE } from "./listen.ts";
 import { arrive, type Case, goTo, serveCase } from "./open.ts";
+import { otherSite } from "./sites.ts";
 import { expect, test } from "./visitor.ts";
 import { type Target, WAYS, type Way } from "./ways.ts";
 
@@ -154,18 +155,6 @@ const siteBefore = (url: string) => `<!doctype html>
     const entry = Number(location.search.slice(1));
     if (entry > 0) fetch("/heard?" + (LAST + 1 - entry));
     else for (let next = 1; next <= LAST; next += 1) history.pushState(null, "", "?" + next);
-  </script>`;
-
-/** Another site. It calls the box, and it tells its own server whatever it hears. */
-const otherSite = (how: "opener" | "framer", url: string) => `<!doctype html>
-  <title>Another site</title>
-  ${how === "framer" ? `<iframe src="${url}" width="900" height="900"></iframe>` : "<button>Open</button>"}
-  <script>
-    addEventListener("message", ({ data }) => fetch("/heard?" + data));
-    document.querySelector("button")?.addEventListener("click", () => {
-      const page = open("${url}");
-      setInterval(() => page.frames[0]?.postMessage("Is anybody there?", "*"), 100);
-    });
   </script>`;
 
 /**
