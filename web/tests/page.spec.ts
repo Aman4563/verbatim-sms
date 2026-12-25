@@ -38,20 +38,19 @@ const PAID =
   "Rs.90.00 debited from A/c XX4521 to ASHA STORES on 05-01-26. UPI Ref 12. Avl Bal Rs.700.00";
 
 /** Collects whatever the page writes into the console, and errors. */
-function listenToConsole(page: Page): string[] {
+function listenToConsole(page: Page) {
   const said: string[] = [];
-  // Firefox and WebKit write down that our own check was refused, as it has to be. Once for the policy in the page and once
-  // for the one in the header, and any more would be somebody else's.
-  let ownChecks = 2;
-  const isOwnCheck = (text: string) =>
-    /blocked a JavaScript eval \(script-src\)|^Refused to apply a stylesheet because its hash/.test(
-      text,
-    ) && ownChecks-- > 0;
-  page.on("console", (message) => {
-    if (!isOwnCheck(message.text())) said.push(message.text());
-  });
+  page.on("console", (message) => said.push(message.text()));
   page.on("pageerror", ({ message }) => said.push(message));
-  return said;
+  /** Firefox and WebKit write down that our own check was refused, as it has to be. It is over a second after the start. */
+  async function afterOwnCheck() {
+    await page.waitForTimeout(1200);
+    const isOwn =
+      /blocked a JavaScript eval \(script-src\)|^Refused to apply a stylesheet because its hash/;
+    expect(said.filter((line) => !isOwn.test(line))).toEqual([]);
+    said.length = 0;
+  }
+  return { said, afterOwnCheck };
 }
 
 /** What the benchmark found for a message with its sender. */
@@ -379,8 +378,9 @@ test("hiding a password moves neither the cursor nor the focus", async ({ open }
 });
 
 test("nothing of a message is kept or put anywhere", async ({ page, open }) => {
-  const said = listenToConsole(page);
+  const { said, afterOwnCheck } = listenToConsole(page);
   const demo = await open();
+  await afterOwnCheck();
   const before = {
     url: page.url(),
     title: await page.title(),
@@ -494,12 +494,13 @@ test("the box says so if a way out of it is open, and why", async ({
 });
 
 test("tools that go wrong harm neither the page nor each other", async ({ page, open }) => {
-  const said = listenToConsole(page);
+  const { said, afterOwnCheck } = listenToConsole(page);
   page.on("dialog", (dialog) => said.push(dialog.message()));
   const file = "web/tests/odd.ts";
   const demo = await open({
     tools: ["stuck", "crashing", "rude"].map((name) => ({ file, name })),
   });
+  await afterOwnCheck();
   await demo.read(PAID);
   await expect(demo.cell("stuck", "amountPaise")).toContainText("Rs 90");
   await expect(demo.cell("crashing", "amountPaise")).toContainText("No answer");
