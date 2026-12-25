@@ -95,7 +95,7 @@ test("a sample and an own message are read, and nothing is asked of anybody else
   await demo.settled();
   await demo.choose("Refund, Hinglish");
   await demo.read(PAID);
-  await expect(demo.frame.locator("[data-field=amount]", { hasText: "90" })).not.toHaveCount(0);
+  await expect(demo.frame.locator("[data-field=amountPaise]", { hasText: "Rs 90" })).not.toHaveCount(0);
   await expect(demo.frame.locator("#no-gap")).toBeVisible();
   await expect(demo.frame.locator("#gap")).toBeHidden();
   // What a host adds to a page asks for its own things a little later.
@@ -129,6 +129,8 @@ async function attempt(
   if (through)
     await visitor.route(ofSite, async (route) => {
       const response = await route.fetch();
+      // Not every browser reports an answer that was passed through and then not shown.
+      if (route.request().isNavigationRequest()) status = response.status();
       const headers = response.headers();
       // The body arrives unpacked here.
       delete headers["content-encoding"];
@@ -214,6 +216,9 @@ test.describe("a way that only a header closes", () => {
       test.skip(!browsers.includes(browserName), "shut there without the header");
       const asHosted = await attempt(visitor, way);
       expect(asHosted).toEqual({ heard: [], status: 200 });
+      // WebKit doesn't apply this header to an answer that a test passes through, so there the next two would say nothing.
+      // That its way works without the header is shown against a local server in lock.spec.ts.
+      if (browserName === "webkit" && name === "Cross-Origin-Opener-Policy") return;
       // The next two show that the silence means something: the way works from this address, and the one header shuts it.
       const through = await attempt(visitor, way, { through: true });
       expect(through).toEqual({ heard: [], status: 200 });
