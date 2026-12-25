@@ -398,6 +398,33 @@ test("tools that go wrong harm neither the page nor each other", async ({ page, 
   expect(said).toEqual([]);
 });
 
+/** The pixels a browser draws for these colours, because each browser writes a colour in its own way. */
+const drawn = (page: Page, colours: string[]) =>
+  page.evaluate((all) => {
+    const context = document.createElement("canvas").getContext("2d");
+    if (context === null) throw new Error("nothing to draw on");
+    return all.map((colour) => {
+      if (!CSS.supports("color", colour)) throw new Error(`${colour} is no colour`);
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = colour;
+      context.fillRect(0, 0, 1, 1);
+      return [...context.getImageData(0, 0, 1, 1).data];
+    });
+  }, colours);
+
+/** How well one colour can be read on the other, as WCAG counts it. */
+function contrast(...colours: number[][]): number {
+  const [light = 0, dark = 0] = colours
+    .map((colour) => {
+      const [red = 0, green = 0, blue = 0] = colour
+        .map((part) => part / 255)
+        .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    })
+    .sort((one, other) => other - one);
+  return (light + 0.05) / (dark + 0.05);
+}
+
 test("a value lights up in the message and then appears, within 600 ms and never while somebody types", async ({
   page,
   open,
@@ -420,15 +447,37 @@ test("a value lights up in the message and then appears, within 600 ms and never
       }
       return document.getAnimations().map((animation) => {
         const { delay = 0, endTime = 0 } = animation.effect?.getComputedTiming() ?? {};
-        const target = (animation.effect as KeyframeEffect).target;
+        const target = (animation.effect as KeyframeEffect).target as Element;
+        const [begin, end] = [Number(delay), Number(endTime)];
+        const colourAt = (time: number) => {
+          animation.pause();
+          animation.currentTime = time;
+          return getComputedStyle(target).backgroundColor;
+        };
         return {
-          field: target?.closest("[data-field]")?.getAttribute("data-field"),
-          isMark: target?.tagName === "MARK",
-          begin: Number(delay),
-          end: Number(endTime),
+          field: target.closest("[data-field]")?.getAttribute("data-field"),
+          isMark: target.tagName === "MARK",
+          begin,
+          end,
+          waiting: begin > 0 ? colourAt(begin - 1) : null,
+          lit: colourAt(begin + 0.4 * (end - begin)),
+          ink: getComputedStyle(box ?? target).color,
         };
       });
     }, key);
+  for (const colorScheme of ["dark", "light"] as const) {
+    await page.emulateMedia({ colorScheme });
+    const marks = (await play()).filter(({ isMark }) => isMark);
+    // A value isn't marked before its turn, and it can be read while it lights up.
+    const waiting = marks.flatMap((mark) => mark.waiting ?? []);
+    expect(waiting.length).toBeGreaterThan(2);
+    for (const [, , , solid] of await drawn(page, waiting)) expect(solid).toBe(0);
+    for (const { ink, lit } of marks) {
+      const [text = [], ground = []] = await drawn(page, [ink, lit]);
+      expect(ground[3]).toBe(255);
+      expect(contrast(text, ground)).toBeGreaterThanOrEqual(4.5);
+    }
+  }
   const all = await play();
   expect(all.filter(({ isMark }) => isMark).length).toBeGreaterThan(3);
   expect(Math.max(...all.map(({ end }) => end))).toBeLessThanOrEqual(600);
