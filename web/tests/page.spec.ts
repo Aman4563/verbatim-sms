@@ -42,12 +42,17 @@ function listenToConsole(page: Page) {
   const said: string[] = [];
   page.on("console", (message) => said.push(message.text()));
   page.on("pageerror", ({ message }) => said.push(message));
-  /** Firefox and WebKit write down that our own check was refused, as it has to be. It is over a second after the start. */
+  /**
+   * Firefox and WebKit write down that our own check was refused, as it has to be: one line for each policy that holds in the
+   * box, and there are three. Firefox is asked twice. The number matters, because in WebKit any other style that is refused
+   * gives the same line. It is over a second after the start, and from then on nothing may come at all.
+   */
   async function afterOwnCheck() {
     await page.waitForTimeout(1200);
     const isOwn =
       /blocked a JavaScript eval \(script-src\)|^Refused to apply a stylesheet because its hash/;
     expect(said.filter((line) => !isOwn.test(line))).toEqual([]);
+    expect(said).toHaveLength({ firefox: 6, webkit: 3 }[test.info().project.name] ?? 0);
     said.length = 0;
   }
   return { said, afterOwnCheck };
