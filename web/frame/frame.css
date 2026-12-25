@@ -118,8 +118,12 @@ label {
   font-weight: 400;
 }
 
+/* What people come here for. */
 #own {
   margin-left: auto;
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 input,
@@ -173,6 +177,8 @@ input {
 }
 
 .mirror {
+  --lit: color-mix(in srgb, var(--accent) 45%, var(--panel));
+
   color: transparent;
   user-select: none;
 }
@@ -551,10 +557,16 @@ textarea {
   --at: 3;
 }
 
+/* Until its turn comes, a value isn't marked at all. The colour in between leaves the text readable. */
 @keyframes light {
   from {
-    background: var(--accent);
-    box-shadow: 0 0 0 4px var(--accent);
+    background: transparent;
+    box-shadow: none;
+  }
+
+  40% {
+    background: var(--lit);
+    box-shadow: 0 0 0 4px var(--lit);
   }
 }
 

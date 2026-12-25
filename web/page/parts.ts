@@ -136,6 +136,8 @@ export function outerParts(ids: readonly string[]): Record<string, string> {
   return {
     all: count,
     Others: capital(others),
+    others,
+    most: String(Math.max(...vendored.map((tool) => countsOf(tool).paymentsRight))),
     messages: String(counts.messages),
     payments: String(counts.payments),
     labels: html`${LABELS}`.text,

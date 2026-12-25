@@ -416,6 +416,11 @@ test("a value lights up in the message and then appears, within 600 ms and never
   await demo.settled();
   expect(await animations()).toEqual([]);
 
+  // When it is over, the page is as if there had been none.
+  await demo.choose("UPI payment");
+  await expect(demo.frame.locator("body.play")).toHaveCount(1);
+  await expect(demo.frame.locator("body.play")).toHaveCount(0);
+
   await page.emulateMedia({ reducedMotion: "reduce" });
   await demo.choose("One-time password");
   expect(await animations()).toEqual([]);

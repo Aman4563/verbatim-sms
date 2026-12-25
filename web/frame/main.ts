@@ -9,6 +9,9 @@ import { cut, forTools, HIDDEN, hideCode, LONGEST, showsTwoPayments } from "./me
 import { makeView, type Sample } from "./view.ts";
 import { openTool } from "./workers.ts";
 
+/** A little longer than the animation in frame.css. */
+const PLAY_MS = 650;
+
 const find = <Kind extends HTMLElement>(selector: string) =>
   document.querySelector(selector) as Kind;
 const notLocked = find("#not-locked");
@@ -62,12 +65,19 @@ async function main() {
   let next: { text: string; sender: string; play: boolean } | null = null;
   let isReading = false;
 
+  let playing: ReturnType<typeof setTimeout> | undefined;
+  /** Nothing of the animation is left behind when it is over. */
+  function stopPlaying() {
+    clearTimeout(playing);
+    document.body.classList.remove("play");
+  }
+
   const sampleOf = (text: string): Sample | null =>
     samples.find((sample) => shownText(sample.text) === text) ?? null;
 
   function show(text: string, readings: Parameters<typeof view.show>[2], play: boolean) {
     const sample = sampleOf(text);
-    document.body.classList.remove("play");
+    stopPlaying();
     view.show(text, sample, readings);
     for (const button of buttons.querySelectorAll("button"))
       button.setAttribute("aria-pressed", String(button.dataset.id === sample?.id));
@@ -76,6 +86,7 @@ async function main() {
       // Reading a size makes the browser see that the class was gone, so that the animation starts again.
       void document.body.offsetWidth;
       document.body.classList.add("play");
+      playing = setTimeout(stopPlaying, PLAY_MS);
     }
   }
 

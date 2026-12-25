@@ -190,7 +190,12 @@ pre {
   .pair {
     display: grid;
     grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto 1fr;
     gap: 0 4rem;
+  }
+
+  #privacy {
+    grid-area: 1 / 2 / span 2;
   }
 }
 

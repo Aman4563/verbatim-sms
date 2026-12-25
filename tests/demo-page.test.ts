@@ -47,6 +47,17 @@ test("every tool stands in the table, with the figures of the results file", () 
   }
 });
 
+test("the sentence above the table is true of every tool that it is about", () => {
+  const right = tools
+    .filter(({ id }) => id !== "naive")
+    .map(({ id }) => summary.sets.dev?.groups.all?.tools[id]?.parts["en-hinglish"]?.withSender);
+  const most = Math.max(...right.map((tally) => tally?.paymentsRight ?? Number.NaN));
+  expect(right).toHaveLength(4);
+  expect(words(outer)).toContain(
+    `None of the four tools in the box gets more than ${most} of the payments right.`,
+  );
+});
+
 test("the table is in order, and shows what it takes to answer the same thing every time", () => {
   const payments = rows.map(({ cells }) => Number(cells[1]?.split(" ")[0]));
   expect(payments).toEqual([...payments].sort((a, b) => b - a));
