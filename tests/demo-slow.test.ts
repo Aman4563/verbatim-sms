@@ -7,6 +7,7 @@ import { naive } from "../src/tools/naive.ts";
 import { LONGEST, showsTwoPayments } from "../web/frame/message.ts";
 import { notesOn } from "../web/frame/notes.ts";
 import { hideCode, hideInSender } from "../web/frame/password.ts";
+import { findPlaces } from "../web/frame/places.ts";
 
 /** A rule needs a few milliseconds. This leaves room for a busy computer. */
 const LIMIT_MS = 500;
@@ -23,6 +24,7 @@ const RULES: [does: string, run: (text: string) => unknown][] = [
   ["hides one in the field for the sender", hideInSender],
   ["notices two payments", showsTwoPayments],
   ["finds what is odd about a reading", (text) => notesOn(text, reading)],
+  ["finds where a value stands", (text) => findPlaces(text, [reading])],
   ["reads it in a dozen lines", (text) => naive.read({ sender: null, text } as ToolInput)],
 ];
 
