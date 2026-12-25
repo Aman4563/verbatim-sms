@@ -1,5 +1,8 @@
 /** The page as it is built, before a browser sees it: its numbers, its words, and what it may do. */
-import { readdirSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test } from "vitest";
 import { checkPublicText } from "../scripts/public-text.ts";
 import { modelBytes } from "../src/bench/extras.ts";
@@ -204,5 +207,22 @@ test("what a test leaves out is there in the page that people get", async () => 
       layer,
       same: false,
     });
+  }
+});
+
+test("the build gives the same file each time, and prints the hash to compare it with what a server sends", () => {
+  const root = join(import.meta.dirname, "..");
+  mkdirSync(join(root, ".cache"), { recursive: true });
+  const folder = mkdtempSync(join(root, ".cache", "built-page-"));
+  try {
+    const said = execFileSync(process.execPath, [join(root, "web", "build.ts"), folder], {
+      encoding: "utf8",
+    });
+    const built = readFileSync(join(folder, "index.html"), "utf8");
+    // Not `toBe(html)`, which would print the whole page if it failed.
+    expect(built === html).toBe(true);
+    expect(said).toContain(createHash("sha256").update(built).digest("hex"));
+  } finally {
+    rmSync(folder, { recursive: true });
   }
 });

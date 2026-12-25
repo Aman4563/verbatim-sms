@@ -70,6 +70,8 @@ jobs:
       - run: npm run report -- --check
       - run: npm run vendor-tools -- --check
       - run: npm run tool-examples
+      # Prints the hash of the page, to compare it with what a server sends.
+      - run: npm run build-page
 
   shrink:
     runs-on: ubuntu-latest

@@ -88,7 +88,8 @@ Not every browser has every way. These are silent even without a lock:
 - **Helpers of the browser.** Some translate or check the spelling on a server. The box asks them not to, with
   `translate="no"`, `spellcheck="false"` and `writingsuggestions="false"`. We can't test what a browser does with that.
 - **Another page.** Whoever runs the server could send a different page tomorrow. `npm run build-page` makes the same file each
-  time, so it can be compared with what the server sent.
+  time and prints its SHA-256. So does the `test` job on GitHub, for every change. `curl -s <address> | shasum -a 256` gives
+  the one of what a server sends.
 
 ## What the host has to send
 

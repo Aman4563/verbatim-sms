@@ -258,4 +258,6 @@ if (import.meta.main) {
   writeFileSync(join(folder, "index.html"), html);
   writeFileSync(join(folder, "vercel.json"), `${JSON.stringify(hostFile(headers), null, 2)}\n`);
   console.log(`page: ${Math.round(html.length / 1000)} kB in ${folder}`);
+  // Whoever wants to know whether a server sends this very page compares this.
+  console.log(`SHA-256 of index.html: ${createHash("sha256").update(html).digest("hex")}`);
 }
