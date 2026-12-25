@@ -1,13 +1,15 @@
 /**
- * Calls every function and sets every property that a script in a page can reach, each time with an address of its own. A
+ * Calls the functions and sets the properties that a script in a page can reach, each time with an address of its own. A
  * list of names is never complete: browsers get new ways to make an element or to ask for something, and nobody has to
- * call them so.
+ * call them so. This isn't complete either. It leaves some out, guesses what a function wants, and tries one step at a time.
  */
 export interface Search {
   /** With a # where the number of the try goes. */
   address: string;
   /** What the language itself brings. It can't ask for anything, and the search needs it whole. */
   language: string[];
+  /** For how many things it has room. One that meets more hasn't looked at all of them. */
+  room: number;
 }
 
 export interface Found {
@@ -15,10 +17,12 @@ export interface Found {
   tried: string[];
   /** What gave an element of a kind that wasn't in the page before. */
   made: string[];
+  /** At how many things it looked. */
+  things: number;
 }
 
 /** It runs inside the page, so it may use nothing but its argument. Afterwards the page is a ruin. */
-export async function tryEverything({ address: form, language }: Search): Promise<Found> {
+export async function tryEverything({ address: form, language, room }: Search): Promise<Found> {
   /** They leave the page, lead back to where we are, or ask a person something. ways.ts tries the first by themselves. */
   const LEFT_OUT = new Set([
     ...language,
@@ -31,7 +35,6 @@ export async function tryEverything({ address: form, language }: Search): Promis
     imagesrcset longdesc lowsrc manifest ping poster profile src srcset style usemap xlink:href`.split(
       /\s+/,
     );
-  const MOST_THINGS = 1500;
   const HTML = "http://www.w3.org/1999/xhtml";
 
   const [root, head, body] = [document.documentElement, document.head, document.body];
@@ -56,7 +59,7 @@ export async function tryEverything({ address: form, language }: Search): Promis
   const isNode = (value: unknown): value is Element =>
     isObject(value) && typeof quietly(() => (value as Node).nodeType) === "number";
   function add(thing: unknown) {
-    if (!isObject(thing) || seen.has(thing) || things.length >= MOST_THINGS) return;
+    if (!isObject(thing) || seen.has(thing) || things.length >= room) return;
     seen.add(thing);
     things.push(thing);
   }
@@ -214,5 +217,5 @@ export async function tryEverything({ address: form, language }: Search): Promis
       owner = Object.getPrototypeOf(here);
     }
   }
-  return { tried, made: [...made].sort() };
+  return { tried, made: [...made].sort(), things: things.length };
 }

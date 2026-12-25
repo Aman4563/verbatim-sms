@@ -199,7 +199,7 @@ test("nobody is promised more than we know", () => {
   for (const text of texts) {
     expect(text.length).toBeGreaterThan(50);
     expect(text).not.toMatch(
-      /no way to (?:connect|send)|nothing (?:can )?(?:gets?|leaves?)\b|(?:can't|cannot|can never) (?:leave|get out)|impossible|guarantee|unbreakable|every way we know|\b(?:100|completely|absolutely) (?:%|safe|secure|private)/i,
+      /no way to (?:connect|send)|nothing (?:can )?(?:gets?|leaves?)\b|(?:can't|cannot|can never) (?:leave|get out)|impossible|guarantee|unbreakable|every way we know|calls (?:all|every)|every (?:function|property)|each way out that we tried|\b(?:100|completely|absolutely) (?:%|safe|secure|private)/i,
     );
   }
   for (const text of [words(outer), file("docs/demo.md").replace(/\s+/g, " ")]) {

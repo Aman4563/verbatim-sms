@@ -108,11 +108,14 @@ box, or the header does it. "Silent" are those that get nothing out of this brow
 | link in the frame                             | switched off |              |              |
 | refresh of the frame                          | switched off |              |              |
 
-**A list is never complete, because browsers get new ways all the time.** So [a search](../web/tests/everything.ts) calls
-every function and sets every property that a script in the box can reach, each with an address of its own. That makes about
-50,000 tries in each browser. Without the locks it hears from `innerHTML`, `fetch` and many others. With them it hears
-nothing, even if the headers are missing, and nothing makes an element of a new kind. It tries one step at a time, so it can
-miss a way that needs several.
+**A list is never complete, because browsers get new ways all the time.** So [a search](../web/tests/everything.ts) looks for
+others. It calls the functions and sets the properties that a script in the box can reach, each with an address of its own.
+That makes 80,000 to 300,000 tries, depending on the browser. Without the locks it hears from `innerHTML`, `fetch` and many
+others. With them it hears nothing, and nothing makes an element of a new kind.
+
+**The search can miss a way too.** It leaves out what moves the frame, such as `location`: the list has those ways, and in
+Chromium only the header stops them. It also leaves out what asks a person something. It can only guess what a function
+wants to be given, and it tries one step at a time.
 
 ## What stays open
 

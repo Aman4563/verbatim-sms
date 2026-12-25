@@ -26,6 +26,10 @@ const namesOf = (ways: readonly Way[]) => ways.map(({ name }) => name);
 
 /** All that JavaScript brings by itself. Node gives it to a place that has nothing else. */
 const LANGUAGE = [...(runInNewContext("Object.getOwnPropertyNames(globalThis)") as string[])];
+/** The search in the locked box needs room for about 13,000 things in Chromium, and for fewer in the others. */
+const ROOM = 100_000;
+/** Without the lock it only has to hear something. */
+const SOME_ROOM = 1500;
 
 /**
  * Doors that the lock has to shut, by where they are found. They stand here once more, so that a test notices one that
@@ -282,18 +286,22 @@ test.describe("from the frame", () => {
     }
   });
 
-  test("no function and no property gets anything out or makes an element, whatever it is called", async ({
+  test("a search finds nothing else that gets out or makes an element, whatever it is called", async ({
     visitor,
     browserName,
   }) => {
-    const search = async (without: Options["without"] & object) => {
+    const search = async (without: Options["without"] & object, room: number) => {
       const { page, frame, served } = await open(visitor, { without, tools: [] });
       const listener = await listen();
       count += 1;
       const zone = `search${count}x${Date.now().toString(36)}.${ZONE}`;
       // A name tells which try it was, even if only a connection arrives.
       const address = HEARS_NAMES ? `http://c#.${zone}/` : `http://127.0.0.1:${listener.port}/c#/`;
-      const { tried, made } = await frame.evaluate(tryEverything, { address, language: LANGUAGE });
+      const { tried, made, things } = await frame.evaluate(tryEverything, {
+        address,
+        language: LANGUAGE,
+        room,
+      });
       await sleep(2000);
       const heard = HEARS_NAMES
         ? (names?.heard ?? []).filter((line) => line.endsWith(zone))
@@ -302,10 +310,10 @@ test.describe("from the frame", () => {
       await page.close();
       served.close();
       listener.close();
-      return { tries: tried.length, made, heard: [...new Set(which)].sort() };
+      return { tries: tried.length, things, made, heard: [...new Set(which)].sort() };
     };
     // The sandbox stays, or the search would take the frame out of its page.
-    const bare = await search(["policy", "headers", "switch-off", "self-check"]);
+    const bare = await search(["policy", "headers", "switch-off", "self-check"], SOME_ROOM);
     console.log(`${browserName}, found without the lock:`, JSON.stringify(bare));
     expect(bare.made).toEqual(
       expect.arrayContaining(["Document.createElement", "Range.createContextualFragment"]),
@@ -313,10 +321,13 @@ test.describe("from the frame", () => {
     expect(bare.heard).toEqual(
       expect.arrayContaining(["Element.innerHTML", "background of body", "window.fetch"]),
     );
-    const locked = await search(["headers"]);
-    console.log(`${browserName}, tries with the lock:`, locked.tries);
-    expect(locked.tries).toBeGreaterThan(10_000);
-    expect(locked).toEqual({ tries: locked.tries, made: [], heard: [] });
+    const locked = await search(["headers"], ROOM);
+    const { tries, things } = locked;
+    console.log(`${browserName}, with the lock: ${tries} tries on ${things} things`);
+    expect(tries).toBeGreaterThan(50_000);
+    // Otherwise it stopped before it had looked at all that it met.
+    expect(things).toBeLessThan(ROOM);
+    expect(locked).toEqual({ tries, things, made: [], heard: [] });
   });
 });
 
