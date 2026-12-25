@@ -13,6 +13,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -20,11 +21,12 @@ import {
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { afterAll, describe, expect, test } from "vitest";
 import {
   answers,
   badPlace,
   countsFile,
+  linesNeeded,
   messagesIn,
   noCounts,
   openWays,
@@ -47,19 +49,30 @@ const MESSAGES = [
   `Your OTP is 482913 for ${MARKER}. Do not share it.\x1b]52;c;AAAA\x07`,
 ].join("\n\n");
 
-const scratch = () => realpathSync(mkdtempSync(join(tmpdir(), "private-")));
+const made: string[] = [];
+/** A new folder, which is removed after the tests. */
+function scratch(start = join(tmpdir(), "private-")): string {
+  const folder = realpathSync(mkdtempSync(start));
+  made.push(folder);
+  return folder;
+}
+afterAll(() => {
+  for (const folder of made) rmSync(folder, { recursive: true, force: true });
+});
 
 /** A file of invented messages in a folder of its own, which only its owner can read. */
 function setUp(text = MESSAGES) {
   const base = scratch();
-  const [home, temporary, folder] = ["home", "tmp", "messages"].map((name) => join(base, name));
-  for (const path of [home, temporary, folder] as string[]) mkdirSync(path, { mode: 0o700 });
+  // Short, so that the script makes its folder here and not in /tmp.
+  const temporary = scratch("/tmp/t-");
+  const [home, folder] = ["home", "messages"].map((name) => join(base, name));
+  for (const path of [home, folder] as string[]) mkdirSync(path, { mode: 0o700 });
   const file = join(folder as string, "messages.txt");
   writeFileSync(file, text, { mode: 0o600 });
   return {
     base,
     home: home as string,
-    temporary: temporary as string,
+    temporary,
     file,
     counts: join(folder as string, "messages.counts.json"),
   };
@@ -76,13 +89,16 @@ const filesIn = (folder: string): string[] =>
  * program that shows the messages, like a crash.
  */
 const TERMINAL = `
-import os, pty, select, signal, subprocess, sys, time
-keys, extra, command = sys.argv[1], int(sys.argv[2]), sys.argv[3:]
+import fcntl, os, pty, select, signal, struct, subprocess, sys, termios, time
+keys, extra, columns, rows, command = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5:]
+def resize(where, columns, rows):
+    fcntl.ioctl(where, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
 leak = os.open(os.environ["LEAK"], os.O_WRONLY | os.O_CREAT, 0o600) if extra else None
 pid, fd = pty.fork()
 if pid == 0:
     if extra:
         os.dup2(leak, 5)
+    resize(0, columns, rows)
     os.execv(command[0], command)
 output, asked, used, end = b"", 0, 0, time.time() + 60
 while time.time() < end:
@@ -95,10 +111,12 @@ while time.time() < end:
     if not data:
         break
     output += data
-    count = output.count(b"[r/w/n/q] ")
+    count = output.count(b"[r/w/n/q] ") + output.count(b"[s/q] ")
     if count > asked and used < len(keys):
         asked = count
-        if keys[used] == "K":
+        if keys[used] == "B":
+            resize(fd, 100, 60)
+        elif keys[used] == "K":
             listed = subprocess.run(["ps", "-axo", "pid=,ppid=,command="], capture_output=True, text=True).stdout
             for line in listed.splitlines():
                 child, parent, what = line.split(None, 2)
@@ -121,16 +139,29 @@ interface Run {
   root?: string;
   /** Leave a file open as number 5, as a caller could. */
   leak?: string;
+  /** The size of the window. */
+  columns?: number;
+  rows?: number;
 }
 
 function inTerminal(
   { home, temporary, file }: { home: string; temporary: string; file: string },
-  { keys = "", env = {}, root = ROOT, leak }: Run = {},
+  { keys = "", env = {}, root = ROOT, leak, columns = 80, rows = 40 }: Run = {},
 ) {
   const node = join(process.execPath, "..");
   const { status, stdout } = spawnSync(
     "python3",
-    ["-I", "-c", TERMINAL, keys, leak ? "1" : "0", join(root, "try-private"), file],
+    [
+      "-I",
+      "-c",
+      TERMINAL,
+      keys,
+      leak ? "1" : "0",
+      `${columns}`,
+      `${rows}`,
+      join(root, "try-private"),
+      file,
+    ],
     {
       encoding: "utf8",
       timeout: 90_000,
@@ -240,6 +271,24 @@ describe("the file of messages", () => {
     expect(() => readPrivate(file, file, home)).toThrow(/second name/);
   });
 
+  test("a folder of iCloud is refused wherever HOME points", () => {
+    const path = "/Users/somebody/Library/Mobile Documents/x/m.txt";
+    expect(badPlace(path, "/var/empty")).toMatch(/iCloud Drive/);
+    const other = "/Volumes/disk/Library/CloudStorage/x/m.txt";
+    expect(badPlace(other, "/var/empty")).toMatch(/synced/);
+  });
+
+  test("text that isn't UTF-8 is refused", () => {
+    const { file, home } = setUp();
+    writeFileSync(file, Buffer.from([0x52, 0x73, 0x20, 0xff, 0xfe, 0x35]));
+    expect(() => readPrivate(file, file, home)).toThrow("not plain UTF-8");
+  });
+
+  test("a sign that may be wide counts as two", () => {
+    expect(linesNeeded("a".repeat(81), 80)).toBe(2);
+    expect(linesNeeded(`${"漢".repeat(41)}\n\nx`, 80)).toBe(4);
+  });
+
   test("the counts hold no text of a message", () => {
     const text = countsFile(noCounts(tools), 3, tools);
     expect(Object.keys(JSON.parse(text))).toEqual(["about", "messages", "versions", "tools"]);
@@ -294,7 +343,7 @@ describe.skipIf(!MAC)("the lock (needs macOS)", { timeout: 90_000 }, () => {
   const port = ({ server }: { server: Server }) => (server.address() as { port: number }).port;
 
   async function attempts(locked: boolean) {
-    const folder = realpathSync(mkdtempSync("/tmp/lock-"));
+    const folder = scratch("/tmp/lock-");
     const socket = join(folder, "s");
     const all = [
       await listening({ port: 0, host: "127.0.0.1" }),
@@ -343,14 +392,14 @@ describe.skipIf(!MAC)("the lock (needs macOS)", { timeout: 90_000 }, () => {
   });
 
   test("without a lock the check finds every way open", async () => {
-    const folder = realpathSync(mkdtempSync("/tmp/lock-"));
+    const folder = scratch("/tmp/lock-");
     const tcp4 = await listening({ port: 0, host: "127.0.0.1" });
     const tcp6 = await listening({ port: 0, host: "::1" });
     const local = await listening({ path: join(folder, "s") });
     const open = await openWays({ folder, port4: port(tcp4), port6: port(tcp6) });
     for (const { server } of [tcp4, tcp6, local]) server.close();
     // The look-up of a name can only succeed with a network.
-    expect(open.filter((way) => way !== "the look-up of a name")).toHaveLength(9);
+    expect(open.filter((way) => way !== "the look-up of a name")).toHaveLength(11);
   });
 
   test("the profile allows these things and no others", () => {
@@ -411,6 +460,7 @@ describe.skipIf(!MAC)("starts only when locked (needs macOS)", { timeout: 90_000
       added('(allow process-exec (literal "/usr/bin/true"))'),
       "another program \\(started",
     ],
+    ["the services of macOS", added("(allow mach-lookup)"), "a service of macOS"],
   ])("with %s it refuses", (_name, edit, named) => {
     const place = setUp();
     // If the file were looked at first, the refusal would be about this.
@@ -460,6 +510,34 @@ describe.skipIf(!MAC)("starts only when locked (needs macOS)", { timeout: 90_000
     expect(existsSync(trace)).toBe(false);
   });
 
+  test.each([
+    ["the file itself", false],
+    ["its folder, from which the file took it", true],
+  ])("an access list on %s is refused", (_name, onFolder) => {
+    const place = setUp();
+    const rule = `everyone allow read${onFolder ? ",file_inherit" : ""}`;
+    const target = onFolder ? join(place.file, "..") : place.file;
+    expect(spawnSync("/bin/chmod", ["+a", rule, target]).status).toBe(0);
+    if (onFolder) {
+      rmSync(place.file);
+      writeFileSync(place.file, MESSAGES, { mode: 0o600 });
+    }
+    const { status, screen } = inTerminal(place);
+    expect(screen).toContain(
+      "an access list lets others at the file. Make it clean with: chmod -N",
+    );
+    expect(screen).not.toContain(MARKER);
+    expect(status).toBe(3);
+    expect(spawnSync("/bin/chmod", ["-N", place.file]).status).toBe(0);
+    expect(inTerminal(place, { keys: "q" }).screen).toContain(MARKER);
+  });
+
+  test("without HOME it says so", () => {
+    const { status, screen } = inTerminal(setUp(), { env: { HOME: "" } });
+    expect(screen).toContain("HOME is not set");
+    expect(status).toBe(3);
+  });
+
   test("assistant refused", () => {
     const place = setUp();
     for (const name of ["CLAUDECODE", "CODEX_SANDBOX", "GEMINI_CLI"]) {
@@ -498,8 +576,8 @@ describe.skipIf(!MAC)("a whole session (needs macOS)", { timeout: 90_000 }, () =
     expect(screen).not.toContain("482913");
     expect(screen).not.toContain("\x1b]52");
     expect(screen).toContain("<U+001B>]52");
-    expect(screen).toContain("Not run here: the two Kotlin tools");
-    expect(screen).toContain("fewer than 20 messages");
+    expect(screen).toContain("Not run: two Kotlin tools");
+    expect(screen).toContain("Counts say something about your messages");
     expect(afterClearing(screen)).not.toContain(MARKER);
     expect(status).toBe(0);
     const counts = JSON.parse(readFileSync(place.counts, "utf8"));
@@ -547,8 +625,113 @@ describe.skipIf(!MAC)("a whole session (needs macOS)", { timeout: 90_000 }, () =
   test("q keeps the counts of the messages that are done", () => {
     const place = setUp(`${MESSAGES}\n\nRs 5.00 debited.`);
     const { screen } = inTerminal(place, { keys: "rwrrrq" });
-    expect(screen).toContain("Counts of 1 messages");
+    expect(screen).toContain("Counts of 1 message were saved");
     expect(JSON.parse(readFileSync(place.counts, "utf8")).messages).toBe(1);
+  });
+
+  /** What was on the screen at each question. */
+  const asked = (screen: string) =>
+    screen
+      .split("\x1b[H\x1b[2J\x1b[3J")
+      .filter((part) => part.includes("[r/w/n/q] "))
+      .map((part) => part.slice(0, part.indexOf("[r/w/n/q] ")).replaceAll("\r\n", "\n"));
+
+  const EIGHT = Array.from(
+    { length: 8 },
+    (_, at) => `Rs ${at + 10}.00 debited from A/c XX4321 to ${MARKER} on 01-12-26.`,
+  ).join("\n\n");
+
+  test("the message stands above every question, in a window of 80 by 24", () => {
+    const { screen } = inTerminal(setUp(EIGHT), { keys: "w".repeat(60), rows: 24 });
+    const screens = asked(screen);
+    expect(screens.length).toBeGreaterThan(16);
+    for (const one of screens) {
+      expect(one).toContain(`  | Rs `);
+      expect(one).toContain(MARKER);
+      expect(linesNeeded(one, 80)).toBeLessThanOrEqual(24);
+    }
+    expect(screen).not.toContain("Make this window larger");
+    expect(screens[0]).toContain("couldn't read the message");
+  });
+
+  test("a window that is too small is named before the first question", () => {
+    const { screen } = inTerminal(setUp(), { keys: "Bq", rows: 12 });
+    const before = screen.slice(0, screen.indexOf("[r/w/n/q] "));
+    expect(before).toContain(
+      "Make this window larger: the longest message with its question needs",
+    );
+    expect(asked(screen)[0]).toContain(MARKER);
+  });
+
+  test("a message that fits no window can be left out", () => {
+    const long = `Rs 7.00 debited.\n${"line\n".repeat(100)}end`;
+    const place = setUp(`${long}\n\nRs 5.00 debited.`);
+    const { screen } = inTerminal(place, { keys: `s${"r".repeat(20)}` });
+    expect(screen).toContain("Counts of 1 message were saved");
+  });
+
+  test("what is typed before a question is there marks nothing", () => {
+    const root = copy({
+      "src/private/try.ts": (text) =>
+        text.replace(
+          "if (await typedAhead()) return",
+          'process.stdin.unshift(Buffer.from("r"));\n  $&',
+        ),
+    });
+    const place = setUp();
+    inTerminal(place, { root, keys: "q" });
+    expect(existsSync(place.counts)).toBe(false);
+  });
+
+  test("what a tool prints doesn't reach the Terminal", () => {
+    const root = copy({
+      "src/tools/naive.ts": (text) =>
+        text.replace("const out = find", 'console.log("PRINTED-BY-A-TOOL");\n  $&'),
+    });
+    const { screen } = inTerminal(setUp(), { root, keys: "q" });
+    expect(screen).not.toContain("PRINTED-BY-A-TOOL");
+    expect(screen).toContain("[r/w/n/q] ");
+  });
+
+  test("a tool gets zeros in place of a password", () => {
+    const root = copy({
+      "src/tools/naive.ts": (text) =>
+        text.replace(
+          "const out = find",
+          'const got = /\\d{6}/.exec(text)?.[0];\n  if (got) return { direction: "debit", amountPaise: null, accountTail: null, counterparty: "GOT".concat(got), offered: [...FIELDS] };\n  $&',
+        ),
+    });
+    const { screen } = inTerminal(setUp(), { root, keys: "r".repeat(20) });
+    expect(screen).toContain("GOT000000");
+    expect(screen).not.toContain("482913");
+  });
+
+  test('a tool that fails is not shown as "No payment"', () => {
+    const root = copy({
+      "src/tools/naive.ts": (text) =>
+        text.replace("const out = find", 'throw new Error("broken");\n  $&'),
+    });
+    const place = setUp("Your OTP is 482913. Do not share it.");
+    const { screen } = inTerminal(place, { root, keys: "r" });
+    expect(screen).toContain("-   [A dozen lines of our own]");
+    const { naive } = JSON.parse(readFileSync(place.counts, "utf8")).tools;
+    expect(naive.direction).toEqual({ right: 0, wrong: 0, notSure: 0, notRead: 1 });
+  });
+
+  test("not sure is counted as not sure", () => {
+    const place = setUp("Rs 5.00 debited.");
+    inTerminal(place, { keys: "n".repeat(10) });
+    const { naive } = JSON.parse(readFileSync(place.counts, "utf8")).tools;
+    expect(naive.direction).toEqual({ right: 0, wrong: 0, notSure: 1, notRead: 0 });
+    expect(naive.amountPaise).toEqual({ right: 0, wrong: 0, notSure: 1, notRead: 0 });
+  });
+
+  test("a message that was cut is called cut", () => {
+    const { screen } = inTerminal(setUp(`Rs 5.00 debited. ${"word ".repeat(500)}`), {
+      keys: "q",
+      rows: 60,
+    });
+    expect(screen).toContain("Message 1 of 1 (cut off, it is very long)");
   });
 
   test("counts from before are not written over", () => {

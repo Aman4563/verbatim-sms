@@ -14,6 +14,7 @@ refuse() {
 }
 
 [ $# -eq 1 ] || refuse "give one file of messages, such as: ./try-private ~/private-sms/messages.txt"
+[ -n "${HOME:-}" ] || refuse "HOME is not set here. Open a new window of the Terminal app and try again."
 [ "$(uname -s)" = Darwin ] || refuse "this works only on a Mac, because the lock is part of macOS."
 
 # An assistant that runs commands sends what it reads to a server.
@@ -40,6 +41,12 @@ NODE=$(clean "$NODE" -p 'process.versions.node.split(".")[0] >= 26 ? process.exe
 INPUT=$(clean "$NODE" -e 'process.stdout.write(require("node:fs").realpathSync.native(process.argv[1]))' -- "$1" \
   2>/dev/null) || refuse "there is no file at $1"
 COUNTS="${INPUT%.txt}.counts.json"
+
+# An access list can let others read a file whose usual rights don't. `ls` prints its entries below the first line.
+ACL=$(/bin/ls -lde "$INPUT") || refuse "the rights of the file could not be read."
+case "$(printf '%s\n' "$ACL" | tail -n +2)" in
+*" allow "*) refuse "an access list lets others at the file. Make it clean with: chmod -N $(printf '%q' "$INPUT")" ;;
+esac
 
 # Something on this computer to try to reach from inside the lock. It ends by itself after a minute.
 # The path of a socket may hold about 100 signs, so a long temporary folder won't do.

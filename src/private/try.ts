@@ -18,6 +18,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { connect, createServer, type NetConnectOpts } from "node:net";
+import { userInfo } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { cut } from "../../web/frame/message.ts";
 import { forTools, hideCode } from "../../web/frame/password.ts";
@@ -28,7 +29,6 @@ import { type GuardedTool, guarded } from "../tools/guard.ts";
 import { type Tool, tools } from "../tools/registry.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
-const FEW = 20;
 const BIGGEST = 1_000_000;
 
 /** Why this stops, in words that never hold a part of a message. */
@@ -94,6 +94,16 @@ const otherProgram = (): string =>
   (spawnSync("/usr/bin/true", { timeout: 10_000 }).error as NodeJS.ErrnoException | undefined)
     ?.code ?? "started";
 
+/** A service of macOS that knows the names of users. Other services, such as the clipboard, are asked the same way. */
+function serviceAnswers(): boolean {
+  try {
+    userInfo();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export interface Targets {
   folder: string;
   port4: number;
@@ -101,8 +111,9 @@ export interface Targets {
 }
 
 /**
- * Tries each way out. What is returned was not refused by the lock. Only "not permitted" counts as refused: any
- * other failure could be chance, such as a Mac that is offline.
+ * Tries each way out. What is returned was not refused by the lock. Of the connections, files and programs, only
+ * "not permitted" counts as refused: any other failure could be chance, such as a Mac that is offline. A name and a
+ * service of macOS can only be asked whether they answer.
  */
 export async function openWays({ folder, port4, port6 }: Targets): Promise<string[]> {
   const tries: [string, string][] = [
@@ -110,6 +121,8 @@ export async function openWays({ folder, port4, port6 }: Targets): Promise<strin
     ["a connection over IPv6", await reach({ port: port6, host: "::1" })],
     ["a connection to another program's socket", await reach({ path: join(folder, "s") })],
     ["the service that looks up names", await reach({ path: "/var/run/mDNSResponder" })],
+    // An address that is kept for examples. If the lock were open, nothing of a message would go there.
+    ["a connection to another computer", await reach({ port: 443, host: "192.0.2.1" })],
     ["a single packet", await sendPacket(port4)],
     ["waiting for connections", await listen()],
     ["a connection from a second process", fromChild(port4)],
@@ -118,6 +131,7 @@ export async function openWays({ folder, port4, port6 }: Targets): Promise<strin
   ];
   const open = tries.filter(([, how]) => how !== "EPERM").map(([way, how]) => `${way} (${how})`);
   if (await nameFound("example.com")) open.push("the look-up of a name");
+  if (serviceAnswers()) open.push("a service of macOS");
   return open;
 }
 
@@ -157,20 +171,25 @@ const SYNCED = /^(dropbox|onedrive|google ?drive|icloud ?drive|pcloud ?drive|meg
 export function badPlace(path: string, home: string): string | undefined {
   const at = plain(path);
   const homes = [plain(home), plain(real(home))];
-  const under = (...parts: string[]) => homes.some((h) => inside(at, plain(join(h, ...parts))));
+  // HOME can point elsewhere, so the folder of the user in the path counts too.
+  const users = /^\/users\/[^/]+/.exec(at)?.[0];
+  if (users !== undefined) homes.push(users);
   if (inside(at, plain(real(ROOT)))) return "inside this repository, where it could get published";
   for (let folder = dirname(path); folder !== dirname(folder); folder = dirname(folder)) {
     if (there(join(folder, "src", "private", "no-network.sb")))
       return "inside a copy of this repository, where it could get published";
   }
-  if (under("Library", "Mobile Documents")) return "in iCloud Drive, which sends files to Apple";
-  if (under("Library", "CloudStorage")) return "in a folder that is synced to a server";
+  if (`${at}/`.includes("/library/mobile documents/"))
+    return "in iCloud Drive, which sends files to Apple";
+  if (`${at}/`.includes("/library/cloudstorage/")) return "in a folder that is synced to a server";
   if (at.split(sep).some((part) => SYNCED.test(part)))
     return "in a folder that looks like a synced one";
-  const cloud = join(home, "Library", "Mobile Documents", "com~apple~CloudDocs");
   for (const name of ["Desktop", "Documents"]) {
-    if (under(name) && there(join(cloud, name)))
-      return `in ${name}, which this Mac keeps in iCloud`;
+    for (const h of homes) {
+      const cloud = join(h, "Library", "Mobile Documents", "com~apple~CloudDocs", name);
+      if (inside(at, plain(join(h, name))) && there(cloud))
+        return `in ${name}, which this Mac keeps in iCloud`;
+    }
   }
   return undefined;
 }
@@ -282,58 +301,165 @@ const NEXT = "\x1b[H\x1b[2J\x1b[3J";
 const LEAVE = `${NEXT}\x1b[?1049l${NEXT}`;
 const out = (text: string) => process.stdout.write(text);
 
-/** One key. Several signs at once are something pasted or an arrow, and they mark nothing. */
-function key(): Promise<string> {
+/**
+ * One key of those asked for, or "resize" if the window changed. Several signs at once are something pasted or an
+ * arrow, and they mark nothing.
+ */
+function press(keys: readonly string[]): Promise<string> {
   return new Promise((done) => {
+    const end = (what: string) => {
+      process.stdin.off("data", take).pause();
+      process.stdout.off("resize", resized);
+      done(what);
+    };
+    const resized = () => end("resize");
     const take = (data: Buffer) => {
       const text = data.toString("utf8");
       const pressed = text.includes("\x03") ? "\x03" : text.toLowerCase();
-      if (!["r", "w", "n", "q", "\x03"].includes(pressed)) return;
-      process.stdin.off("data", take).pause();
-      done(pressed);
+      if (keys.includes(pressed)) end(pressed);
     };
     process.stdin.on("data", take).resume();
+    process.stdout.on("resize", resized);
   });
 }
 
-const NOT_HERE = `Not run here: the two Kotlin tools, which need a container that would run outside the lock, and the two
-small language models. No sender is given to any tool, because your file has none.`;
+/** Throws away what was typed before a question was there to see. Ctrl-C is kept. */
+function typedAhead(): Promise<boolean> {
+  return new Promise((done) => {
+    let stop = false;
+    const take = (data: Buffer) => {
+      stop ||= data.includes(3);
+    };
+    process.stdin.on("data", take).resume();
+    setTimeout(() => {
+      process.stdin.off("data", take).pause();
+      done(stop);
+    }, 30);
+  });
+}
 
-/** Shows one message and asks for the marks. "q" stops and keeps what is done, Ctrl-C keeps nothing. */
-async function markOne(
-  text: string,
-  heading: string,
-  running: GuardedTool[],
-): Promise<Marks | "q" | "\x03"> {
+/** How many lines of a window a text takes. A sign that may be wide counts as two, so this is never too few. */
+export function linesNeeded(text: string, columns: number): number {
+  let lines = 0;
+  for (const line of text.split("\n")) {
+    let width = 0;
+    for (const sign of line)
+      width += sign > "\u2e7f" || /\p{Extended_Pictographic}/u.test(sign) ? 2 : 1;
+    lines += Math.max(1, Math.ceil(width / columns));
+  }
+  return lines;
+}
+
+const size = () => ({ columns: process.stdout.columns || 80, rows: process.stdout.rows || 24 });
+
+const NOT_HERE = `Not run: two Kotlin tools (their container would be outside the lock), two small
+language models. No tool is told a sender.`;
+/** The published comparison counts a message that a tool can't read as "no payment". */
+const UNREAD = `"No payment" is also what a tool says that couldn't read the message, and it is
+counted so, as in the published comparison.`;
+
+/** A message as it is shown, and what each tool read in it. */
+interface Item {
+  heading: string;
+  shownText: string;
+  readings: [string, Reading][];
+}
+
+interface Question {
+  field: Field;
+  read: string;
+  ids: string[];
+  screen: string;
+}
+
+async function readMessage(text: string, heading: string, running: GuardedTool[]): Promise<Item> {
   const hidden = hideCode(cut(text));
   const message = { sender: "", text: forTools(hidden) } as Message;
-  out(`${NEXT}Reading ${heading} ...\n`);
   const readings: [string, Reading][] = [];
   for (const tool of running) readings.push([tool.id, await readOrFail(tool, toolInput(message))]);
+  const isCut = text.length > hidden.length ? " (cut off, it is very long)" : "";
+  return {
+    heading: `${heading}${isCut}`,
+    shownText: visible(hidden).replace(/^/gm, "  | "),
+    readings,
+  };
+}
 
-  const label = (id: string) => running.find((tool) => tool.id === id)?.label ?? id;
-  const names = (ids: string[]) => ids.map(label).join(", ");
-  out(`${NEXT}${heading}${text.length > hidden.length ? " (cut off, it is very long)" : ""}\n\n`);
-  out(`${visible(hidden).replace(/^/gm, "  | ")}\n\n`);
-  for (const field of FIELDS) {
-    out(`${FIELD_NAMES[field]}\n`);
-    for (const [read, ids] of answers(field, readings)) out(`  ${read ?? "-"}   [${names(ids)}]\n`);
+/** The questions about a message. Each screen holds the message, so that nothing is marked blind. */
+function questionsOn(
+  { heading, shownText, readings }: Item,
+  label: (id: string) => string,
+): Question[] {
+  return FIELDS.flatMap((field) => {
+    const all = [...answers(field, readings)];
+    const list = all.map(([read, ids]) => `  ${read ?? "-"}   [${ids.map(label).join(", ")}]`);
+    return all.flatMap(([read, ids]) => {
+      if (read === null) return [];
+      const screen = [
+        heading,
+        "",
+        shownText,
+        "",
+        FIELD_NAMES[field],
+        ...list,
+        ...(field === "direction" ? [UNREAD] : []),
+        "",
+        "r right  w wrong  n not sure  q stop and save  Ctrl-C stop, save nothing",
+        NOT_HERE,
+        `${FIELD_NAMES[field]}: is "${read}" right?  [r/w/n/q] `,
+      ].join("\n");
+      return [{ field, read, ids, screen }];
+    });
+  });
+}
+
+const tooSmall = (needed: number, what: string) =>
+  `Make this window larger: ${what} needs ${needed} lines, and it has ${size().rows}.
+This goes away by itself. s = leave out what doesn't fit, q = stop  [s/q] `;
+
+/**
+ * Waits until the window is large enough for a screen. "fits" then, or else the key that was pressed: "s", "q" or
+ * Ctrl-C.
+ */
+async function room(screens: readonly string[], what: string): Promise<string> {
+  for (;;) {
+    const { columns, rows } = size();
+    const needed = Math.max(0, ...screens.map((screen) => linesNeeded(screen, columns)));
+    if (needed <= rows) return "fits";
+    out(`${NEXT}${tooSmall(needed, what)}`);
+    const pressed = await press(["s", "q", "\x03"]);
+    if (pressed !== "resize") return pressed;
   }
-  out(
-    `\n${NOT_HERE}\n\nr = right   w = wrong   n = not sure   q = stop and save   Ctrl-C = stop, save nothing\n\n`,
-  );
+}
 
+/** Shows a question and waits for its answer. "s" leaves out a message that doesn't fit. */
+async function ask(screen: string): Promise<string> {
+  if (await typedAhead()) return "\x03";
+  for (;;) {
+    const fits = await room([screen], "this message with its question");
+    if (fits !== "fits") return fits;
+    out(`${NEXT}${screen}`);
+    const pressed = await press(["r", "w", "n", "q", "\x03"]);
+    if (pressed !== "resize") return pressed;
+  }
+}
+
+/** Asks for the marks of one message. "q" stops and keeps what is done, Ctrl-C keeps nothing. */
+async function markOne(
+  item: Item,
+  label: (id: string) => string,
+): Promise<Marks | "s" | "q" | "\x03"> {
+  const questions = questionsOn(item, label);
   const marks: Marks = [];
   let noPayment = false;
   for (const field of FIELDS) {
-    for (const [read, ids] of answers(field, readings)) {
+    for (const [read, ids] of answers(field, item.readings)) {
       let mark: Mark = "notRead";
-      if (read !== null) {
-        out(`${FIELD_NAMES[field]}: ${read}  (${names(ids)})  [r/w/n/q] `);
-        const pressed = await key();
-        if (pressed === "q" || pressed === "\x03") return pressed;
+      const question = questions.find((one) => one.field === field && one.read === read);
+      if (question !== undefined) {
+        const pressed = await ask(question.screen);
+        if (pressed === "s" || pressed === "q" || pressed === "\x03") return pressed;
         mark = pressed === "r" ? "right" : pressed === "w" ? "wrong" : "notSure";
-        out(`${pressed}\n`);
         if (field === "direction" && mark === "right" && read === "No payment") noPayment = true;
       }
       for (const tool of ids) marks.push({ tool, field, mark });
@@ -366,10 +492,25 @@ async function main(args: string[]): Promise<void> {
   let stopped: string | undefined;
   process.stdin.setRawMode(true);
   out(ENTER);
+  const label = (id: string) => running.find((tool) => tool.id === id)?.label ?? id;
   try {
+    const items: Item[] = [];
     for (const [at, text] of messages.entries()) {
       current = at + 1;
-      const marks = await markOne(text, `Message ${current} of ${messages.length}`, running);
+      out(`${NEXT}Reading message ${current} of ${messages.length} ...`);
+      const heading = `Message ${current} of ${messages.length}`;
+      items.push(await readMessage(text, heading, running));
+    }
+    // Said before the first question, if one of them would not fit.
+    const screens = items.flatMap((item) => questionsOn(item, label).map(({ screen }) => screen));
+    current = 0;
+    const first = await room(screens, "the longest message with its question");
+    if (first === "q" || first === "\x03") stopped = first;
+    for (const [at, item] of items.entries()) {
+      if (stopped !== undefined) break;
+      current = at + 1;
+      const marks = await markOne(item, label);
+      if (marks === "s") continue;
       if (typeof marks === "string") {
         stopped = marks;
         break;
@@ -386,15 +527,16 @@ async function main(args: string[]): Promise<void> {
   await Promise.all(running.map((tool) => tool.close()));
 
   if (stopped === "\x03" || done === 0) {
-    out("Stopped. The screen was cleared. No counts were saved.\n");
+    const why = stopped === undefined ? "No message was marked." : "Stopped.";
+    out(`${why} The screen was cleared. No counts were saved.\n`);
     return;
   }
   writeFileSync(countsPath, countsFile(counts, done, tools), { flag: "wx", mode: 0o600 });
-  out(`The screen was cleared. Counts of ${done} messages were saved to\n  ${countsPath}\n`);
-  if (done < FEW)
-    out(
-      `With fewer than ${FEW} messages, counts say something about them. Think before you pass them on.\n`,
-    );
+  const many = done === 1 ? "1 message" : `${done} messages`;
+  out(`The screen was cleared. Counts of ${many} were saved to\n  ${countsPath}\n`);
+  out(
+    "Counts say something about your messages, such as how many were payments.\nRead the file before you pass it on.\n",
+  );
   out("Delete your file of messages now if you don't need it any more.\n");
 }
 
