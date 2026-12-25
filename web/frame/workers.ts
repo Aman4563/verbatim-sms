@@ -23,6 +23,7 @@ export interface ToolWorker {
   tool: PackedTool;
   /** Why it can't run here, or null. */
   start(): Promise<string | null>;
+  /** One message at a time, so that each has the whole limit for itself. */
   read(input: Input): Promise<Reading>;
 }
 
@@ -65,9 +66,6 @@ function answerOf(worker: Worker, limitMs: number): Promise<Record<string, unkno
 export function openTool(tool: PackedTool, limitMs = LIMIT_MS): ToolWorker {
   let worker: Worker | undefined;
   let isUsed = false;
-  // One message at a time, so that each has the whole limit for itself.
-  let turn: Promise<unknown> = Promise.resolve();
-
   const stop = () => {
     worker?.terminate();
     worker = undefined;
@@ -94,7 +92,7 @@ export function openTool(tool: PackedTool, limitMs = LIMIT_MS): ToolWorker {
   async function read(input: Input): Promise<Reading> {
     if (worker === undefined) {
       const problem = await start();
-      if (problem !== null) return failedReading(tool, problem);
+      if (problem !== null) return failedReading(tool, `can't run here: ${problem}`);
     }
     const running = worker as Worker;
     const wasUsed = isUsed;
@@ -108,13 +106,5 @@ export function openTool(tool: PackedTool, limitMs = LIMIT_MS): ToolWorker {
     return wasUsed ? read(input) : failedReading(tool, answer);
   }
 
-  return {
-    tool,
-    start,
-    read(input) {
-      const reading = turn.then(() => read(input));
-      turn = reading.catch(() => {});
-      return reading;
-    },
-  };
+  return { tool, start, read };
 }

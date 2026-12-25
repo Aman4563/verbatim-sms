@@ -7,10 +7,13 @@
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { type Plugin, rolldown } from "rolldown";
 import type { Tool } from "../src/core/tool.ts";
 import type { Message } from "../src/core/types.ts";
+import type { Sample } from "./frame/view.ts";
+import { LABELS, outerParts } from "./page/parts.ts";
 import { pickSamples } from "./samples.ts";
 import { TOOLS, type ToolFile } from "./tools.ts";
 
@@ -20,6 +23,17 @@ const ROOT = join(HERE, "..");
 /** The parts of the lock. A test leaves some out, to see that its attacks are real and what stops each of them. */
 export const LAYERS = ["sandbox", "policy", "headers", "switch-off", "self-check"] as const;
 export type Layer = (typeof LAYERS)[number];
+
+/** How the page calls a message that it offers. */
+const KIND_NAMES: Record<string, string> = {
+  autopay: "Autopay",
+  "collect-request": "Request to pay",
+  "fraud-warning": "Fraud warning",
+  otp: "One-time password",
+  refund: "Refund",
+  upi: "UPI payment",
+};
+const LANG_NAMES: Record<string, string> = { hinglish: ", Hinglish", hi: ", Hindi" };
 
 /** For tests only. The page that people get has every layer, and the tools of the benchmark. */
 export interface Options {
@@ -65,6 +79,12 @@ async function pack(
   return output[0].code.trim();
 }
 
+async function load({ file, name }: ToolFile): Promise<Tool> {
+  const tool = ((await import(join(ROOT, file))) as Record<string, Tool>)[name];
+  if (tool === undefined) throw new Error(`${file} has no ${name}`);
+  return tool;
+}
+
 /** The whole script of a tool's worker: what locks it, and then the tool. */
 async function workerOf({ file, name }: ToolFile, options: Options): Promise<string> {
   const entry = "virtual:tool";
@@ -85,12 +105,41 @@ function fill(template: string, values: Record<string, string>): string {
   return filled;
 }
 
+/** Put what comes from data into the template. Each value has at least one place there, and no place stays empty. */
+function fillParts(template: string, parts: Record<string, string>): string {
+  const unused = new Set(Object.keys(parts));
+  const filled = template.replace(/<!-- (\w+) -->/g, (place, name: string) => {
+    if (name === "policy") return place;
+    const part = parts[name];
+    if (part === undefined) throw new Error(`nothing for ${place}`);
+    unused.delete(name);
+    return part;
+  });
+  if (unused.size > 0) throw new Error(`no place for ${[...unused].join(", ")}`);
+  return filled;
+}
+
+const FONTS = {
+  "Atkinson Hyperlegible Next": "atkinson-hyperlegible-next",
+  "Atkinson Hyperlegible Mono": "atkinson-hyperlegible-mono",
+};
+
+/** The look that the outer page and the frame share. The typefaces stand in it, because nothing can be loaded. */
+function sharedStyle(): string {
+  const faces = Object.entries(FONTS).map(([family, name]) => {
+    const file = `@fontsource-variable/${name}/files/${name}-latin-wght-normal.woff2`;
+    const font = readFileSync(createRequire(import.meta.url).resolve(file)).toString("base64");
+    return `@font-face { font-family: "${family}"; font-weight: 200 800; src: url("data:font/woff2;base64,${font}") format("woff2"); }`;
+  });
+  return `${faces.join("\n")}\n${read("look.css")}`;
+}
+
 /** Fill in script and style, and allow exactly what stands there then. A browser hashes every space of it. */
 function fillCode(template: string, code: { script: string; style: string }) {
   const html = fill(template, {
     // The end of a script inside a script would end the outer one.
     "/* script */": code.script.replaceAll("</script", "<\\/script"),
-    "/* style */": code.style,
+    "/* style */": `${sharedStyle()}\n${code.style}`,
   });
   const hashes = (tag: "script" | "style") =>
     [...html.matchAll(new RegExp(`<${tag}>(.*?)</${tag}>`, "gs"))].map(
@@ -107,6 +156,7 @@ const policyOf = (scripts: string[], styles: string[], more: string[] = []) =>
     "default-src 'none'",
     `script-src ${scripts.join(" ")}`,
     `style-src ${styles.join(" ")}`,
+    "font-src data:",
     // The tools. Their code is made in the page, and such a worker follows the same policy.
     "worker-src blob:",
     ...more,
@@ -136,10 +186,7 @@ export async function buildPage({ without = [], tools = TOOLS }: Options = {}): 
 
   const packed = await Promise.all(
     tools.map(async (file) => {
-      const module = (await import(join(ROOT, file.file))) as Record<string, Tool>;
-      const tool = module[file.name];
-      if (tool === undefined) throw new Error(`${file.file} has no ${file.name}`);
-      const { id, label, offered } = tool;
+      const { id, label, offered } = await load(file);
       return { id, label, offered, code: await workerOf(file, { without }) };
     }),
   );
@@ -147,18 +194,25 @@ export async function buildPage({ without = [], tools = TOOLS }: Options = {}): 
     .trimEnd()
     .split("\n");
   const samples = pickSamples(messages.map((line) => JSON.parse(line) as Message)).map(
-    ({ id, text, sender, gold }) => ({ id, text, sender, gold }),
+    ({ id, text, sender, gold, kind, lang }): Sample => {
+      const name = `${KIND_NAMES[kind]}${LANG_NAMES[lang] ?? ""}`;
+      if (KIND_NAMES[kind] === undefined) throw new Error(`no name for a message of kind ${kind}`);
+      return { id, name, text, sender, gold };
+    },
   );
   const modules = {
     "virtual:tools": `export default ${JSON.stringify(packed)};`,
     "virtual:samples": `export default ${JSON.stringify(samples)};`,
+    "virtual:labels": `export default ${JSON.stringify(LABELS)};`,
   };
 
   const frame = fillCode(read("frame/index.html"), {
     script: await pack(join(HERE, "frame", "main.ts"), { modules, without }),
     style: read("frame/frame.css"),
   });
-  const page = fillCode(read("page/index.html"), {
+  // The outer page is about the tools of the benchmark, whatever a test puts into the frame.
+  const parts = outerParts((await Promise.all(TOOLS.map(load))).map(({ id }) => id));
+  const page = fillCode(fillParts(read("page/index.html"), parts), {
     script: await pack(join(HERE, "page", "main.ts"), { without }),
     style: read("page/page.css"),
   });

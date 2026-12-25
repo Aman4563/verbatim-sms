@@ -1,3 +1,551 @@
-textarea {
+/* The frame's canvas is the panel on which the outer page puts it. */
+html {
+  background: var(--panel);
+}
+
+body {
+  padding: 1rem 0.875rem 1.125rem;
+}
+
+main:not([hidden]) {
+  display: grid;
+  gap: 0.875rem;
+}
+
+main > * {
+  min-width: 0;
+}
+
+/* It stands there from the beginning, for a browser that runs no script. All others would see it flash. */
+#not-locked {
+  padding: 1rem;
+  border: 1px solid var(--bad);
+  border-radius: 8px;
+  animation: late 2s step-end;
+}
+
+#not-locked.now {
+  animation: none;
+}
+
+@keyframes late {
+  from {
+    visibility: hidden;
+  }
+}
+
+.lock {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  color: var(--accent);
+  line-height: 1.4;
+}
+
+.lock svg {
+  margin-top: 0.1em;
+  font-size: 1.125rem;
+  stroke-width: 1.75;
+}
+
+/* The messages to try */
+
+.samples {
+  display: flex;
+  gap: 0.5rem;
+  /* On a phone they stand in one row that can be swiped, up to the edge of the screen. */
+  margin: -0.25rem -0.875rem;
+  padding: 0.25rem 0.875rem;
+  overflow-x: auto;
+  border: 0;
+  scrollbar-width: none;
+}
+
+button {
+  flex: none;
+  min-height: 2.5rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--accent);
+}
+
+button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+#own {
+  margin-left: auto;
+}
+
+/* The message */
+
+.message {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: center;
+}
+
+label {
+  font-weight: 700;
+}
+
+.from {
+  display: inline-flex;
+  flex: 1;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.from label {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+#own {
+  margin-left: auto;
+}
+
+input,
+textarea,
+.mirror {
+  font: 1.0625rem / 1.55 var(--mono);
+}
+
+input {
+  width: 11rem;
+  min-height: 2.5rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+/*
+ * A text box can't mark a part of its text. So behind it stands the same text once more, invisible but for its marks. It
+ * also gives the box its height, and so the two always break their lines at the same places.
+ */
+.text {
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.text:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.text > * {
+  grid-area: 1 / 1;
   width: 100%;
+  min-height: 4.5rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  background: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.mirror {
+  color: transparent;
+  user-select: none;
+}
+
+textarea {
+  z-index: 1;
+  outline: 0;
+  color: var(--ink);
+  resize: none;
+}
+
+.mirror mark {
+  border-radius: 3px;
+  background: var(--accent-fill);
+  box-shadow: 0 0 0 2px var(--accent-fill);
+  color: transparent;
+}
+
+.notices,
+.notes {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notices li {
+  font-weight: 600;
+}
+
+.notes {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.notes:empty,
+.notices:empty {
+  display: none;
+}
+
+/* What the tools made of it: a card for each, and a column for each where there is room. */
+
+.answers {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.verdict {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  align-items: baseline;
+}
+
+.verdict p {
+  color: var(--muted);
+}
+
+.readings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr));
+  gap: 1.125rem 1rem;
+}
+
+.reading {
+  min-width: 0;
+}
+
+.reading header {
+  display: flex;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 0.25rem;
+}
+
+.reading h3 {
+  min-width: 0;
+  font: 650 1rem / 1.3 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.said h3 {
+  font-family: var(--sans);
+  font-weight: 700;
+}
+
+.count {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.count.all {
+  color: var(--good);
+  font-weight: 700;
+}
+
+.reading dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.cell {
+  display: grid;
+  grid-template: "label mark" auto "value value" 1fr / minmax(0, 1fr) auto;
+  gap: 0 0.5rem;
+  align-items: baseline;
+  padding: 0.375rem 0.625rem 0.4375rem;
+  border-radius: 5px;
+  background: var(--page);
+  line-height: 1.35;
+}
+
+.cell dt {
+  grid-area: label;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.cell dd {
+  grid-area: value;
+}
+
+.cell dd + dd {
+  grid-area: mark;
+}
+
+.cell dd:has(.mark:empty) {
+  display: none;
+}
+
+.value {
+  font-family: var(--mono);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.value.nothing,
+.checks .value {
+  color: var(--muted);
+  font-family: var(--sans);
+}
+
+.checks {
+  grid-template: "label value" auto / auto minmax(0, 1fr);
+  grid-column: 1 / -1;
+}
+
+.checks .value.found {
+  color: var(--ink);
+}
+
+.checks .value svg {
+  margin-right: 0.3125rem;
+  color: var(--bad);
+  vertical-align: -0.125em;
+}
+
+.said .value {
+  font-weight: 700;
+}
+
+/* Whether the tools agree is a sentence of ours, not a value. */
+.said:not(.brief) .value {
+  font-family: var(--sans);
+}
+
+.mark {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+[data-mark="right"] {
+  background: var(--good-fill);
+}
+
+[data-mark="right"] .mark {
+  color: var(--good);
+}
+
+[data-mark="wrong"],
+[data-mark="missed"] {
+  background: var(--bad-fill);
+}
+
+[data-mark="wrong"] .mark,
+[data-mark="missed"] .mark {
+  color: var(--bad);
+}
+
+[data-mark="none"] .mark {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+@media (max-width: 61.99rem) {
+  .labels > label,
+  .hint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* The right answers fit into a line or two, and they are marked in the message as well. */
+  .said {
+    grid-column: 1 / -1;
+  }
+
+  .said .cell.checks {
+    display: none;
+  }
+
+  .brief dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+  }
+
+  .brief .cell {
+    display: block;
+    padding: 0;
+    background: none;
+  }
+
+  .brief dt {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (min-width: 62rem) {
+  body {
+    padding: 1.125rem 1.375rem;
+  }
+
+  .samples {
+    margin-inline: 0;
+    padding-inline: 0;
+    overflow: visible;
+  }
+
+  .from {
+    flex: none;
+  }
+
+  textarea,
+  .mirror {
+    font-size: 1.0625rem;
+  }
+
+  .readings {
+    /* As many columns as there are tools. A new tool needs no change here. */
+    grid-template-rows: auto repeat(5, auto);
+    grid-template-columns: minmax(8.5rem, 1.1fr);
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 0 4px;
+  }
+
+  .reading,
+  .reading dl {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-row: 1 / -1;
+    gap: 4px 0;
+  }
+
+  .reading dl {
+    grid-row: 2 / -1;
+  }
+
+  .reading header {
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 0 0.625rem 0.125rem;
+  }
+
+  .reading h3 {
+    font-size: 0.9375rem;
+    line-height: 1.25;
+  }
+
+  .cell,
+  .checks {
+    grid-template: "label" auto "value" auto "mark" auto / minmax(0, 1fr);
+    align-content: center;
+    min-height: 3.25rem;
+    padding: 0.25rem 0.625rem;
+  }
+
+  .said .cell {
+    background: none;
+  }
+
+  /* The left column names the rows for all others. */
+  .reading:not(.said) dt {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .said .checks .value {
+    font-weight: 400;
+  }
+}
+
+/*
+ * When a message is read, each value lights up in the message and then appears in its field. All of it takes 600 ms, and
+ * it plays only when a message arrives as a whole, never while somebody types.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .play mark {
+    animation: light 240ms ease-out calc(var(--at) * 90ms) backwards;
+  }
+
+  .play .cell > dd {
+    animation: appear 240ms ease-out calc(var(--at) * 90ms + 90ms) backwards;
+  }
+}
+
+[data-field="direction"] {
+  --at: 0;
+}
+
+[data-field="amountPaise"] {
+  --at: 1;
+}
+
+[data-field="accountTail"] {
+  --at: 2;
+}
+
+[data-field="counterparty"],
+.checks {
+  --at: 3;
+}
+
+@keyframes light {
+  from {
+    background: var(--accent);
+    box-shadow: 0 0 0 4px var(--accent);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+}
+
+@media (forced-colors: active) {
+  .mirror {
+    opacity: 0;
+  }
+
+  .cell {
+    border: 1px solid CanvasText;
+  }
 }

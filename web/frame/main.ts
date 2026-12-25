@@ -1,13 +1,23 @@
 /** What runs in the locked frame: it takes a message and shows what each tool makes of it. */
+import labels from "virtual:labels";
 import samples from "virtual:samples";
 import tools from "virtual:tools";
 import { element } from "./dom.ts";
 import { missingLock, switchOff } from "./lock.ts";
+import { cut, forTools, HIDDEN, hideCode, LONGEST, showsTwoPayments } from "./message.ts";
+import { makeView, type Sample } from "./view.ts";
 import { openTool } from "./workers.ts";
 
-const box = document.querySelector("textarea") as HTMLTextAreaElement;
-const answers = document.querySelector("#answers") as HTMLElement;
+const find = <Kind extends HTMLElement>(selector: string) =>
+  document.querySelector(selector) as Kind;
+const notLocked = find("#not-locked");
+const box = find<HTMLTextAreaElement>("#text");
+const sender = find<HTMLInputElement>("#sender");
+const notices = find(".notices");
+const buttons = find(".samples");
+const answers = find(".answers");
 
+/** All that the outer page ever hears from here. */
 const say = (word: "ready" | number) => parent.postMessage(word, "*");
 
 /** Before a message can be typed and before any code of a tool runs. */
@@ -17,30 +27,135 @@ function lock(): string | null {
   return SELF_CHECK ? missingLock() : null;
 }
 
+/** The text as it stands in the box, with no password in it. */
+const shownText = (text: string) => hideCode(cut(text));
+
 async function main() {
   const problem = lock();
   if (problem !== null) {
-    answers.textContent = `Not locked: ${problem}`;
+    notLocked.classList.add("now");
+    notLocked.textContent = `This part isn't locked, so it takes no message: ${problem}.`;
     return;
   }
   const opened = tools.map((tool) => openTool(tool));
-  const problems = await Promise.all(opened.map((tool) => tool.start()));
-  const read = async () => {
-    const input = { sender: null, text: box.value };
-    const readings = await Promise.all(opened.map((tool) => tool.read(input)));
-    answers.replaceChildren(
-      ...readings.map((reading) => element("p", {}, JSON.stringify(reading))),
-    );
-  };
-  box.value = samples[0]?.text ?? "";
-  box.addEventListener("input", () => void read());
-  box.disabled = false;
-  await read();
-  if (problems.some((one) => one !== null)) answers.append(JSON.stringify(problems));
-  say("ready");
-  new ResizeObserver(() => say(Math.ceil(document.documentElement.scrollHeight))).observe(
+  const view = makeView(
+    {
+      mirror: find(".mirror"),
+      readings: find(".readings"),
+      verdict: find("#verdict"),
+      more: find("#verdict-more"),
+      notes: find(".notes"),
+    },
+    tools,
+    labels,
+  );
+
+  /** The newest text that waits to be read. While the tools are busy, only this one counts. */
+  let next: { text: string; sender: string; play: boolean } | null = null;
+  let isReading = false;
+
+  const sampleOf = (text: string): Sample | null =>
+    samples.find((sample) => shownText(sample.text) === text) ?? null;
+
+  function show(text: string, readings: Parameters<typeof view.show>[2], play: boolean) {
+    const sample = sampleOf(text);
+    answers.ariaBusy = "false";
+    document.body.classList.remove("play");
+    view.show(text, sample, readings);
+    for (const button of buttons.querySelectorAll("button"))
+      button.setAttribute("aria-pressed", String(button.dataset.id === sample?.id));
+    box.lang = /\p{Script=Devanagari}/u.test(text) ? "hi" : "en";
+    if (play) {
+      // Reading a size makes the browser see that the class was gone, so that the animation starts again.
+      void document.body.offsetWidth;
+      document.body.classList.add("play");
+    }
+  }
+
+  async function read(play: boolean) {
+    next = { text: box.value, sender: sender.value.trim(), play };
+    if (isReading) return;
+    isReading = true;
+    while (next !== null) {
+      const now: NonNullable<typeof next> = next;
+      next = null;
+      if (now.text.trim() === "") {
+        show(now.text, [], false);
+        continue;
+      }
+      const input = { text: forTools(now.text), sender: now.sender === "" ? null : now.sender };
+      const wait = setTimeout(() => {
+        answers.ariaBusy = "true";
+      }, 300);
+      const readings = await Promise.all(opened.map((tool) => tool.read(input)));
+      clearTimeout(wait);
+      if (next === null) show(now.text, readings, now.play);
+    }
+    isReading = false;
+  }
+
+  /** Before the text is drawn for the first time, a password in it is hidden and what is too long is cut. */
+  function clean() {
+    const { value, selectionStart, selectionEnd } = box;
+    const text = shownText(value);
+    if (text !== value) {
+      box.value = text;
+      box.setSelectionRange(selectionStart, selectionEnd);
+    }
+    const found = [
+      ...(value.length > LONGEST
+        ? [`Only the start is read, up to ${LONGEST.toLocaleString("en-IN")} characters.`]
+        : []),
+      ...(text.includes(HIDDEN)
+        ? [`The password is hidden. The tools get a 0 for each ${HIDDEN}.`]
+        : []),
+      ...(showsTwoPayments(text)
+        ? ["This looks like two payments. Each tool gives only one answer."]
+        : []),
+    ];
+    // The end is gone by the next key, but the reader should still see why.
+    if (value.length > LONGEST || text.length < LONGEST)
+      notices.replaceChildren(...found.map((notice) => element("li", {}, notice)));
+  }
+
+  function choose(sample: Sample | null) {
+    box.value = sample?.text ?? "";
+    sender.value = sample?.sender ?? "";
+    clean();
+    if (sample === null) box.focus();
+    void read(true);
+  }
+
+  for (const sample of samples) {
+    const button = element("button", { type: "button", "data-id": sample.id }, sample.name);
+    button.addEventListener("click", () => choose(sample));
+    buttons.append(button);
+  }
+  find("#own").addEventListener("click", () => choose(null));
+
+  box.addEventListener("input", (event) => {
+    clean();
+    void read((event as InputEvent).inputType === "insertFromPaste");
+  });
+  sender.addEventListener("input", () => void read(false));
+  // A browser may keep a page to show it again later. It shouldn't keep a message with it.
+  addEventListener("pagehide", () => choose(null));
+  addEventListener("pageshow", ({ persisted }) => {
+    if (persisted) choose(samples[0] ?? null);
+  });
+
+  const isStarted = Promise.all(opened.map((tool) => tool.start()));
+  notLocked.remove();
+  find("#reader").hidden = false;
+  box.value = shownText(samples[0]?.text ?? "");
+  sender.value = samples[0]?.sender ?? "";
+  view.prepare(box.value);
+  new ResizeObserver(() => say(Math.ceil(document.body.getBoundingClientRect().height))).observe(
     document.body,
   );
+  await isStarted;
+  await read(true);
+  say("ready");
 }
 
 void main();

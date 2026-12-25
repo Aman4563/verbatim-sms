@@ -4,15 +4,138 @@
     <meta charset="utf-8" />
     <!-- policy -->
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>verbatim-sms</title>
-    <link rel="icon" href="data:," />
+    <title>The same bank message, read <!-- all --> ways · verbatim-sms</title>
+    <meta
+      name="description"
+      content="Paste a bank SMS and see how open-source tools read it, next to each other. The message can't leave the page."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a5a73'/%3E%3Cpath d='M8 10h16M8 22h9' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M8 16h12' stroke='%2383cbe2' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
     <style>
       /* style */
     </style>
   </head>
   <body>
-    <h1>One bank message, five readings</h1>
-    <iframe title="Read a message" sandbox="allow-scripts" srcdoc=""></iframe>
+    <header>
+      <p class="site">verbatim-sms</p>
+      <nav aria-label="On this page">
+        <a href="#results">Results</a>
+        <a href="#privacy">Privacy</a>
+        <a href="https://github.com/Aman4563/verbatim-sms">Code</a>
+      </nav>
+    </header>
+    <main>
+      <div class="top">
+        <h1>The same bank message, read <!-- all --> ways</h1>
+        <p class="lead">
+          <!-- Others --> open-source tools and a dozen lines of our own each turn a bank message into an amount, an account
+          and a name.
+        </p>
+      </div>
+      <iframe title="Read a bank message" sandbox="allow-scripts" srcdoc=""></iframe>
+
+      <section id="results" aria-labelledby="results-title">
+        <h2 id="results-title">How often they are right</h2>
+        <p>
+          On <!-- messages --> invented messages in English and Hinglish, <!-- payments --> of them payments. A reading counts
+          only if all of it is right: direction, amount, account and name.
+        </p>
+        <p class="labels"><!-- labels --></p>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Tool</th>
+                <th scope="col">Payments read right</th>
+                <th scope="col">All messages read right</th>
+              </tr>
+            </thead>
+            <tbody>
+              <!-- rows -->
+            </tbody>
+          </table>
+        </div>
+        <p>
+          A lead of a few messages can be chance.
+          <a href="https://github.com/Aman4563/verbatim-sms/blob/main/results/report.md">The report</a> has the intervals,
+          messages by other people, and why some of these are so low.
+        </p>
+      </section>
+
+      <div class="pair">
+      <section id="limits" aria-labelledby="limits-title">
+        <h2 id="limits-title">What this page can't tell you</h2>
+        <ul>
+          <li>
+            <strong>How a tool does on a real inbox.</strong> Every message in the table is invented, and an AI wrote them.
+          </li>
+          <li>
+            <strong>How a tool does on what it was made for.</strong> Most of those without a model look for wordings that
+            they know. Our messages share no long run of words with their files, on purpose.
+          </li>
+          <li>
+            <strong>Who is right about your own message.</strong> Nobody has checked it. Tools that agree can all be wrong.
+          </li>
+          <li>
+            <strong>Whether money really came.</strong> A fake alert reads like a real one. Only your account shows it.
+          </li>
+        </ul>
+      </section>
+
+      <section id="privacy" aria-labelledby="privacy-title">
+        <h2 id="privacy-title">Why your message stays here</h2>
+        <ul>
+          <li>
+            <strong>The page is one file.</strong> Once it is open it asks for nothing more, so it also works without a
+            network.
+          </li>
+          <li>
+            <strong>The box is a page inside the page.</strong> The browser cuts it off from everything else, and its rules
+            name no address that it may connect to. This page takes only a word from it, “ready”, and its height.
+          </li>
+          <li>
+            <strong>Each tool runs alone, with plain JavaScript and nothing else.</strong> It gets the text and can only
+            answer. A one-time password is hidden before it is drawn, and the tools get zeros in its place.
+          </li>
+          <li>
+            <strong>We try to break out.</strong> Every change of the code has to stand
+            <a href="https://github.com/Aman4563/verbatim-sms/blob/main/web/tests/ways.ts"
+              ><!-- ways --> ways to get a message out</a
+            >
+            in Chromium, Firefox and WebKit. Each of them works on a page without these locks.
+          </li>
+          <li>
+            <strong>In Chrome and Edge, our server closes one gap.</strong> They connect to an address before they check
+            whether a page may go there. A header that comes with this page stops that, from version <!-- since --> on. In an
+            older one, code in the box could cause such a connection. Ours doesn't, and the tools can't.
+          </li>
+          <li>
+            <strong>What we can't lock.</strong> Extensions of your browser and some keyboard apps can read what you type,
+            here as on every page.
+          </li>
+        </ul>
+      </section>
+
+      </div>
+
+      <section id="credits" aria-labelledby="credits-title">
+        <h2 id="credits-title">Credits and licences</h2>
+        <p>These tools run in the box above. Thanks to the people who wrote them and share them.</p>
+        <ul class="credits">
+          <!-- credits -->
+        </ul>
+        <p>
+          The rest of this page is under Apache-2.0, and our messages are under CC BY 4.0. The typefaces are Atkinson
+          Hyperlegible Next and Mono, under the SIL Open Font License.
+        </p>
+        <details>
+          <summary>Licence texts</summary>
+          <!-- licences -->
+        </details>
+      </section>
+    </main>
     <script>
       /* script */
     </script>

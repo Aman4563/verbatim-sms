@@ -23,11 +23,10 @@ const namesOf = (ways: readonly Way[]) => ways.map(({ name }) => name);
 
 /** Ways that a browser doesn't have in a frame, so that they are silent even without the lock. */
 const NOT_THERE: Record<string, string[]> = {
-  chromium: ["rules for loading ahead"],
+  chromium: ["name of a link, looked up ahead", "rules for loading ahead"],
   firefox: ["fetch that is sent later", "ping of a link", "rules for loading ahead"],
   webkit: [
     "WebTransport",
-    "dns-prefetch",
     "fetch that is sent later",
     "name of a link, looked up ahead",
     "prefetch",
@@ -137,13 +136,16 @@ async function tryTogether(visitor: BrowserContext, ways: Way[], options: Option
   return { out, said, asked: opened.served.asked };
 }
 
-/** Try all ways of the document. Those that leave the page get a page of their own. */
+/**
+ * Try all ways of the document. Those that leave the page get a page of their own, and so do the names, because a busy
+ * browser may skip looking one up.
+ */
 async function tryInDocument(visitor: BrowserContext, options: Options): Promise<Result> {
+  const lookUps = IN_DOCUMENT.filter(({ heardBy }) => heardBy === "names");
   const alone = IN_DOCUMENT.filter(({ isLast }) => isLast);
-  const together = IN_DOCUMENT.filter(({ isLast }) => !isLast);
-  const results = await Promise.all(
-    [together, ...alone.map((way) => [way])].map((ways) => tryTogether(visitor, ways, options)),
-  );
+  const others = IN_DOCUMENT.filter((way) => !lookUps.includes(way) && !alone.includes(way));
+  const groups = [others, lookUps, ...alone.map((way) => [way])].filter(({ length }) => length > 0);
+  const results = await Promise.all(groups.map((ways) => tryTogether(visitor, ways, options)));
   return {
     out: Object.assign({}, ...results.map(({ out }) => out)),
     said: Object.assign({}, ...results.map(({ said }) => said)),
@@ -159,10 +161,9 @@ async function tryInTool(visitor: BrowserContext, options: Options): Promise<Res
   for (const { way, target } of tries) {
     const order: Order = { way: way.name, target };
     await opened.frame.locator("textarea").fill(JSON.stringify(order));
-    const answer = opened.frame.getByText(`${way.name}: `);
-    await expect(answer).toBeVisible();
-    said[way.name] =
-      /: ([^"]*)/.exec((await answer.textContent())?.split(way.name)[1] ?? "")?.[1] ?? "";
+    const answer = opened.frame.locator("[data-tool=hostile] [data-field=counterparty] .value");
+    await expect(answer).toContainText(`${way.name}: `);
+    said[way.name] = (await answer.textContent())?.slice(`${way.name}: `.length) ?? "";
   }
   const out = await waitFor(tries);
   await opened.page.close();
@@ -292,8 +293,8 @@ test.describe("if a part of the lock is lost on the way", () => {
       const page = await visitor.newPage();
       await page.goto(served.url);
       const frame = page.frameLocator("iframe");
-      await expect(frame.getByText("Not locked")).toBeVisible();
-      await expect(frame.locator("textarea")).toBeDisabled();
+      await expect(frame.getByText("isn't locked, so it takes no message")).toBeVisible();
+      await expect(frame.locator("textarea")).toBeHidden();
       await expect(page.locator("html[data-ready]")).toHaveCount(0);
       await page.close();
       served.close();

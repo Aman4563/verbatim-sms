@@ -15,6 +15,12 @@ declare module "virtual:tools" {
 }
 
 declare module "virtual:samples" {
-  const samples: Pick<import("../src/core/types.ts").Message, "id" | "text" | "sender" | "gold">[];
+  const samples: import("./frame/view.ts").Sample[];
   export default samples;
+}
+
+declare module "virtual:labels" {
+  /** Who has checked the right answers of our messages, in one sentence. */
+  const labels: string;
+  export default labels;
 }
