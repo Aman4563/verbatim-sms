@@ -107,7 +107,7 @@ function fillChecks(place: HTMLElement, reading: Reading | null, results: CheckR
     );
 }
 
-/** Where the values that most tools gave stand in the text, for a message without a label. */
+/** Where the values that the tools gave stand in the text, for a message without a label. */
 function findPlaces(text: string, readings: Reading[]): Gold["spans"] {
   const spans: Gold["spans"] = {};
   const add = (field: Field, start: number, length: number) => {

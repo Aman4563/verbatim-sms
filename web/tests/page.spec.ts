@@ -264,6 +264,20 @@ test("a one-time password is hidden before anything else happens", async ({ page
   expect(await seen("739164")).toBe(false);
 });
 
+test("hiding a password moves neither the cursor nor the focus", async ({ open }) => {
+  const demo = await open();
+  await demo.choose("One-time password");
+  await expect(demo.box).not.toBeFocused();
+  await demo.box.fill("OTP is 73 for Rs.500.00");
+  // Two more digits in the middle make it a password.
+  await demo.box.evaluate((box: HTMLTextAreaElement) => box.setSelectionRange(9, 9));
+  await demo.box.pressSequentially("91");
+  await expect(demo.box).toHaveValue("OTP is ●●●● for Rs.500.00");
+  await demo.box.pressSequentially("64");
+  await expect(demo.box).toHaveValue("OTP is ●●●●●● for Rs.500.00");
+  expect(await demo.box.evaluate((box: HTMLTextAreaElement) => box.selectionStart)).toBe(13);
+});
+
 test("nothing of a message is kept or put anywhere", async ({ page, open }) => {
   const said = listenToConsole(page);
   const demo = await open();

@@ -116,7 +116,8 @@ async function main() {
     const text = shownText(value);
     if (text !== value) {
       box.value = text;
-      box.setSelectionRange(selectionStart, selectionEnd);
+      // Some browsers move to the box if this is done from elsewhere, and a phone would open its keyboard.
+      if (document.activeElement === box) box.setSelectionRange(selectionStart, selectionEnd);
     }
     const found = [
       ...(value.length > LONGEST
@@ -139,7 +140,6 @@ async function main() {
     box.value = sample?.text ?? "";
     sender.value = sample?.sender ?? "";
     clean();
-    if (sample === null) box.focus();
     void read(true);
   }
 
@@ -148,7 +148,10 @@ async function main() {
     button.addEventListener("click", () => choose(sample));
     buttons.append(button);
   }
-  find("#own").addEventListener("click", () => choose(null));
+  find("#own").addEventListener("click", () => {
+    choose(null);
+    box.focus();
+  });
 
   box.addEventListener("input", (event) => {
     clean();
