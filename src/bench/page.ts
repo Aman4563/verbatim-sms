@@ -778,7 +778,11 @@ function inShort(facts: OnMain[], links: string[]): string[] {
     `- **Whoever answers "no payment" every time** gets ${percent((messages - payments) / messages)} of all and no payment right.`,
     `- **More:** ${joined(links)}.`,
   );
-  return [`**In short,** for our ${messages} messages in English and Hinglish:`, lines.join("\n")];
+  return [
+    `**In short,** for our ${messages} messages in English and Hinglish, with their sender:`,
+    lines.join("\n"),
+    "**A lead of a few points can be chance.** The table below has the intervals.",
+  ];
 }
 
 /** Why the answer is the same, or isn't, without a copy that this page doesn't accept. */

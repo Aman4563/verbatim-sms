@@ -110,6 +110,6 @@ export function otherWay(result: ToolResult | undefined): string[] {
   const { messages, asPublished, asAndroid } = PENNYWISE_WAYS.ours;
   if (own?.messages !== messages || own.right !== asPublished) return [];
   return [
-    `Without a sender, PennyWise's Android app reads another way. That way it would get ${asAndroid} of ${messages} right and not ${asPublished}. [Why we don't take it](../docs/method.md#pennywise-without-a-sender).`,
+    `Without a sender, PennyWise's Android app reads another way. That way it would get ${asAndroid} of ${messages} right and not ${asPublished}. The ${asAndroid} was counted by a test, not in the run. [Why we don't take it](../docs/method.md#pennywise-without-a-sender).`,
   ];
 }

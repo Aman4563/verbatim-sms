@@ -5,14 +5,16 @@
  * of reading or a count of something else changes a row here. The expected rows were added up by hand from the groups below,
  * and not taken from the page.
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
+import type { CopyFile } from "../src/bench/extras.ts";
 import type { BenchOutcome } from "../src/bench/outcomes.ts";
 import { reportPage } from "../src/bench/page.ts";
-import { summarise } from "../src/bench/report.ts";
+import { countAll, summarise, tally } from "../src/bench/report.ts";
 import { clusterInterval, intervalRows, pairedInterval } from "../src/core/bootstrap.ts";
 import type { Message, Reading } from "../src/core/types.ts";
-import { info, NOTHING, other, PAID, payment } from "./fixtures/bench.ts";
-import { type Answer, outcomesOf, resultsOf } from "./fixtures/results.ts";
+import { indexed, info, NOTHING, other, PAID, payment } from "./fixtures/bench.ts";
+import { type Answer, outcomesOf, resultsOf, statuses } from "./fixtures/results.ts";
 
 /** Which note we count. */
 const NOTE = "a note";
@@ -594,5 +596,64 @@ describe("messages by other people", () => {
       ["Tool odd", "7", "5", "3", "2", "6 / 2"],
     ]);
     expect(alike(own)).toEqual([]);
+  });
+});
+
+describe("sentences, and what no table row shows", () => {
+  const checked = statuses({ state: "checked" });
+  const sentences = (text: string) => text.slice(text.indexOf("## Is a model"));
+  test("the verdict and the senders in -T, with their numbers", () => {
+    const some = resultsOf({ dev }, [[ODD, (m, s) => odd(DEV)(m, s)]], { statuses: checked });
+    const text = sentences(reportPage(summarise(some, []), some.statuses));
+    expect(text).toContain("Tool odd reads 35 of 88 messages right (39.8%), and 92% needs 81.");
+    expect(text).toContain("With the senders as they are it reads 28 right (31.8%).");
+    expect(text).toContain("Of these 88 messages, 14 have a sender that ends in -T,");
+  });
+  test("the answer without our copy counts the better of two forms", () => {
+    const file: CopyFile = JSON.parse(readFileSync("data/shrunk-model.json", "utf8"));
+    const some = resultsOf(
+      { dev },
+      [
+        [info("altslate-shrunk", { label: "The copy" }), (m) => top(DEV)(m, null)],
+        [ODD, (m, s) => odd(DEV)(m, s)],
+      ],
+      { statuses: checked },
+    );
+    const text = sentences(
+      reportPage(summarise(some, []), checked, { copy: { ...file, accepted: false } }),
+    );
+    expect(text).toContain("Without it, Tool odd would be the highest with 35 of 88 (39.8%)");
+  });
+  test("a failure isn't read as a payment", () => {
+    const list = [payment("a"), payment("b"), payment("c")];
+    const outcomes = outcomesOf(list, info("x"), ({ id }) => (id === "a" ? crash : PAID));
+    const items = countAll(list.map(indexed), outcomes, { label: "guide", withSender: true });
+    expect(tally("dev", items, false)).toMatchObject({
+      readAsPayment: 2,
+      failures: { crashed: 1 },
+    });
+  });
+  test("every row has as many cells as its heading, in a set without payments too", () => {
+    const scam = messagesOf([
+      { n: 4, kind: "otp", message: { sender: "" }, odd: [PAID, null, PAID] },
+    ]);
+    const some = resultsOf({ dev, "scam-text": scam }, [
+      [TOP, (m) => (m.split === "dev" ? top(DEV)(m, null) : PAID)],
+    ]);
+    const text = reportPage(summarise(some), some.statuses);
+    const tables = text.split("\n\n").filter((part) => part.startsWith("| "));
+    expect(tables.length).toBeGreaterThan(10);
+    for (const part of tables)
+      expect(new Set(part.split("\n").map((line) => line.split("|").length)).size, part).toBe(1);
+    expect(text).toMatch(/\| Tool top +\| 4 of 4 +\|\n/);
+  });
+  test("no short answer while messages wait for their second try", () => {
+    const some = resultsOf({ dev }, [[TOP, (m) => top(DEV)(m, null)]]);
+    const summary = summarise(some);
+    const own = summary.sets.dev?.groups.all?.tools.top?.parts["en-hinglish"]?.withSender;
+    if (own === undefined) throw new Error("no such result");
+    expect(reportPage(summary, some.statuses)).toContain("**In short,**");
+    own.waiting = 1;
+    expect(reportPage(summary, some.statuses)).not.toContain("**In short,**");
   });
 });

@@ -900,7 +900,12 @@ describe("what a reader sees first", () => {
       ),
     );
     // Our own dozen lines tie here, and nobody would pick those.
-    expect(text).toContain("**In short,** for our 16 messages in English and Hinglish:");
+    expect(text).toContain(
+      "**In short,** for our 16 messages in English and Hinglish, with their sender:",
+    );
+    expect(text).toContain(
+      "**A lead of a few points can be chance.** The table below has the intervals.",
+    );
     expect(text).toContain(
       "- **Big reads the most right:** 100.0% of all and 100.0% of the 12 payments. It is a model with a file of 563 MB, too much for a web page.",
     );

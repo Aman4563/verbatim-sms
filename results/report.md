@@ -4,12 +4,14 @@ How often each tool reads a bank message right: direction, amount, account and n
 
 **No person has checked the labels of our own messages yet.** So every score on them may still change.
 
-**In short,** for our 315 messages in English and Hinglish:
+**In short,** for our 315 messages in English and Hinglish, with their sender:
 
 - **altslate small reads the most right:** 67.9% of all and 63.2% of the 220 payments. It is a model with a file of 563 MB, too much for a web page.
 - **Of the tools without a model,** PennyWise reads the most right, 35.2% of all, and txnparse the most payments, 17.3%.
 - **Whoever answers "no payment" every time** gets 30.2% of all and no payment right.
 - **More:** [why some are so low](#why-some-of-these-are-so-low), [how fast they are](#speed-and-memory) and [versions, licences and links](#the-tools).
+
+**A lead of a few points can be chance.** The table below has the intervals.
 
 ## Our public messages
 
@@ -38,7 +40,7 @@ _Labels: written by AI and checked by AI, not by a person._
 - **A message that a tool can't read counts as no payment.** So does one from a sender that it refuses.
 - **"No payment" to everything** is no tool. It shows what anybody gets who never reports a payment.
 
-Without a sender, PennyWise's Android app reads another way. That way it would get 115 of 315 right and not 99. [Why we don't take it](../docs/method.md#pennywise-without-a-sender).
+Without a sender, PennyWise's Android app reads another way. That way it would get 115 of 315 right and not 99. The 115 was counted by a test, not in the run. [Why we don't take it](../docs/method.md#pennywise-without-a-sender).
 
 **Public messages, English and Hinglish: payments and other messages apart, with the sender**
 

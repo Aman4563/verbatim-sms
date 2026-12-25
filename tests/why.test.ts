@@ -149,7 +149,7 @@ test("the other way to read without a sender is given only beside the figures th
     return otherWay(summarise(results).sets.dev?.groups.all?.tools.pennywise);
   };
   expect(wayOf(315, 99)).toEqual([
-    "Without a sender, PennyWise's Android app reads another way. That way it would get 115 of 315 right and not 99. [Why we don't take it](../docs/method.md#pennywise-without-a-sender).",
+    "Without a sender, PennyWise's Android app reads another way. That way it would get 115 of 315 right and not 99. The 115 was counted by a test, not in the run. [Why we don't take it](../docs/method.md#pennywise-without-a-sender).",
   ]);
   expect(wayOf(315, 98)).toEqual([]);
   expect(wayOf(314, 99)).toEqual([]);
