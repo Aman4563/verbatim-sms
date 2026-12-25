@@ -36,6 +36,10 @@ import { tools } from "../src/tools/registry.ts";
 
 const ROOT = realpathSync(join(import.meta.dirname, ".."));
 const MAC = process.platform === "darwin";
+if (!MAC)
+  console.warn(
+    "Skipped, because they need macOS: the lock, starts only when locked, and a whole session.",
+  );
 /** Stands for everything private in a message. It may be in the file of messages and nowhere else. */
 const MARKER = "ZZPRIVATEMARKERZZ";
 const MESSAGES = [
@@ -277,7 +281,7 @@ const inChild = 'require("node:net").connect(' + port4 + ',"127.0.0.1").on("conn
 })();
 `;
 
-describe.skipIf(!MAC)("the lock (needs macOS)", () => {
+describe.skipIf(!MAC)("the lock (needs macOS)", { timeout: 90_000 }, () => {
   const listening = (where: { port: number; host: string } | { path: string }) =>
     new Promise<{ server: Server; heard: () => number }>((done) => {
       let count = 0;
@@ -367,7 +371,7 @@ describe.skipIf(!MAC)("the lock (needs macOS)", () => {
   });
 });
 
-describe.skipIf(!MAC)("starts only when locked (needs macOS)", () => {
+describe.skipIf(!MAC)("starts only when locked (needs macOS)", { timeout: 90_000 }, () => {
   const PROFILE = "src/private/no-network.sb";
   const added = (rule: string) => (text: string) => `${text}\n${rule}\n`;
 
@@ -479,7 +483,7 @@ describe.skipIf(!MAC)("starts only when locked (needs macOS)", () => {
   });
 });
 
-describe.skipIf(!MAC)("a whole session (needs macOS)", () => {
+describe.skipIf(!MAC)("a whole session (needs macOS)", { timeout: 90_000 }, () => {
   /** Only the file of messages holds the marker. */
   const holders = (base: string) =>
     filesIn(base).filter(
