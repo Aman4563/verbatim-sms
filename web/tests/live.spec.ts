@@ -95,7 +95,9 @@ test("a sample and an own message are read, and nothing is asked of anybody else
   await demo.settled();
   await demo.choose("Refund, Hinglish");
   await demo.read(PAID);
-  await expect(demo.frame.locator("[data-field=amountPaise]", { hasText: "Rs 90" })).not.toHaveCount(0);
+  await expect(
+    demo.frame.locator("[data-field=amountPaise]", { hasText: "Rs 90" }),
+  ).not.toHaveCount(0);
   await expect(demo.frame.locator("#no-gap")).toBeVisible();
   await expect(demo.frame.locator("#gap")).toBeHidden();
   // What a host adds to a page asks for its own things a little later.
