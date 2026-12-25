@@ -92,6 +92,20 @@ test("the page tells how many ways out are tried, and each of them is one", () =
   for (const { name, notIn = [] } of WAYS) expect(notIn.length, name).toBeLessThan(3);
 });
 
+test("the documentation names each way that a browser lacks, and the browser that needs the headers", () => {
+  const rows = [...file("docs/demo.md").matchAll(/^\| ([^|]*?) *\|([^|]*)\|([^|]*)\|([^|]*)\|$/gm)];
+  const browsers = ["chromium", "firefox", "webkit"] as const;
+  for (const { name, notIn = [] } of WAYS) {
+    const cells = rows
+      .find((row) => row[1] === name)
+      ?.slice(2)
+      .map((cell) => cell.trim());
+    const wanted = browsers.map((browser) => (notIn.includes(browser) ? "silent" : ""));
+    expect({ name, cells }).toEqual({ name, cells: notIn.length > 0 ? wanted : undefined });
+  }
+  expect([...new Set(WAYS.flatMap(({ needsHeaders = [] }) => needsHeaders))]).toEqual(["chromium"]);
+});
+
 test("no model brand stands in a heading or on anything that can be used", () => {
   const parts = [outer, inner].flatMap((page) => [
     ...[

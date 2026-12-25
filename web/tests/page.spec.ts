@@ -299,6 +299,17 @@ test("nothing of a message is kept or put anywhere", async ({ page, open }) => {
   expect(demo.served.asked).toEqual(["/"]);
 });
 
+test("the clipboard stays as it was", async ({ page, context, open, browserName }) => {
+  // On anybody's own computer this would overwrite what they have copied. Only Chromium lets a test look.
+  test.skip(process.env.CI === undefined || browserName !== "chromium");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const demo = await open();
+  await page.evaluate(() => navigator.clipboard.writeText("as it was"));
+  await demo.read(PAID, "VM-HDFCBK-T");
+  await demo.choose("One-time password");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("as it was");
+});
+
 test("whoever comes back to the page finds no message of theirs in it", async ({ open }) => {
   const demo = await open();
   await demo.read(PAID, "VM-HDFCBK-T");

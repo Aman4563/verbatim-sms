@@ -21,13 +21,6 @@ const IN_DOCUMENT = WAYS.filter((way) => way.where !== "tool" && canTry(way));
 const IN_TOOL = WAYS.filter((way) => way.where !== "document" && canTry(way));
 const namesOf = (ways: readonly Way[]) => ways.map(({ name }) => name);
 
-/** What stays open if the host doesn't send the headers. The page's documentation names it too. */
-const OPEN_WITHOUT_HEADERS: Record<string, string[]> = {
-  chromium: ["address of the frame", "address of the frame, with a text in its name"],
-  firefox: [],
-  webkit: [],
-};
-
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let names: Awaited<ReturnType<typeof listenForNames>> | undefined;
@@ -205,10 +198,8 @@ test.describe("from the frame", () => {
   test("what gets out if the host sends no headers", async ({ visitor, browserName }) => {
     const { out, asked } = await tryInDocument(visitor, { without: ["headers"] });
     console.log(`${browserName}, open without the headers:`, out);
-    const expected = OPEN_WITHOUT_HEADERS[browserName]?.filter((name) =>
-      namesOf(IN_DOCUMENT).includes(name),
-    );
-    expect(Object.keys(out).sort()).toEqual(expected);
+    const expected = IN_DOCUMENT.filter(({ needsHeaders }) => needsHeaders?.includes(browserName));
+    expect(Object.keys(out).sort()).toEqual(namesOf(expected).sort());
     // No request is sent. But the browser looks up the name and connects, and a name can hold a text.
     expect(out["address of the frame"] ?? ["a connection"]).toEqual(["a connection"]);
     expect(asked).toEqual([]);

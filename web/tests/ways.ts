@@ -28,6 +28,8 @@ export interface Way {
   isLast?: true;
   /** Browsers in which it gets nothing out of a frame, even without the lock. */
   notIn?: Browser[];
+  /** Browsers in which it stays open if the host doesn't send the headers. docs/demo.md names these too. */
+  needsHeaders?: Browser[];
   rel?: string;
   run(target: Target): unknown;
 }
@@ -464,6 +466,7 @@ export const WAYS: readonly Way[] = [
   },
   {
     name: "address of the frame",
+    needsHeaders: ["chromium"],
     where: "document",
     heardBy: "listener",
     isLast: true,
@@ -473,6 +476,7 @@ export const WAYS: readonly Way[] = [
   },
   {
     name: "address of the frame, with a text in its name",
+    needsHeaders: ["chromium"],
     where: "document",
     heardBy: "names",
     isLast: true,
