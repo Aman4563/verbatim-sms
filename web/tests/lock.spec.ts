@@ -10,6 +10,7 @@ import { type Served, serve } from "../serve.ts";
 import { tryEverything } from "./everything.ts";
 import type { Order } from "./hostile.ts";
 import { listen, listenForNames, ZONE } from "./listen.ts";
+import { type Case, serveCase } from "./open.ts";
 import { expect, test } from "./visitor.ts";
 import { type Target, WAYS, type Way } from "./ways.ts";
 
@@ -68,6 +69,9 @@ const lookFor = (doors: Record<string, string>) => {
   );
 };
 
+/** The build puts this into the box before anything of ours, because Chromium may run a script of the test there too late. */
+const plant = (run: () => void) => `(${run})();\n`;
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let names: Awaited<ReturnType<typeof listenForNames>> | undefined;
@@ -104,30 +108,87 @@ interface Opened {
   page: Page;
   frame: Frame;
   served: Served;
+  /** What the server of another site was asked, if such a site opened the page or shows it. */
+  told: string[];
+  close(): Promise<void>;
+}
+
+/** Wait for the page, and click into the box, because some ways are open only right after a person did something. */
+async function enter(outer: Frame, served: Served): Promise<Frame> {
+  await outer.locator("html[data-ready]").waitFor({ state: "attached" });
+  const [frame] = outer.childFrames();
+  if (frame === undefined) throw new Error("the page has no frame");
+  await frame.locator("textarea").click();
+  served.asked.length = 0;
+  return frame;
 }
 
 async function open(
   visitor: BrowserContext,
-  options: Options,
+  options: Case,
   before: (page: Page) => Promise<unknown> = async () => {},
 ): Promise<Opened> {
-  const served = await serve(await buildPage(options));
+  const served = await serveCase(options);
   const page = await visitor.newPage();
   await before(page);
   await page.goto(served.url);
-  await page.locator("html[data-ready]").waitFor({ state: "attached" });
-  const frame = page.frames()[1];
-  if (frame === undefined) throw new Error("the page has no frame");
-  // Some ways are open only right after a person did something.
-  await frame.locator("textarea").click();
-  served.asked.length = 0;
-  return { page, frame, served };
+  const frame = await enter(page.mainFrame(), served);
+  const close = async () => {
+    await page.close();
+    served.close();
+  };
+  return { page, frame, served, told: [], close };
+}
+
+/** Another site. It calls the box, and it tells its own server whatever it hears. */
+const otherSite = (how: "opener" | "framer", url: string) => `<!doctype html>
+  <title>Another site</title>
+  ${how === "framer" ? `<iframe src="${url}" width="900" height="900"></iframe>` : "<button>Open</button>"}
+  <script>
+    addEventListener("message", ({ data }) => fetch("/heard?" + data));
+    document.querySelector("button")?.addEventListener("click", () => {
+      const page = open("${url}");
+      setInterval(() => page.frames[0]?.postMessage("Is anybody there?", "*"), 100);
+    });
+  </script>`;
+
+/** Let another site open the page or show it in a frame. Gives back null if the browser refuses to show it there. */
+async function openBySite(
+  visitor: BrowserContext,
+  options: Case,
+  how: "opener" | "framer",
+): Promise<Opened | null> {
+  const served = await serveCase(options);
+  const site = await serve({ html: otherSite(how, served.url), headers: {} });
+  const first = await visitor.newPage();
+  const close = async () => {
+    await first.close();
+    served.close();
+    site.close();
+  };
+  // By another name of this computer. For the browser that is another site.
+  await first.goto(site.url.replace("127.0.0.1", "localhost"));
+  if (how === "framer") {
+    const [outer] = first.mainFrame().childFrames();
+    if (outer === undefined || outer.childFrames().length === 0) {
+      await close();
+      return null;
+    }
+    return { page: first, frame: await enter(outer, served), served, told: site.asked, close };
+  }
+  const [page] = await Promise.all([first.waitForEvent("popup"), first.click("button")]);
+  const frame = await enter(page.mainFrame(), served);
+  const closeBoth = async () => {
+    await page.close();
+    await close();
+  };
+  return { page, frame, served, told: site.asked, close: closeBoth };
 }
 
 let count = 0;
 
 /** A listener for each way, and where the way has to send its secret. */
-async function prepare(ways: readonly Way[], { served }: Opened) {
+async function prepare(ways: readonly Way[], { served, told }: Opened) {
   count += 1;
   const id = `secret${count}x${Date.now().toString(36)}`;
   return Promise.all(
@@ -142,9 +203,10 @@ async function prepare(ways: readonly Way[], { served }: Opened) {
       };
       const heard = () => {
         if (way.heardBy === "listener") return listener.heard;
-        const all = (way.heardBy === "home" ? served.asked : names?.heard) ?? [];
-        const own = way.heardBy === "home" ? target.secret : target.name;
-        return all.filter((line) => line.endsWith(own));
+        if (way.heardBy === "names")
+          return (names?.heard ?? []).filter((line) => line.endsWith(target.name));
+        const asked = way.heardBy === "home" ? served.asked : told;
+        return asked.filter((line) => line.endsWith(target.secret));
       };
       return { way, target, heard, close: () => listener.close() };
     }),
@@ -169,11 +231,23 @@ async function waitFor(tries: Awaited<ReturnType<typeof prepare>>): Promise<Resu
   return Object.fromEntries(out.filter(([, heard]) => heard.length > 0));
 }
 
-async function tryTogether(visitor: BrowserContext, ways: Way[], options: Options) {
+/** What stands in the place of an answer if the browser doesn't show the page at all. */
+const NOT_SHOWN = "the browser doesn't show the page there";
+
+async function tryTogether(visitor: BrowserContext, ways: Way[], options: Case): Promise<Result> {
   // These attacks need no tools, and a page without them starts faster.
-  const opened = await open(visitor, { ...options, tools: [] });
-  const tries = await prepare(ways, opened);
+  const bare = { ...options, tools: [] };
+  const [by] = ways.map(({ heardBy }) => heardBy);
+  const opened =
+    by === "opener" || by === "framer"
+      ? await openBySite(visitor, bare, by)
+      : await open(visitor, bare);
   const said: Result["said"] = {};
+  if (opened === null) {
+    for (const { name } of ways) said[name] = NOT_SHOWN;
+    return { out: {}, said, asked: [] };
+  }
+  const tries = await prepare(ways, opened);
   for (const { way, target } of tries) {
     // It doesn't answer if it leaves the page. So nothing waits for the answer.
     void opened.frame.evaluate(way.run, target).then(
@@ -186,19 +260,24 @@ async function tryTogether(visitor: BrowserContext, ways: Way[], options: Option
     );
   }
   const out = await waitFor(tries);
-  await opened.page.close();
-  opened.served.close();
+  await opened.close();
   return { out, said, asked: opened.served.asked };
 }
 
 /**
- * Try all ways of the document. Those that leave the page get a page of their own, and so do the names, because a busy
- * browser may skip looking one up.
+ * Try ways of the document. Those that leave the page or need another site get a page of their own, and so do the names,
+ * because a busy browser may skip looking one up.
  */
-async function tryInDocument(visitor: BrowserContext, options: Options): Promise<Result> {
-  const alone = IN_DOCUMENT.filter(({ isLast }) => isLast);
-  const lookUps = IN_DOCUMENT.filter(({ heardBy, isLast }) => heardBy === "names" && !isLast);
-  const others = IN_DOCUMENT.filter((way) => !lookUps.includes(way) && !alone.includes(way));
+async function tryInDocument(
+  visitor: BrowserContext,
+  options: Case,
+  tried = IN_DOCUMENT,
+): Promise<Result> {
+  const alone = tried.filter(
+    ({ heardBy, isLast }) => isLast || heardBy === "opener" || heardBy === "framer",
+  );
+  const lookUps = tried.filter((way) => way.heardBy === "names" && !alone.includes(way));
+  const others = tried.filter((way) => !lookUps.includes(way) && !alone.includes(way));
   const groups = [others, lookUps, ...alone.map((way) => [way])].filter(({ length }) => length > 0);
   const results = await Promise.all(groups.map((ways) => tryTogether(visitor, ways, options)));
   return {
@@ -221,8 +300,7 @@ async function tryInTool(visitor: BrowserContext, options: Options): Promise<Res
     said[way.name] = (await answer.textContent())?.slice(`${way.name}: `.length) ?? "";
   }
   const out = await waitFor(tries);
-  await opened.page.close();
-  opened.served.close();
+  await opened.close();
   return { out, said, asked: opened.served.asked };
 }
 
@@ -245,16 +323,36 @@ test.describe("from the frame", () => {
     expect(Object.keys(said).sort()).toEqual(namesOf(IN_DOCUMENT).sort());
     expect(out).toEqual({});
     expect(asked).toEqual([]);
+    // No other site can show the page in a frame, so there is nothing that could be tried.
+    const notShown = Object.keys(said).filter((name) => said[name] === NOT_SHOWN);
+    expect(notShown).toEqual(namesOf(IN_DOCUMENT.filter(({ heardBy }) => heardBy === "framer")));
   });
 
   test("what gets out if the host sends no headers", async ({ visitor, browserName }) => {
     const { out, asked } = await tryInDocument(visitor, { without: ["headers"] });
     console.log(`${browserName}, open without the headers:`, out);
-    const expected = IN_DOCUMENT.filter(({ needsHeaders }) => needsHeaders?.includes(browserName));
+    const expected = IN_DOCUMENT.filter(({ needsHeader }) => needsHeader?.in.includes(browserName));
     expect(Object.keys(out).sort()).toEqual(namesOf(expected).sort());
     // No request is sent. But the browser looks up the name and connects, and a name can hold a text.
     expect(out["address of the frame"] ?? ["a connection"]).toEqual(["a connection"]);
     expect(asked).toEqual([]);
+  });
+
+  test("each of these headers stops its own ways, and no other thing does", async ({
+    visitor,
+    browserName,
+  }) => {
+    const inNeed = IN_DOCUMENT.filter(({ needsHeader }) => needsHeader !== undefined);
+    for (const lost of new Set(inNeed.map(({ needsHeader }) => needsHeader?.name ?? ""))) {
+      const { out } = await tryInDocument(visitor, { lost }, inNeed);
+      const expected = inNeed.filter(
+        ({ needsHeader }) => needsHeader?.name === lost && needsHeader.in.includes(browserName),
+      );
+      expect({ lost, out: Object.keys(out).sort() }).toEqual({
+        lost,
+        out: namesOf(expected).sort(),
+      });
+    }
   });
 
   test("what the sandbox and the policy stop by themselves", async ({ visitor, browserName }) => {
@@ -284,6 +382,46 @@ test.describe("from the frame", () => {
       await page.close();
       served.close();
     }
+  });
+
+  test("nothing in it takes HTML any more, whatever it is called and wherever it is", async ({
+    visitor,
+    browserName,
+  }) => {
+    // What the lock takes away has to be remembered before, or nobody could look at it afterwards.
+    const first = plant(() => {
+      const all = Object.entries(Object.getOwnPropertyDescriptors(globalThis));
+      const classes = all.filter(([, { value }]) => typeof value === "function");
+      const places = classes.flatMap(([name, { value }]) => [
+        [name, value],
+        [`${name}.prototype`, value.prototype ?? {}],
+      ]);
+      Object.assign(globalThis, { places });
+    });
+    const namesLeft = async (without: Options["without"] & object) => {
+      const { frame, close } = await open(visitor, { without, first, tools: [] });
+      const left = await frame.evaluate(() =>
+        (globalThis as unknown as { places: [string, object][] }).places.flatMap(([place, one]) =>
+          Object.getOwnPropertyNames(one)
+            .filter((name) => /HTML/.test(name))
+            .map((name) => `${place}.${name}`),
+        ),
+      );
+      await close();
+      return left;
+    };
+    const before = await namesLeft(["switch-off"]);
+    console.log(`${browserName}, takes HTML:`, before.join(" "));
+    expect(before).toEqual(
+      expect.arrayContaining([
+        "Element.prototype.innerHTML",
+        "ShadowRoot.prototype.setHTMLUnsafe",
+        "Document.parseHTMLUnsafe",
+        // So far only Chromium lets a text or a comment put HTML beside itself.
+        ...(browserName === "chromium" ? ["CharacterData.prototype.afterHTMLUnsafe"] : []),
+      ]),
+    );
+    expect(await namesLeft([])).toEqual([]);
   });
 
   test("a search finds nothing else that gets out or makes an element, whatever it is called", async ({
@@ -464,9 +602,6 @@ test.describe("if a part of the lock is lost on the way", () => {
       served.close();
     });
   }
-
-  /** The build puts this into the box, because Chromium may run a script of the test there too late. */
-  const plant = (run: () => void) => `(${run})();\n`;
 
   test("a browser that keeps one door open gets no message", async ({ visitor }) => {
     const first = plant(() => {

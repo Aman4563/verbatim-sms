@@ -3,8 +3,10 @@
  * Here is what a policy doesn't cover, and the check that all of it is in force.
  */
 
+type Door = [where: object, names: string];
+
 /** Doors to the outside, by where they are found. Whatever the page itself needs is kept elsewhere before they go. */
-const DOORS: [where: object, names: string][] = [
+const DOORS: Door[] = [
   [
     globalThis,
     `BroadcastChannel EventSource FontFace RTCPeerConnection SharedWorker WebSocket WebSocketStream WebTransport Worker
@@ -29,28 +31,18 @@ const DOORS: [where: object, names: string][] = [
   [Range.prototype, "createContextualFragment"],
 ];
 
-/** These make elements out of a text. Browsers get new ones, and so far all of them say HTML in their name. */
-const READERS_OF_HTML = [
-  document,
-  Document,
-  document.documentElement,
-  Range.prototype,
-  ShadowRoot.prototype,
-].map((where): (typeof DOORS)[number] => [
-  where,
-  // This one only gives a text.
-  namesIn(where)
-    .filter((name) => name.includes("HTML") && name !== "getHTML")
-    .join(" "),
-]);
-
-/** What an object has and what it inherits. */
-function namesIn(where: object): string[] {
-  const names: string[] = [];
-  for (let owner: object | null = where; owner !== null; owner = Object.getPrototypeOf(owner))
-    names.push(...Object.getOwnPropertyNames(owner));
-  return names;
-}
+/**
+ * What makes elements out of a text. Browsers get new functions for it, some of them on a text or a comment, and so far
+ * all of them say HTML in their name. So whatever says it goes, from everything that the window has.
+ */
+const READERS_OF_HTML = Object.values(Object.getOwnPropertyDescriptors(globalThis))
+  .filter(({ value }) => typeof value === "function")
+  .flatMap(({ value }): object[] => [value, value.prototype ?? {}])
+  .map((where): Door => {
+    const names = Object.getOwnPropertyNames(where);
+    return [where, names.filter((name) => name.includes("HTML")).join(" ")];
+  })
+  .filter(([, names]) => names !== "");
 
 /** Take a property away from an object and from everything that it inherits from. */
 function takeAway(where: object, name: string): boolean {
@@ -90,19 +82,27 @@ export function missingLock(): string | null {
   return hasPolicy() ? null : "the frame has no policy";
 }
 
-/** An event for each policy comes at once. We wait only if one is missing. */
+/** The browser shows us each policy that we violate, at once. We wait only if one is missing. */
+const SOON_MS = 100;
 const LONGEST_WAIT_MS = 1000;
 
 /**
- * Whether the policy came that the host sends as a header. It is the only one that may say `frame-ancestors`, and the
- * browser shows us each policy that we violate. If the host lost only another header, nobody here can see that.
+ * Whether the policy came that the host sends as a header. It is the only one that may say `frame-ancestors`. We look for
+ * no other header, so if only another one got lost, nobody here notices.
  */
 export function hasHeaders(): Promise<boolean> {
   return new Promise((resolve) => {
+    let isShown = false;
     addEventListener("securitypolicyviolation", ({ originalPolicy }) => {
+      isShown = true;
       if (originalPolicy.includes("frame-ancestors")) resolve(true);
     });
-    setTimeout(() => resolve(false), LONGEST_WAIT_MS);
     hasPolicy();
+    // WebKit refuses that without showing a policy. It shows them for a style in an attribute. Other browsers aren't asked
+    // for it, because all of them write such a style into the console as an error.
+    setTimeout(() => {
+      if (!isShown) document.body.setAttribute("style", "");
+    }, SOON_MS);
+    setTimeout(() => resolve(false), LONGEST_WAIT_MS);
   });
 }

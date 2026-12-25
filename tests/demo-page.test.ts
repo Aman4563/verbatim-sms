@@ -161,7 +161,7 @@ test("the documentation counts the ways that get out, as the tests in the browse
     count(({ pastPolicy = [] }, at) => pastPolicy.includes(at)),
   );
   expect(byBrowser.get("And what is switched off in the box")).toEqual(
-    count(({ needsHeaders = [] }, at) => needsHeaders.includes(at)),
+    count(({ needsHeader }, at) => needsHeader?.in.includes(at) ?? false),
   );
   expect(byBrowser.get("And the headers: the page as it should be sent")).toEqual(["0", "0", "0"]);
   expect(byBrowser.get("From a tool's place, no lock")).toEqual(
@@ -171,9 +171,9 @@ test("the documentation counts the ways that get out, as the tests in the browse
 });
 
 test("the documentation says of each way what stops it in which browser", () => {
-  for (const { name, notIn = [], pastPolicy = [], needsHeaders = [] } of WAYS) {
+  for (const { name, notIn = [], pastPolicy = [], needsHeader } of WAYS) {
     const wanted = BROWSERS.map((browser) => {
-      if (needsHeaders.includes(browser)) return "the header";
+      if (needsHeader?.in.includes(browser)) return "a header";
       if (pastPolicy.includes(browser)) return "switched off";
       return notIn.includes(browser) ? "silent" : "";
     });
@@ -182,10 +182,14 @@ test("the documentation says of each way what stops it in which browser", () => 
     // What is silent without a lock can't get past one, and the headers matter only for what gets that far.
     for (const browser of BROWSERS) {
       expect(notIn.includes(browser) && pastPolicy.includes(browser), name).toBe(false);
-      if (needsHeaders.includes(browser)) expect(pastPolicy, name).toContain(browser);
+      if (needsHeader?.in.includes(browser)) expect(pastPolicy, name).toContain(browser);
     }
   }
-  expect([...new Set(WAYS.flatMap(({ needsHeaders = [] }) => needsHeaders))]).toEqual(["chromium"]);
+  // It names each header that stops one, and the host is told to send it.
+  for (const name of new Set(WAYS.flatMap(({ needsHeader }) => needsHeader?.name ?? []))) {
+    expect(file("docs/demo.md")).toContain(`\`${name}\``);
+    expect(Object.keys(headers)).toContain(name);
+  }
 });
 
 test("nobody is promised more than we know", () => {
@@ -204,7 +208,9 @@ test("nobody is promised more than we know", () => {
   }
   for (const text of [words(outer), file("docs/demo.md").replace(/\s+/g, " ")]) {
     expect(text).toMatch(/built to have no way out/);
-    expect(text).toMatch(/We know of none that still works/);
+    expect(text).toMatch(/We know of none that still gets a message out/);
+    // The box looks for one header only.
+    expect(text).toMatch(/doesn't notice if (?:just|only) another one is missing/);
   }
 });
 
@@ -283,13 +289,15 @@ test("the frame is in the sandbox, and no policy names an address", () => {
   }
 });
 
-test("the host is told all four headers, for every address", async () => {
+test("the host is told all five headers, for every address", async () => {
   expect(Object.keys(headers).sort()).toEqual([
     "Connection-Allowlist",
     "Content-Security-Policy",
+    "Cross-Origin-Opener-Policy",
     "Referrer-Policy",
     "X-Content-Type-Options",
   ]);
+  expect(headers["Cross-Origin-Opener-Policy"]).toBe("same-origin");
   expect(headers["Referrer-Policy"]).toBe("no-referrer");
   expect(headers["X-Content-Type-Options"]).toBe("nosniff");
   // No page can say this by itself. The box looks for it to see whether the headers came.
@@ -297,9 +305,9 @@ test("the host is told all four headers, for every address", async () => {
   for (const page of [outer, inner]) expect(withoutCode(page)).not.toContain("frame-ancestors");
 });
 
-test("the box warns in every Chromium before the version that knows the header, and in no other browser", () => {
+test("the box warns in every Chromium before the version that knows `Connection-Allowlist`", () => {
   const versions = {
-    // The first that has `Connection-Allowlist`, on a computer and in Edge.
+    // The first that knows it, and the last that doesn't, here an Edge.
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36": 152,
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36 Edg/151.0.0.0": 151,
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0": null,

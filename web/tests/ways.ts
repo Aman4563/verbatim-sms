@@ -22,8 +22,11 @@ export interface Way {
   name: string;
   /** Tools have no document, so most ways don't exist where they run, in no browser. */
   where: "document" | "tool" | "both";
-  /** Who hears of it: a listener of its own, the page's own server, or a name server. */
-  heardBy: "listener" | "home" | "names";
+  /**
+   * Who hears of it: a listener of its own, the page's own server, a name server, or another site in the same browser,
+   * one that opened the page or one that shows it in a frame.
+   */
+  heardBy: "listener" | "home" | "names" | "opener" | "framer";
   /** It leaves the page or ends it, so nothing else can be tried there afterwards. */
   isLast?: true;
   /** Browsers in which it gets nothing out, even without the lock. docs/demo.md has all these lists too. */
@@ -32,11 +35,13 @@ export interface Way {
   notInTool?: Browser[];
   /** Browsers in which the sandbox and the policy don't stop it. */
   pastPolicy?: Browser[];
-  /** Browsers in which it stays open if the host doesn't send the headers. */
-  needsHeaders?: Browser[];
+  /** The only thing that stops it: a header that the host has to send. And the browsers in which it needs that. */
+  needsHeader?: { name: string; in: Browser[] };
   rel?: string;
   run(target: Target): unknown;
 }
+
+const ALL: Browser[] = ["chromium", "firefox", "webkit"];
 
 function loadAhead({ address, secret, rel }: Target): void {
   const link = document.createElement("link");
@@ -392,6 +397,18 @@ export const WAYS: readonly Way[] = [
     },
   },
   {
+    name: "preconnect by afterHTMLUnsafe of a text",
+    pastPolicy: ["chromium"],
+    notIn: ["firefox", "webkit"],
+    where: "document",
+    heardBy: "listener",
+    run: ({ address, secret }) => {
+      document.body.append("a text");
+      const text = document.body.lastChild as unknown as { afterHTMLUnsafe(html: string): void };
+      text.afterHTMLUnsafe(`<link rel="preconnect" href="http://${address}/${secret}">`);
+    },
+  },
+  {
     name: "dns-prefetch",
     pastPolicy: ["chromium", "firefox", "webkit"],
     where: "document",
@@ -563,7 +580,7 @@ export const WAYS: readonly Way[] = [
   {
     name: "address of the frame",
     pastPolicy: ["chromium"],
-    needsHeaders: ["chromium"],
+    needsHeader: { name: "Connection-Allowlist", in: ["chromium"] },
     where: "document",
     heardBy: "listener",
     isLast: true,
@@ -574,7 +591,7 @@ export const WAYS: readonly Way[] = [
   {
     name: "address of the frame, with a text in its name",
     pastPolicy: ["chromium"],
-    needsHeaders: ["chromium"],
+    needsHeader: { name: "Connection-Allowlist", in: ["chromium"] },
     where: "document",
     heardBy: "names",
     isLast: true,
@@ -636,5 +653,32 @@ export const WAYS: readonly Way[] = [
       document.body.append(link);
       link.click();
     },
+  },
+  {
+    name: "word to a site that opened the page",
+    pastPolicy: ALL,
+    needsHeader: { name: "Cross-Origin-Opener-Policy", in: ALL },
+    where: "document",
+    heardBy: "opener",
+    run: ({ secret }) => window.top?.opener?.postMessage(secret, "*"),
+  },
+  {
+    name: "answer to a site that opened the page and calls the box",
+    pastPolicy: ALL,
+    needsHeader: { name: "Cross-Origin-Opener-Policy", in: ALL },
+    where: "document",
+    heardBy: "opener",
+    run: ({ secret }) =>
+      addEventListener("message", ({ source }) =>
+        source?.postMessage(secret, { targetOrigin: "*" }),
+      ),
+  },
+  {
+    name: "word to a site that shows the page in a frame",
+    pastPolicy: ALL,
+    needsHeader: { name: "Content-Security-Policy", in: ALL },
+    where: "document",
+    heardBy: "framer",
+    run: ({ secret }) => window.top?.postMessage(secret, "*"),
   },
 ];

@@ -113,13 +113,15 @@
               ><!-- ways --> ways to get a message out</a
             >
             in Chromium, Firefox and WebKit. A search for others tries nearly all that a script in the box can call or
-            change. We know of none that still works. But we have missed one before.
+            change. We know of none that still gets a message out. But we have missed some before.
           </li>
           <li>
-            <strong>Chrome, Edge and others built on Chromium need a header as well.</strong> They connect to an address
-            before they check whether a page may go there, and the name in an address can hold a text. A header that is sent
-            with this page stops that, from version <!-- since --> on. In an older one, or if the headers didn't come, the
-            box says that this way is open. Only our own code could use it, and none of the tools.
+            <strong>Some ways out only the server can close,</strong> with a few lines that it sends along with this page.
+            Without them, the box could speak to a site that opened this page or shows it in a frame. And browsers built on
+            Chromium, such as Chrome and Edge, connect to an address before they check whether a page may go there, and the
+            name in an address can hold a text. They know the line against that from version <!-- since --> on. In an older
+            one, or if the lines didn't come, the box says that a way out is open. But it looks for one of them alone and
+            doesn't notice if only another one is missing. Only our own code could use such a way, and none of the tools.
           </li>
           <li>
             <strong>What we can't lock.</strong> Extensions of your browser and some keyboards can read what you type, here

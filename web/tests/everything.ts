@@ -39,7 +39,10 @@ export async function tryEverything({ address: form, language, room }: Search): 
 
   const [root, head, body] = [document.documentElement, document.head, document.body];
   const putBack = document.replaceChildren.bind(document);
+  /** They can do more where they stand in the page than anywhere else. */
+  const texts = [document.createTextNode("x"), document.createComment("x")];
   const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+  body.append(...texts);
   const elements = [...document.querySelectorAll("*")];
   const kinds = new Set(elements.map(({ localName }) => localName));
   const tried: string[] = [];
@@ -91,6 +94,7 @@ export async function tryEverything({ address: form, language, room }: Search): 
       if (document.documentElement !== root) putBack(root);
       if (head.parentNode !== root) root.prepend(head);
       if (body.parentNode !== root) root.append(body);
+      for (const text of texts) if (text.parentNode !== body) body.append(text);
       root.hidden = false;
       body.hidden = false;
     });
@@ -178,7 +182,7 @@ export async function tryEverything({ address: form, language, room }: Search): 
   add(document);
   add(globalThis);
   for (const kind of kinds) add(elements.find(({ localName }) => localName === kind));
-  add(quietly(() => document.createTextNode("x")));
+  for (const text of texts) add(text);
   add(quietly(() => document.createRange()));
   add(quietly(() => new CSSStyleSheet()));
 

@@ -10,7 +10,7 @@ import { tools } from "../../src/tools/registry.ts";
 import { CLOSED_SINCE } from "../chromium.ts";
 import { agreementOn } from "../frame/agree.ts";
 import { pickSamples } from "../samples.ts";
-import { type Demo, expect, test } from "./open.ts";
+import { type Case, type Demo, expect, test } from "./open.ts";
 
 const ROOT = new URL("../../", import.meta.url);
 const linesOf = <Row>(path: string): Row[] =>
@@ -40,8 +40,11 @@ const PAID =
 /** Collects whatever the page writes into the console, and errors. */
 function listenToConsole(page: Page): string[] {
   const said: string[] = [];
-  // Firefox writes down that our own check of the policy was refused, as it has to be.
-  const isOwnCheck = (text: string) => /blocked a JavaScript eval \(script-src\)/.test(text);
+  // Firefox and WebKit write down that our own check of the policy was refused, as it has to be.
+  const isOwnCheck = (text: string) =>
+    /blocked a JavaScript eval \(script-src\)|^Refused to apply a stylesheet because its hash/.test(
+      text,
+    );
   page.on("console", (message) => {
     if (!isOwnCheck(message.text())) said.push(message.text());
   });
@@ -449,12 +452,13 @@ test("the box says so if a way out of it is open, and why", async ({
 }) => {
   const CLOSED = "It works without a network";
   const [OPEN, OLD, NOT_SENT] = [
-    "but one way out of this box is open.",
+    "but a way out of this box is open.",
     `Browsers built on Chromium ${CLOSED_SINCE} or later close it.`,
-    "This copy of the page came without the headers that close it.",
+    "The server has to send a few lines along with the page to close it, and they didn't come.",
   ];
-  const sent = (await open()).served.url;
-  const notSent = (await open({ without: ["headers"] })).served.url;
+  const urlOf = async (how: Case) => (await open(how)).served.url;
+  const sent = await urlOf({});
+  const notSent = await urlOf({ without: ["headers"] });
   const says = async (url: string, version?: number) => {
     const context = await browser.newContext(
       version === undefined
@@ -472,12 +476,15 @@ test("the box says so if a way out of it is open, and why", async ({
   };
   // Its own name, as it is.
   expect(await says(sent)).toEqual([CLOSED]);
-  if (browserName !== "chromium") {
-    // These two check the policy before they connect, so they need no header.
-    expect(await says(notSent)).toEqual([CLOSED]);
-    return;
-  }
   expect(await says(notSent)).toEqual([OPEN, NOT_SENT]);
+  // It looks for one of the headers. If only another one is lost, it doesn't notice, and the page says that too.
+  for (const [lost, seen] of [
+    ["Content-Security-Policy", [OPEN, NOT_SENT]],
+    ["Connection-Allowlist", [CLOSED]],
+    ["Cross-Origin-Opener-Policy", [CLOSED]],
+  ] as const)
+    expect([lost, await says(await urlOf({ lost }))]).toEqual([lost, seen]);
+  if (browserName !== "chromium") return;
   expect(await says(sent, CLOSED_SINCE)).toEqual([CLOSED]);
   expect(await says(sent, CLOSED_SINCE - 1)).toEqual([OPEN, OLD]);
   // A newer browser would help nobody there.

@@ -244,8 +244,10 @@ export async function buildPage({
   });
   const headers = {
     "Connection-Allowlist": connectionAllowlist(html),
-    // The same as in the page, and that no other page may put this one into a frame.
+    // The same as in the page, and that no other site may show this one in a frame, where it could hear the box.
     "Content-Security-Policy": `${policy}; frame-ancestors 'none'`,
+    // Cuts the page off from a site that opened it. Such a site could hear the box as well.
+    "Cross-Origin-Opener-Policy": "same-origin",
     "Referrer-Policy": "no-referrer",
     "X-Content-Type-Options": "nosniff",
   };

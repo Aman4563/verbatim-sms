@@ -65,11 +65,23 @@ function build(options: Options): Promise<Built> {
   return page;
 }
 
-export const test = base.extend<{ open: (options?: Options) => Promise<Demo> }>({
+/** How the page is built and sent. */
+export interface Case extends Options {
+  /** A header that gets lost on the way. */
+  lost?: string;
+}
+
+export async function serveCase({ lost, ...options }: Case): Promise<Served> {
+  const { html, headers } = await build(options);
+  const sent = Object.entries(headers).filter(([name]) => name !== lost);
+  return serve({ html, headers: Object.fromEntries(sent) });
+}
+
+export const test = base.extend<{ open: (options?: Case) => Promise<Demo> }>({
   open: async ({ page }, use) => {
     const servers: Served[] = [];
     await use(async (options = {}) => {
-      const served = await serve(await build(options));
+      const served = await serveCase(options);
       servers.push(served);
       await page.goto(served.url);
       await expect(page.locator("html")).toHaveAttribute("data-ready", /.*/, { timeout: 15_000 });

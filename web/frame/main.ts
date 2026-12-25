@@ -35,11 +35,10 @@ function lock(): string | null {
   return SELF_CHECK ? missingLock() : null;
 }
 
-/** The way out that no page can close by itself. Only Chromium has it. */
+/** No page can close all ways out by itself. The host has to help, and Chromium has to be new enough for it. */
 async function warnOfGap() {
-  if (chromium === null) return;
   const isSent = !SELF_CHECK || (await hasHeaders());
-  if (isSent && chromium >= CLOSED_SINCE) return;
+  if (isSent && (chromium === null || chromium >= CLOSED_SINCE)) return;
   find("#no-gap").hidden = true;
   find("#gap").hidden = false;
   // A newer browser would help nobody who got the page without its headers.
