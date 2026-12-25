@@ -21,14 +21,13 @@ const SPEAKS_OF_ONE = new RegExp(
 );
 
 const NUMBER = String.raw`\d[\d,]*(?:\.\d+)?`;
-const CURRENCY = "rs|re|inr|usd|eur|gbp|aed|rupees?|rupa?i?y[ae]|रु|रू|रुपये|रुपए|रुपया|रुपयों";
-/** These stand only after a number. RuPay is also a kind of card. */
-const ONLY_AFTER = String.raw`rupay(?!\s+card)|lakhs?|lacs?|crores?|लाख|करोड़|हजार|हज़ार`;
+const RUPEES = "rs|re|inr|rupees?|रु|रू|रुपये|रुपए";
+const CURRENCY = `${RUPEES}|usd|eur|gbp|aed|rupa?i?y[ae]|रुपया|रुपयों`;
 /** An amount that has a currency. In "738291 Rs 500" it can belong to either number. */
 const MONEY = pattern(
   String.raw`(?:(?<![\d,.])(?<first>${NUMBER})\s*)?(?:(?<![\p{L}\p{M}])(?:${CURRENCY})|₹)[\s.:]*(?<second>${NUMBER})`,
-  String.raw`\$[\s.:]*${NUMBER}`,
-  String.raw`(?<![\d,.])(?<only>${NUMBER})\s*(?:/-|₹|${words(`${CURRENCY}|${ONLY_AFTER}`)})`,
+  String.raw`\$[\s.:]*(?<dollars>${NUMBER})`,
+  String.raw`(?<![\d,.])(?<only>${NUMBER})\s*(?:/-|₹|${words(`${RUPEES}|lakhs?|lacs?|crores?|लाख|करोड़|हजार|हज़ार`)})`,
 );
 
 const MONTH =
@@ -74,10 +73,23 @@ const AMOUNT = pattern(
   String.raw`(?<![\d,.])\d{1,3}(?:,\d{2,3})+(?:\.\d+)?`,
   String.raw`(?<![\d,.])\d+\.\d{2}(?!\d|\s*(?:${TIME}))`,
   String.raw`${words("debited|credited|deducted|charged|withdrawn|deposited|transferred|refunded")}(?:\s+(?:by|with|for|of))?\s+${NUMBER}`,
-  String.raw`(?<![\d,.])${NUMBER}(?=\s+(?:${words(String.raw`debited|credited|kat[ei]?|का\s+भुगतान|कटे|निकाले`)}|${CAME_IN}))`,
   String.raw`${words("payment|purchase|transaction|txn|transfer|withdrawal")}\s+of\s+${NUMBER}`,
   String.raw`${words("amount|amt|bal|balance|limit|due|total|राशि|बैलेंस|शेष")}(?:\s+(?:is|hai|है))?[\s.:]*${NUMBER}`,
   String.raw`${words("paid|sent|spent|received")}\s+${NUMBER}\s+(?:to|at|on|from)\s`,
+);
+
+/**
+ * A number with one of these words behind it. The word may also belong to what follows, as in "738291 rupaye nikalne ke
+ * liye", so this counts only in a sentence that doesn't speak of a password. RuPay is also a kind of card.
+ */
+const MAYBE_AMOUNT = pattern(
+  String.raw`(?<![\d,.])${NUMBER}(?=\s+(?:${words(String.raw`debited|credited|kat[ei]?|का\s+भुगतान|कटे|निकाले`)}|${CAME_IN}))`,
+  String.raw`(?<![\d,.])${NUMBER}(?=\s*${words(String.raw`${CURRENCY}|rupay(?!\s+card)`)})`,
+);
+/** The full stop in "OTP for card no. 4521" ends nothing, nor does one after the word OTP. */
+const SENTENCE_END = pattern(
+  String.raw`[\n।!?;]`,
+  String.raw`(?<!${CODE}|${words("ltd|pvt|co|st")}|${words("no|nos|num|ref|rs|re|dt|a/c|ac|acc?t|नं|सं|रु|रू")}(?=\.\s+[\dx*]))\.\s`,
 );
 
 /** Signs without a space that hold a digit. A full stop belongs to them only inside of a number. */
@@ -85,9 +97,9 @@ const TOKEN = String.raw`(?<code>(?=[\p{L}\p{M}@#$%&*_+!-]*\d)[\p{L}\p{M}\d](?:[
 const SHORTEST = 3;
 /** The number of a payment is longer, and it may stand beside such a word as well. */
 const LONGEST_BESIDE = 12;
-/** "OTP is 738291", or any word with a digit in that place. */
+/** "OTP is 738291", or any word with a digit in that place. On the same line a currency may stand before it. */
 const RIGHT_AFTER = pattern(
-  String.raw`${CODE}(?:[\s:=*"'(\[–-]|${words("is|are|hai|है|no|number|नंबर|संख्या")}\.?)*${TOKEN}`,
+  String.raw`${CODE}(?:[\s:=*"'(\[–-]|${words("is|are|hai|है|no|number|नंबर|संख्या")}\.?)*(?:(?<!\n\s*)(?:${words(CURRENCY)}|[₹$])[\s.:]*)??${TOKEN}`,
 );
 /** "OTP for a login at ASHA is AB1234" */
 const AFTER_IS = pattern(String.raw`(?:${words("is|hai|है")}|[:=])[\s*"'(\[]*${TOKEN}`);
@@ -147,20 +159,30 @@ function withAllParts({ start, end }: Span, text: string, isFree: (one: Span) =>
 function moneyIn(text: string, somethingElse: Span[]): Span[] {
   const find = (expression: RegExp) =>
     spansOf(expression, text).map((one) => withAllParts(one, text, isFreeOf(somethingElse)));
-  const [rightAfter, afterIs, beforeIs] = [find(RIGHT_AFTER), find(AFTER_IS), find(BEFORE_IS)];
+  const [rightAfter, afterIs] = [find(RIGHT_AFTER), find(AFTER_IS)];
+  // "20.00 is your OTP" names no password, whatever it says.
+  const beforeIs = find(BEFORE_IS).filter((one) => !/\.\d\d$/.test(text.slice(one.start, one.end)));
   const isIn = (one: Span, spans: Span[]) => !isFreeOf(spans)(one);
   const asSpan = (place?: [number, number]) => place && { start: place[0], end: place[1] };
   return Array.from(text.matchAll(MONEY)).flatMap(({ index, 0: whole, indices }) => {
-    const { first, second, only } = indices?.groups ?? {};
-    const [before, after, alone] = [asSpan(first), asSpan(second), asSpan(only)];
-    if (alone !== undefined && isIn(alone, rightAfter)) return [];
-    if (before === undefined || after === undefined)
-      return [{ start: index, end: index + whole.length }];
+    const { first, second, dollars, only } = indices?.groups ?? {};
+    const [before, after] = [asSpan(first), asSpan(second)];
+    if (before === undefined || after === undefined) {
+      const isCode = isIn(asSpan(second ?? dollars ?? only) as Span, rightAfter);
+      return isCode ? [] : [{ start: index, end: index + whole.length }];
+    }
     if (isIn(before, [...rightAfter, ...somethingElse])) return [after];
     const isBefore = isIn(after, [...beforeIs, ...somethingElse]);
     if (isBefore === isIn(before, afterIs)) return [];
     return [isBefore ? before : after];
   });
+}
+
+function sentencesOnPasswords(text: string): Span[] {
+  const ends = [...Array.from(text.matchAll(SENTENCE_END), ({ index }) => index), text.length];
+  return ends
+    .map((end, at) => ({ start: ends[at - 1] ?? 0, end }))
+    .filter(({ start, end }) => SPEAKS_OF_ONE.test(text.slice(start, end)));
 }
 
 /** The same text with plain digits. A hidden sign counts as one, or a password would show its end while it is typed. */
@@ -178,15 +200,20 @@ export function hideCode(text: string): string {
   const somethingElse = spansOf(SOMETHING_ELSE, plain);
   const money = moneyIn(plain, somethingElse);
   const others = [...money, ...somethingElse, ...spansOf(AMOUNT, plain)];
+  const rightAfter = spansOf(RIGHT_AFTER, plain)
+    .filter(isFreeOf(money))
+    .map((one) => withAllParts(one, plain, isFreeOf(others)));
+  const maybePasswords = [...rightAfter, ...sentencesOnPasswords(plain)];
+  others.push(...spansOf(MAYBE_AMOUNT, plain).filter(isFreeOf(maybePasswords)));
   const beside = [...spansOf(AFTER_IS, plain), ...spansOf(BEFORE_IS, plain)].filter(
     (one) => lengthOf(one) <= LONGEST_BESIDE,
   );
   const codes = [
-    ...spansOf(RIGHT_AFTER, plain).filter(isFreeOf(money)),
-    ...[...beside, ...spansOf(ANYWHERE, plain)].filter(isFreeOf(others)),
-  ]
-    .map((one) => withAllParts(one, plain, isFreeOf(others)))
-    .filter((one) => lengthOf(one) >= SHORTEST);
+    ...rightAfter,
+    ...[...beside, ...spansOf(ANYWHERE, plain)]
+      .filter(isFreeOf(others))
+      .map((one) => withAllParts(one, plain, isFreeOf(others))),
+  ].filter((one) => lengthOf(one) >= SHORTEST);
   let hidden = text;
   for (const { start, end } of codes) {
     const signs = hidden

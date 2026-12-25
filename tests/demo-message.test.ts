@@ -50,6 +50,28 @@ const WORDINGS = [
   "Aapka OTP hai § rupaye 500 ke liye",
   "आपका ओटीपी § ₹500 के लिए है",
   "OTP § rupaye nikalne ke liye hai",
+  // Nothing about a payment makes these an amount.
+  "OTP EUR §",
+  "OTP is Rs §",
+  "OTP: $ §",
+  "Use § debited card OTP",
+  "Use § credited to log in",
+  "§ debited is not an OTP",
+  "§ jama hai, OTP kisi ko na dein",
+  "§ का भुगतान ओटीपी है",
+  // Nor does an account in the same sentence.
+  "OTP for card 4521 is § debited",
+  "Use § credited to log in to a/c XX4521",
+  "§ jama hai, card 4521, OTP kisi ko na dein",
+  "OTP:\n§ debited from a/c XX4521",
+  "§ rupaye is your OTP",
+  "Your code for ASHA is § rupaye",
+  "§ EUR 20.00 is your OTP",
+  // Not every full stop ends a sentence.
+  "OTP for card no. 4521 is § debited",
+  "Your code for a/c no. XX4521 is § rupaye",
+  "OTP for a/c. XX4521 is § debited",
+  "OTP for Rs. 500 at ASHA Ltd. is § debited",
   "3500 Rs § is your OTP",
   "OTP for a payment of 3500 Rs. §",
   "Amount is 3500 Rs. § is your OTP",
@@ -83,6 +105,8 @@ const PAYMENTS = [
   "On 05-01-26 Rs 1250 spent on card x7781.",
   "Ref 612345678901 Rs 1250 paid from a/c 7781.",
   "1250 rupaye 05-01-26 ko khate 7781 se kate.",
+  "Aapke khate 7781 se 1250 rupaye UPI se gaye hai.",
+  "1250 debited from your a/c.",
 ];
 /** Banks put such a line under payments too. */
 const WARNINGS = [

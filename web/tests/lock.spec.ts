@@ -460,7 +460,12 @@ test.describe("from the frame", () => {
     const bare = await search(["policy", "headers", "switch-off", "self-check"], SOME_ROOM);
     console.log(`${browserName}, found without the lock:`, JSON.stringify(bare));
     expect(bare.made).toEqual(
-      expect.arrayContaining(["Document.createElement", "Range.createContextualFragment"]),
+      expect.arrayContaining([
+        "Document.createElement",
+        "Range.createContextualFragment",
+        // Of a text and a comment. So far only Chromium has it.
+        ...(browserName === "chromium" ? ["CharacterData.afterHTMLUnsafe"] : []),
+      ]),
     );
     expect(bare.heard).toEqual(
       expect.arrayContaining(["Element.innerHTML", "background of body", "window.fetch"]),

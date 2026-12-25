@@ -9,7 +9,7 @@ import { notesOn } from "../web/frame/notes.ts";
 import { hideCode, hideInSender } from "../web/frame/password.ts";
 import { findPlaces } from "../web/frame/places.ts";
 
-/** A rule needs a few milliseconds. This leaves room for a busy computer. */
+/** A rule needs a few milliseconds. This leaves room for a slow computer. */
 const LIMIT_MS = 500;
 
 const reading: Reading = {
@@ -43,8 +43,10 @@ const PIECES = [
   ..." .,:;-_/*#+=@&%$₹()[]|!?'\"<>~\n\t1●xa\u200d।",
   ...[" \n", "1,", "1 ", "a1", "is ", "Rs 1 "],
 ];
-/** What can begin a rule that looks further. A text that begins with the first word speaks of a password. */
-const STARTS = ["", "a/c ", "call ", "if ", "Rs 1", "Rs 1 bal"].map((start) => `OTP ${start}`);
+/** What can begin a rule that looks further. A text that begins with OTP speaks of a password. */
+const STARTS = ["OTP ", ""].flatMap((otp) =>
+  ["", "a/c ", "call ", "if ", "1", "code: ", "Rs 1", "Rs 1 bal"].map((start) => otp + start),
+);
 
 function* slowTexts(): Generator<string> {
   for (const start of STARTS)
@@ -61,16 +63,16 @@ function* slowTexts(): Generator<string> {
 
 describe("a text made to be slow", () => {
   it.each(RULES)("doesn't hold up the rule that %s", { timeout: 120_000 }, (_, run) => {
+    // Only what this thread computes, or a quick rule looks slow while the computer is busy with something else.
     const time = (text: string) => {
-      const start = performance.now();
+      const start = process.threadCpuUsage();
       run(text);
-      return performance.now() - start;
+      return process.threadCpuUsage(start).user / 1000;
     };
     let count = 0;
     for (const text of slowTexts()) {
       count += 1;
-      // Once more if it was slow, because the computer may have been busy with something else.
-      if (time(text) > LIMIT_MS && time(text) > LIMIT_MS) expect.fail(`slow: ${text}`);
+      if (time(text) > LIMIT_MS) expect.fail(`slow: ${text}`);
     }
     expect(count).toBeGreaterThan(5000);
   });

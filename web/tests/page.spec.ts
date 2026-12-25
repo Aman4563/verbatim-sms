@@ -40,11 +40,13 @@ const PAID =
 /** Collects whatever the page writes into the console, and errors. */
 function listenToConsole(page: Page): string[] {
   const said: string[] = [];
-  // Firefox and WebKit write down that our own check of the policy was refused, as it has to be.
+  // Firefox and WebKit write down that our own check was refused, as it has to be. Once for the policy in the page and once
+  // for the one in the header, and any more would be somebody else's.
+  let ownChecks = 2;
   const isOwnCheck = (text: string) =>
     /blocked a JavaScript eval \(script-src\)|^Refused to apply a stylesheet because its hash/.test(
       text,
-    );
+    ) && ownChecks-- > 0;
   page.on("console", (message) => {
     if (!isOwnCheck(message.text())) said.push(message.text());
   });

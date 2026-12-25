@@ -56,8 +56,9 @@ page, the box is emptied.
 **One-time passwords in the usual wordings are hidden before they are drawn, and the tools get zeros. We don't know every
 wording, so leave such messages out.** [`web/frame/password.ts`](../web/frame/password.ts) looks for words such as code,
 OTP, password or PIN, in Hindi and Hinglish too, and hides the digits near them, also if spaces, hyphens, stars or letters
-stand in between. It rather hides too much. But the amount and the account of a payment have to stay readable, and a test
-checks that on all public messages.
+stand in between. It rather hides too much: in a message that speaks of a password, every longer number goes that isn't
+clearly something else. What only may be an amount, such as "1250 debited", stays if its own sentence doesn't speak of a
+password. The amount and the account of a payment have to stay readable, and a test checks that on all public messages.
 
 ## Ways out, and what stops them
 
@@ -131,8 +132,8 @@ asks a person something. It can only guess what a function wants to be given, an
   can't. The box says so itself: it knows the version, and it sees whether the policy from the headers came. If a host loses
   nothing but `Connection-Allowlist` or `Cross-Origin-Opener-Policy`, the box doesn't notice.
 - **Faint signals.** The code of the box can add entries to the history of the tab, and the next site in the same tab can
-  count them. Browsers keep 50 or 64, so this holds a small number, but no message. And any two programs on one computer can
-  signal to each other by how busy they keep it. No page can switch either of them off.
+  count them. Browsers keep 50 or 64, so this holds a small number, but no message. `location.hash` can't be taken away from
+  a page, so this stays open. We haven't tried whether the box can give a signal by how busy it keeps the computer.
 - **Extensions and keyboards.** An extension of the browser or a keyboard app can read what is typed, here as on every page.
   Some keyboards also keep what was copied.
 - **Apps with a browser of their own.** Some apps show a website inside of themselves, and there they can read along.
@@ -149,10 +150,6 @@ asks a person something. It can only guess what a function wants to be given, an
 the same ones. The hashes in them change with every change of the page, so both files always belong together. A host that
 can't set headers, such as GitHub Pages, leaves open what only they can close, and there the box says so. The page has to come
 over HTTPS, because browsers ignore `Cross-Origin-Opener-Policy` otherwise.
-
-That header has a price. With it, WebKit now and then doesn't arrive at a page: the old one stays, and a second try usually
-works ([bug 327297](https://bugs.webkit.org/show_bug.cgi?id=327297)). In our tests, on Linux, that happened once in more than
-a thousand times. We don't know whether Safari does it too.
 
 `Connection-Allowlist` also covers links that somebody clicks on, so it lists the sites that the page links to.
 
