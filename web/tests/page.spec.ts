@@ -183,7 +183,7 @@ test("a message of one's own is compared, and never called right or wrong", asyn
     "Both say Rs 90",
   );
   // And the page says what helps. Without a sender there is nothing to refuse.
-  const hint = demo.frame.getByText("Three refuse this sender. Without one they try too.");
+  const hint = demo.frame.getByText("all be wrong. Three refuse this sender but try without one.");
   await expect(hint).toBeVisible();
   await demo.read(PAID);
   await expect(hint).toHaveCount(0);
@@ -633,23 +633,35 @@ async function expectToFit(demo: Demo, where: string): Promise<void> {
     const { scrollWidth, clientWidth, scrollHeight, clientHeight } = document.documentElement;
     const isCut = (one: Element) =>
       one.scrollWidth > one.clientWidth + 1 && getComputedStyle(one).overflowX !== "auto";
+    const parts = [
+      ...document.querySelectorAll(
+        "button, dd, dt, h1, h2, h3, input, label, li, p, td, th, .hint",
+      ),
+    ].map((part) => ({ part, box: part.getBoundingClientRect() }));
+    const isOver = (a: DOMRect, b: DOMRect) =>
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+    const nameOf = ({ id, textContent }: Element) => textContent || id;
     return {
       sideways: scrollWidth - clientWidth,
       down: scrollHeight - clientHeight,
       cut: [...document.querySelectorAll("dd, h1, h2, h3, p, li, th, td, button, textarea")]
         .filter((one) => !one.classList.contains("unseen") && isCut(one))
         .map(({ textContent }) => textContent),
+      /** What lies on top of something else, so that nobody can read either. */
+      over: parts.flatMap(({ part, box }, at) =>
+        parts
+          .slice(at + 1)
+          .filter((other) => !part.contains(other.part) && isOver(box, other.box))
+          .map((other) => `${nameOf(part)} | ${nameOf(other.part)}`),
+      ),
     };
   };
-  const outer = await demo.page.evaluate(look);
-  expect({ where, sideways: outer.sideways, cut: outer.cut }).toEqual({
-    where,
-    sideways: 0,
-    cut: [],
-  });
+  const { sideways, cut, over } = await demo.page.evaluate(look);
+  expect({ where, sideways, cut, over }).toEqual({ where, sideways: 0, cut: [], over: [] });
   await expect
     .poll(() => demo.document().evaluate(look), { message: where })
-    .toEqual({ sideways: 0, down: 0, cut: [] });
+    .toEqual({ sideways: 0, down: 0, cut: [], over: [] });
 }
 
 test("the page fits every width from a small phone to a wide screen, and twice the size", async ({

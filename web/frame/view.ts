@@ -242,15 +242,13 @@ export function makeView(places: Places, tools: readonly PackedTool[], labels: s
     for (const field of FIELDS) fill(said.cells[field], agreementOn(field, asked));
     places.verdict.textContent = "Your own message has no right or wrong here.";
     const refused = readings.length - asked.length;
+    const refusal =
+      refused === 1
+        ? "One refuses this sender but tries without one."
+        : `${inWords(refused)} refuse this sender but try without one.`;
     places.more.textContent = [
-      ...(refused === 0
-        ? []
-        : [
-            refused === 1
-              ? "One refuses this sender. Without one it tries too."
-              : `${inWords(refused)} refuse this sender. Without one they try too.`,
-          ]),
       "Nobody has checked it. Where the tools agree, they can still all be wrong.",
+      ...(refused === 0 ? [] : [refusal]),
     ].join(" ");
   }
 
