@@ -3,63 +3,168 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Message, Reading } from "../src/core/types.ts";
 import { agreementOn } from "../web/frame/agree.ts";
-import {
-  cut,
-  forTools,
-  HIDDEN,
-  hideCode,
-  LONGEST,
-  showsTwoPayments,
-} from "../web/frame/message.ts";
+import { cut, LONGEST, showsTwoPayments } from "../web/frame/message.ts";
+import { forTools, HIDDEN, hideCode, hideInSender, senderForTools } from "../web/frame/password.ts";
 
 const messages = readFileSync("data/dev.jsonl", "utf8")
   .trimEnd()
   .split("\n")
   .map((line) => JSON.parse(line) as Message);
 
+/** How people and banks write one. A letter in front, as in the third row, may stay. */
+const SHAPES = [
+  ["738291", "7382", "73829164", "७३८२९१"],
+  ["7382 9164", "738 291", "73 82 91", "7 3 8 2 9 1"],
+  ["738-291", "7382-9164", "7-3-8-2-9-1", "G-738291"],
+  ["7382 91", "73 8291", "738 2916", "73829 16", "7 382 91", "7382-91", "7382 - 91"],
+  ["*738291*", "*7382*", "7*3*8*2*9*1", '"738291"'],
+  ["A7X9K2", "7X9K2A", "a7x9k2"],
+].flat();
+/** The password stands at the §. */
+const WORDINGS = [
+  "§ is your verification code",
+  "Your code is §",
+  "OTP is §",
+  "OTP: § for Rs 500.00 at ASHA STORES, card xx1353.",
+  "§ is the OTP for Rs 500.00 at a shop, card xx1353. Valid for 10 minutes.",
+  "Dear customer § is your one-time password. Valid till 12:30 on 03/10/2026.",
+  "Your one time password for a/c XX1353 is §.Do not share it.",
+  "Use § to log in. Never share this code. Not you? Call 1800 123 4567.",
+  "Your new password is §",
+  "PIN: §",
+  "Rs.1200 bhejne ka OTP § hai",
+  "Aapka code hai §. Kisi ko na batayein.",
+  "§ daal kar Rs 500 ka payment confirm karein. Card ...1570. CODE KISI KO MAT DEIN.",
+  "आपका ओटीपी § है, राशि ₹5000",
+  "§ डालकर ₹500 के भुगतान की पुष्टि करें। कार्ड x9887। यह कोड गोपनीय रखें।",
+  "आपका पासवर्ड § है",
+  "सत्यापन कोड: §",
+];
+/** Banks put such a line under payments too. */
+const WARNINGS = [
+  "Never share your OTP, PIN or password with anybody.",
+  "Do not share OTP/PIN/CVV. Not you? Call 1800 123 4567 or SMS BLOCK 1234 to 56161.",
+  "OTP kisi ko na batayein.",
+  "अपना ओटीपी या पिन किसी को न बताएं।",
+];
+
 describe("a one-time password", () => {
-  it.each([
-    ["482913 is the OTP for Rs 500.00 at a shop, card xx1353.", "482913"],
-    ["OTP: 4829. Do not share it.", "4829"],
-    ["Your one-time password is 48291375 for a/c XX1353", "48291375"],
-    ["OTP482913 for INR 1,200", "482913"],
-    ["Use 482-913 as your verification code. Valid till 12:30 on 03/10/2026.", "482-913"],
-    ["Rs.1200 bhejne ka OTP 482 913 hai", "482 913"],
-    ["आपका ओटीपी ४८२९१३ है, राशि ₹5000", "४८२९१३"],
-    ["482913 आपका ओटीपी है", "482913"],
-  ])("is hidden: %s", (text, code) => {
-    const hidden = hideCode(text);
-    expect(hidden).toBe(text.replace(code, code.replace(/[\d०-९]/g, HIDDEN)));
-    expect(hidden).toHaveLength(text.length);
+  it.each(WORDINGS)("is hidden, however it is written: %s", (wording) => {
+    const at = wording.indexOf("§");
+    for (const shape of SHAPES) {
+      const text = wording.replace("§", shape);
+      const hidden = hideCode(text);
+      const secret = hidden.slice(at, at + shape.length);
+      expect([text, secret]).toEqual([text, secret.replace(/(?<!^)[\p{L}\p{N}]|^\p{N}/gu, HIDDEN)]);
+      expect(secret).toContain(HIDDEN);
+      // All else stays, and keeps its place.
+      expect(hidden).toBe(text.slice(0, at) + secret + text.slice(at + shape.length));
+    }
   });
 
-  it("is hidden in every message of ours that has one, and nothing else is ever hidden", () => {
+  it.each([
+    ["*738291* is your verification code", "*●●●●●●* is your verification code"],
+    ["Your code is 738291", "Your code is ●●●●●●"],
+    ["OTP is 7382 9164", "OTP is ●●●● ●●●●"],
+    ["OTP is A7X9K2", "OTP is ●●●●●●"],
+    ["OTP482913 for INR 1,200", "OTP●●●●●● for INR 1,200"],
+    ["Your code is 738291.Valid for 5 min", "Your code is ●●●●●●.Valid for 5 min"],
+    ["PIN: asha@123", "PIN: ●●●●@●●●"],
+    ["CVV 482, card 4521", "CVV ●●●, card 4521"],
+    ["OTP 7391 64 for Rs 500 till 12:30", "OTP ●●●● ●● for Rs 500 till 12:30"],
+    ["OTP 739164 10 min valid. Rs 500", "OTP ●●●●●● 10 min valid. Rs 500"],
+    ["Rs 500 739164 is your code", "Rs 500 ●●●●●● is your code"],
+    ["a/c XX4521 7391 64 is your code", "a/c XX4521 ●●●● ●● is your code"],
+    ["Aapka UPI PIN 4821 hai", "Aapka UPI PIN ●●●● hai"],
+    ["https://bank.example/login?otp=738291", "https://bank.example/login?otp=●●●●●●"],
+    [
+      "OTP for card 4521 at a shop on 05-01-26 is 482913",
+      "OTP for card 4521 at a shop on 05-01-26 is ●●●●●●",
+    ],
+    ["OTP for txn of 2000 at ASHA is 482913", "OTP for txn of 2000 at ASHA is ●●●●●●"],
+  ])("goes, and what stands around it stays: %s", (text, wanted) => {
+    expect(hideCode(text)).toBe(wanted);
+  });
+
+  it("is hidden in every message of ours that has one, and nothing else is hidden in any", () => {
     for (const { kind, text } of messages) {
       const hidden = [...hideCode(text)].filter((sign) => sign === HIDDEN).length;
       expect([text, hidden]).toEqual([text, kind === "otp" ? 6 : 0]);
     }
   });
 
-  it("stays hidden if the text is looked at again, as at every key", () => {
-    const once = hideCode("482913 is the OTP for Rs 500.00");
-    expect(hideCode(once)).toBe(once);
-    expect(hideCode(`${once} at a shop`)).toBe(`${once} at a shop`);
+  it("takes no amount and no account out of a payment, even if the bank warns about passwords in it", () => {
+    let looked = 0;
+    for (const { gold, text } of messages) {
+      if (gold.direction === "none") continue;
+      for (const warning of WARNINGS)
+        for (const whole of [`${text} ${warning}`, `${text}\n${warning}`, `${warning} ${text}`]) {
+          const from = whole.indexOf(text);
+          // Nothing else goes either, such as a reference or a date.
+          expect([whole, hideCode(whole)]).toEqual([whole, whole]);
+          for (const spans of [gold.spans.amountPaise, gold.spans.accountTail])
+            for (const { start, end } of spans ?? []) {
+              expect(whole.slice(from + start, from + end)).toMatch(/\p{N}/u);
+              looked += 1;
+            }
+        }
+    }
+    expect(looked).toBeGreaterThan(5000);
   });
 
-  it("is hidden as a whole if it is typed key by key", () => {
+  it("stays hidden if the text is looked at again, as at every key", () => {
+    for (const wording of WORDINGS)
+      for (const shape of SHAPES) {
+        const once = hideCode(wording.replace("§", shape));
+        expect(hideCode(once)).toBe(once);
+      }
+  });
+
+  it("is hidden if it is typed key by key", () => {
     const typed = (text: string) => [...text].reduce((shown, key) => hideCode(shown + key), "");
     expect(typed("OTP is 739164 for Rs.500.00")).toBe("OTP is ●●●●●● for Rs.500.00");
-    expect(typed("OTP is 739 164.")).toBe("OTP is ●●● ●●●.");
     expect(typed("73916402 is your OTP for Rs 5000 on card 4521")).toBe(
       "●●●●●●●● is your OTP for Rs 5000 on card 4521",
     );
+    for (const wording of WORDINGS)
+      for (const shape of SHAPES) {
+        const at = wording.indexOf("§");
+        const secret = typed(wording.replace("§", shape)).slice(at, at + shape.length);
+        expect([wording, shape, /\p{N}/u.test(secret)]).toEqual([wording, shape, false]);
+      }
   });
 
   it("never reaches a tool: it gets zeros, and all other text as it is", () => {
     const text = "482913 is the OTP for Rs 500.00";
     expect(forTools(hideCode(text))).toBe("000000 is the OTP for Rs 500.00");
+    expect(forTools(hideCode("Your code is A7X9K2"))).toBe("Your code is 000000");
+    // In a message without any such word, the sign is somebody's own.
+    expect(forTools(hideCode("● Rs 500.00 paid"))).toBe("● Rs 500.00 paid");
     for (const message of messages.filter(({ kind }) => kind !== "otp"))
       expect(forTools(hideCode(message.text))).toBe(message.text);
+  });
+});
+
+describe("the field for the sender", () => {
+  it.each([
+    ["738291 is your OTP", "●●●●●● is your OTP"],
+    ["OTP is A7X9K2", "OTP is ●●●●●●"],
+    // The word that tells what it is may be cut off here.
+    ["Dear customer, 738291 is your ", "Dear customer, ●●●●●● is your "],
+    ["738291", "●●●●●●"],
+    ["7382 9164", "●●●● ●●●●"],
+  ])("holds no password either: %s", (text, wanted) => {
+    expect(hideInSender(text)).toBe(wanted);
+    expect(hideInSender(wanted)).toBe(wanted);
+    expect(senderForTools(wanted)).toBe(wanted.trim().replaceAll(HIDDEN, "0"));
+  });
+
+  it("keeps the sender of every message of ours, also while it is typed", () => {
+    for (const { sender } of messages) {
+      const typed = [...sender].reduce((shown, key) => hideInSender(shown + key), "");
+      expect([hideInSender(sender), typed]).toEqual([sender, sender]);
+      expect(senderForTools(sender)).toBe(sender === "" ? null : sender);
+    }
   });
 });
 

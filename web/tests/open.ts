@@ -39,10 +39,13 @@ export class Demo {
     await this.settled();
   }
 
-  /** What stands in a field of a tool, or in the row of our checks. */
-  cell(tool: string, field: Field | "checks"): Locator {
-    const row = field === "checks" ? ".checks" : `[data-field=${field}]`;
-    return this.frame.locator(`[data-tool=${tool}] ${row}`);
+  /** All that the page says about a tool. */
+  card(tool: string): Locator {
+    return this.frame.locator(`[data-tool=${tool}]`);
+  }
+
+  cell(tool: string, field: Field): Locator {
+    return this.card(tool).locator(`[data-field=${field}]`);
   }
 
   /** The two documents, for what only a script can see. */

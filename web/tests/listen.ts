@@ -19,6 +19,25 @@ const ready = (server: Server | Socket) =>
     server.once("error", reject);
   });
 
+/** Bind a server to a port that is free for UDP too. The computer gives out the two kinds without a look at the other. */
+async function bindBoth(server: Server): Promise<{ port: number; packets: Socket }> {
+  for (let tries = 1; ; tries += 1) {
+    server.listen(0, HERE);
+    await ready(server);
+    const { port } = server.address() as AddressInfo;
+    const packets = createSocket("udp4");
+    packets.bind(port, HERE);
+    try {
+      await ready(packets);
+      return { port, packets };
+    } catch (error) {
+      packets.close();
+      await new Promise((resolve) => server.close(resolve));
+      if (tries === 10) throw error;
+    }
+  }
+}
+
 /** Listens for TCP and UDP. A connection counts even if nothing is asked, because the address alone can carry a word. */
 export async function listen(): Promise<Listener> {
   const heard: string[] = [];
@@ -36,14 +55,8 @@ export async function listen(): Promise<Listener> {
   });
   // The start of an encrypted connection is no request that this server understands.
   server.on("clientError", (_error, socket) => socket.destroy());
-  server.listen(0, HERE);
-  await ready(server);
-  const { port } = server.address() as AddressInfo;
-
-  const packets = createSocket("udp4");
+  const { port, packets } = await bindBoth(server);
   packets.on("message", (data) => heard.push(`a packet of ${data.length} bytes`));
-  packets.bind(port, HERE);
-  await ready(packets);
 
   return {
     port,

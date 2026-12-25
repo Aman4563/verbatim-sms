@@ -106,7 +106,7 @@ export function readNaively(text: string): Reading {
 lines make of it, next to each other. For six messages of ours it also marks what is right and what is wrong. The page isn't
 online yet.
 
-It has no way to send the message anywhere, not even to its own server. [How that works and how we test
+The page sends the message nowhere, not even to its own server. [How that works and how we test
 it](docs/demo.md#how-a-message-is-kept-in) names each way out that we tried, in three browsers, and what stays open.
 
 ## Messages by other people

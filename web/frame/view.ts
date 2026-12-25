@@ -1,14 +1,14 @@
 /** Draws the readings side by side: a card for each tool, or a column where there is room. */
 import { marksOf } from "../../src/check/words.ts";
-import { type CheckResult, runChecks } from "../../src/core/checks.ts";
 import { accountDigits, toPaise } from "../../src/core/normalise.ts";
 import { type FieldResult, scoreMessage } from "../../src/core/score.ts";
 import { FIELDS, type Field, type Gold, type Reading } from "../../src/core/types.ts";
 import { agreementOn } from "./agree.ts";
 import { element, icon } from "./dom.ts";
-import { forTools } from "./message.ts";
+import { notesOn } from "./notes.ts";
+import { forTools } from "./password.ts";
 import { FIELD_NAMES, shown } from "./words.ts";
-import type { PackedTool } from "./workers.ts";
+import type { Answer, PackedTool } from "./workers.ts";
 
 /** One of our messages. Its right answer is known, as far as its label can be trusted. */
 export interface Sample {
@@ -46,66 +46,65 @@ const inWords = (count: number) => COUNTS[count] ?? String(count);
 interface Cell {
   root: HTMLElement;
   value: HTMLElement;
+  /** What our checks find odd about the value. */
+  note: HTMLElement;
   mark: HTMLElement;
 }
 
 interface Card {
   root: HTMLElement;
   title: HTMLElement;
+  /** How much of it is right, or why the tool gave no answer. */
   count: HTMLElement;
   cells: Record<Field, Cell>;
-  checks: HTMLElement;
+  /** Stands in the place of the fields if the tool refused the sender. */
+  refusal: HTMLElement;
 }
 
-function makeCell(label: string, attributes: Record<string, string>): Cell {
+function makeCell(field: Field): Cell {
   const value = element("span", { class: "value" });
+  const note = element("span", { class: "note" });
   const mark = element("span", { class: "mark" });
   const root = element(
     "div",
-    { class: "cell", ...attributes },
-    element("dt", {}, label),
-    element("dd", {}, value),
+    { class: "cell", "data-field": field },
+    element("dt", {}, FIELD_NAMES[field]),
+    element("dd", {}, value, note),
     element("dd", {}, mark),
   );
-  return { root, value, mark };
+  return { root, value, note, mark };
 }
 
 function makeCard(place: HTMLElement, title: string, attributes: Record<string, string>): Card {
   const heading = element("h3", {}, title);
   const count = element("p", { class: "count" });
-  const cells = Object.fromEntries(
-    FIELDS.map((field) => [field, makeCell(FIELD_NAMES[field], { "data-field": field })]),
-  ) as Record<Field, Cell>;
-  const checks = makeCell("Our checks", { class: "cell checks" });
-  const list = element("dl", {}, ...FIELDS.map((field) => cells[field].root), checks.root);
+  const cells = Object.fromEntries(FIELDS.map((field) => [field, makeCell(field)])) as Record<
+    Field,
+    Cell
+  >;
+  const refusal = element("dd", {});
+  const list = element(
+    "dl",
+    {},
+    ...FIELDS.map((field) => cells[field].root),
+    element("div", { class: "cell refusal" }, element("dt", {}, "Sender"), refusal),
+  );
   const root = element("section", attributes, element("header", {}, heading, count), list);
   place.append(root);
-  return { root, title: heading, count, cells, checks: checks.value };
+  return { root, title: heading, count, cells, refusal };
 }
 
-function fill(cell: Cell, value: string | null, result?: Result) {
+function fill(cell: Cell, value: string | null, result?: Result, note = "") {
   // A tool that never gives a value didn't find nothing. It doesn't look.
   cell.value.textContent = value ?? (result === RESULTS["not-offered"] ? "" : "nothing");
   cell.value.classList.toggle("nothing", value === null);
+  cell.note.textContent = note;
   cell.root.dataset.mark = result?.mark ?? "";
   const sign = result?.sign === undefined ? [] : [icon(result.sign)];
   cell.mark.replaceChildren(...sign, result?.word ?? "");
 }
 
 const sentence = (text: string) => `${text[0]?.toUpperCase()}${text.slice(1)}`;
-
-/** What our checks find without knowing the answer, or why there is nothing to check. */
-function fillChecks(place: HTMLElement, reading: Reading | null, results: CheckResult[]) {
-  const reasons = results.flatMap(({ reason }) => (reason === undefined ? [] : [reason]));
-  const found = reading?.failed === undefined ? reasons : [`it ${reading.failed}`];
-  place.classList.toggle("found", found.length > 0);
-  if (found.length > 0) place.replaceChildren(icon(CROSS), sentence(found.join(", and ")));
-  else if (reading === null) place.replaceChildren();
-  else
-    place.replaceChildren(
-      results.some(({ result }) => result === "passed") ? "Nothing odd" : "Nothing to check",
-    );
-}
 
 /** Where the values that the tools gave stand in the text, for a message without a label. */
 function findPlaces(text: string, readings: Reading[]): Gold["spans"] {
@@ -161,11 +160,33 @@ export function makeView(places: Places, tools: readonly PackedTool[], labels: s
     makeCard(places.readings, label.replace(/ \(.*\)$/, ""), { class: "reading", "data-tool": id }),
   );
   const all = inWords(tools.length).toLowerCase();
-  let last: Reading[] = [];
+  let last: Answer[] = [];
 
-  function showTool(card: Card, text: string, reading: Reading, gold: Gold | null): boolean {
+  function showCount({ count }: Card, text: string, isExact: boolean) {
+    count.textContent = text;
+    count.classList.toggle("all", isExact);
+  }
+
+  /** A tool that read nothing has missed nothing either. But if nothing was paid, its "no payment" is right. */
+  function showRefusal(card: Card, reading: Answer, gold: Gold | null): boolean {
+    const isExact = gold !== null && scoreMessage(gold, reading).coreExact;
+    for (const field of FIELDS) fill(card.cells[field], "");
+    if (isExact) fill(card.cells.direction, shown("direction", reading), RESULTS.right);
+    // Some also refuse a phone number, or a bank that they know if it only advertises.
+    card.refusal.textContent =
+      gold === null ? "Reads nothing from this sender" : "Doesn't know this bank";
+    showCount(card, isExact ? "Right" : "", isExact);
+    return isExact;
+  }
+
+  function showTool(card: Card, text: string, reading: Answer, gold: Gold | null): boolean {
+    const isRefused = reading.refused === true;
+    card.root.classList.toggle("refused", isRefused);
+    if (isRefused) return showRefusal(card, reading, gold);
     const score = gold === null ? null : scoreMessage(gold, reading);
     const isPayment = gold !== null && gold.direction !== "none";
+    // The checks look for a value in the text, so they need the one that the tool got.
+    const notes = notesOn(forTools(text), reading);
     for (const field of FIELDS) {
       const offers = reading.offered.includes(field);
       const value = reading.failed === undefined && offers ? shown(field, reading) : null;
@@ -175,21 +196,18 @@ export function makeView(places: Places, tools: readonly PackedTool[], labels: s
       else if (score !== null && (isPayment || field === "direction"))
         result = RESULTS[score.fields[field]];
       else if (score !== null && value !== null) result = NOT_COUNTED;
-      fill(card.cells[field], value, result);
+      fill(card.cells[field], value, result, notes[field]);
     }
     const isExact = score?.coreExact === true;
     const right = FIELDS.filter((field) => score?.fields[field] === "right").length;
     const count = isPayment ? `${right} of ${FIELDS.length} right` : "Wrong";
     const all = isPayment ? "All right" : "Right";
-    card.count.textContent = score === null ? "" : isExact ? all : count;
-    card.count.classList.toggle("all", isExact);
-    // The checks look for a value in the text, so they need the one that the tool got.
-    const results = reading.failed === undefined ? runChecks(forTools(text), reading) : [];
-    fillChecks(card.checks, reading, results);
+    if (reading.failed !== undefined) showCount(card, sentence(reading.failed), false);
+    else showCount(card, score === null ? "" : isExact ? all : count, isExact);
     return isExact;
   }
 
-  function showSample({ gold }: Sample, exact: number) {
+  function showSample({ gold }: Sample, exact: number, refused: number) {
     said.title.textContent = "The message says";
     const isPayment = gold.direction !== "none";
     const name = gold.counterparty.find((form) => !form.includes("@")) ?? gold.counterparty[0];
@@ -206,28 +224,42 @@ export function makeView(places: Places, tools: readonly PackedTool[], labels: s
       else fill(said.cells[field], "", NOT_COUNTED);
     places.verdict.textContent =
       exact === tools.length
-        ? `All ${all} read it right.`
-        : `${inWords(exact)} of the ${all} read it right.`;
-    places.more.textContent = isPayment
-      ? "Right means all of it: direction, amount, account and name."
-      : "Nothing was paid here, so only the direction counts.";
+        ? `All ${all} got it right.`
+        : `${inWords(exact)} of the ${all} got it right.`;
+    places.more.textContent = [
+      ...(refused === 0
+        ? []
+        : [`${inWords(refused)} ${refused === 1 ? "doesn't" : "don't"} know this bank.`]),
+      isPayment
+        ? "Right means all of it: direction, amount, account and name."
+        : "Nothing was paid here, so only the direction counts.",
+    ].join(" ");
   }
 
-  function showAgreement(readings: Reading[]) {
+  function showAgreement(readings: Answer[]) {
     said.title.textContent = "Do they agree?";
-    for (const field of FIELDS) fill(said.cells[field], agreementOn(field, readings));
+    const asked = readings.filter(({ refused }) => refused !== true);
+    for (const field of FIELDS) fill(said.cells[field], agreementOn(field, asked));
     places.verdict.textContent = "Your own message has no right or wrong here.";
-    places.more.textContent =
-      "Nobody has checked it. Where the tools agree, they can still all be wrong.";
+    const refused = readings.length - asked.length;
+    places.more.textContent = [
+      ...(refused === 0
+        ? []
+        : [
+            refused === 1
+              ? "One refuses this sender. Without one it tries too."
+              : `${inWords(refused)} refuse this sender. Without one they try too.`,
+          ]),
+      "Nobody has checked it. Where the tools agree, they can still all be wrong.",
+    ].join(" ");
   }
 
   function showNothing() {
     said.title.textContent = "The message says";
     for (const card of [said, ...cards]) {
-      card.count.textContent = "";
-      card.count.classList.remove("all");
+      showCount(card, "", false);
+      card.root.classList.remove("refused");
       for (const field of FIELDS) fill(card.cells[field], "");
-      fillChecks(card.checks, null, []);
     }
     places.verdict.textContent = "No message yet.";
     places.more.textContent = "Paste one above, or pick one of ours.";
@@ -239,7 +271,7 @@ export function makeView(places: Places, tools: readonly PackedTool[], labels: s
       places.mirror.replaceChildren(...markUp(text, findPlaces(text, last)));
     },
     /** Readings are in the order of the tools. Without a message there are none. */
-    show(text: string, sample: Sample | null, readings: Reading[]) {
+    show(text: string, sample: Sample | null, readings: Answer[]) {
       last = readings;
       const isEmpty = readings.length === 0;
       const exact = cards.filter((card, at) => {
@@ -248,8 +280,7 @@ export function makeView(places: Places, tools: readonly PackedTool[], labels: s
       }).length;
       if (isEmpty) showNothing();
       else if (sample === null) showAgreement(readings);
-      else showSample(sample, exact);
-      said.checks.textContent = "Made without knowing the answer";
+      else showSample(sample, exact, readings.filter(({ refused }) => refused).length);
       said.root.classList.toggle("brief", sample !== null || isEmpty);
 
       const spans = sample?.gold.spans ?? findPlaces(text, readings);

@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { type Plugin, rolldown } from "rolldown";
 import type { Tool } from "../src/core/tool.ts";
 import type { Message } from "../src/core/types.ts";
+import { CLOSED_SINCE } from "./chromium.ts";
 import type { Sample } from "./frame/view.ts";
 import { LABELS, outerParts } from "./page/parts.ts";
 import { pickSamples } from "./samples.ts";
@@ -39,6 +40,8 @@ const LANG_NAMES: Record<string, string> = { hinglish: ", Hinglish", hi: ", Hind
 export interface Options {
   without?: readonly Layer[];
   tools?: readonly ToolFile[];
+  /** Runs in the box before anything of ours, like a browser that behaves in some odd way. */
+  first?: string;
 }
 
 export interface Page {
@@ -86,10 +89,15 @@ async function load({ file, name }: ToolFile): Promise<Tool> {
 }
 
 /** The whole script of a tool's worker: what locks it, and then the tool. */
-async function workerOf({ file, name }: ToolFile, options: Options): Promise<string> {
+async function workerOf({ file, name, knows }: ToolFile, options: Options): Promise<string> {
   const entry = "virtual:tool";
-  const from = JSON.stringify(join(ROOT, file));
-  const modules = { [entry]: `import { ${name} } from ${from};\noffer(${name});` };
+  const from = (path: string) => JSON.stringify(join(ROOT, path));
+  const modules = {
+    [entry]:
+      knows === undefined
+        ? `import { ${name} } from ${from(file)};\noffer(${name});`
+        : `import { ${name} } from ${from(file)};\nimport { knows } from ${from(knows)};\noffer(${name}, knows);`,
+  };
   const start = await pack(join(HERE, "tool", "start.ts"), options);
   return `${start}\n${await pack(entry, { modules })}`;
 }
@@ -177,7 +185,11 @@ function connectionAllowlist(html: string): string {
   return `(${sites.sort().join(" ")})`;
 }
 
-export async function buildPage({ without = [], tools = TOOLS }: Options = {}): Promise<Page> {
+export async function buildPage({
+  without = [],
+  tools = TOOLS,
+  first = "",
+}: Options = {}): Promise<Page> {
   const has = (layer: Layer) => !without.includes(layer);
   const asMeta = (policy: string) =>
     has("policy")
@@ -206,8 +218,8 @@ export async function buildPage({ without = [], tools = TOOLS }: Options = {}): 
     "virtual:labels": `export default ${JSON.stringify(LABELS)};`,
   };
 
-  const frame = fillCode(read("frame/index.html"), {
-    script: await pack(join(HERE, "frame", "main.ts"), { modules, without }),
+  const frame = fillCode(fillParts(read("frame/index.html"), { since: String(CLOSED_SINCE) }), {
+    script: `${first}${await pack(join(HERE, "frame", "main.ts"), { modules, without })}`,
     style: read("frame/frame.css"),
   });
   // The outer page is about the tools of the benchmark, whatever a test puts into the frame.

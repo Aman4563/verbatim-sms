@@ -11,7 +11,8 @@ import type { Summary } from "../src/bench/report.ts";
 import { labelStatus } from "../src/check/status.ts";
 import { tools } from "../src/tools/registry.ts";
 import { buildPage, LAYERS } from "../web/build.ts";
-import { WAYS } from "../web/tests/ways.ts";
+import { CLOSED_SINCE, versionOf } from "../web/chromium.ts";
+import { type Browser, WAYS, type Way } from "../web/tests/ways.ts";
 
 const file = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const summary = JSON.parse(file("results/summary.json")) as Summary;
@@ -50,15 +51,46 @@ test("every tool stands in the table, with the figures of the results file", () 
   }
 });
 
-test("the sentence above the table is true of every tool that it is about", () => {
-  const right = tools
-    .filter(({ id }) => id !== "naive")
-    .map(({ id }) => summary.sets.dev?.groups.all?.tools[id]?.parts["en-hinglish"]?.withSender);
-  const most = Math.max(...right.map((tally) => tally?.paymentsRight ?? Number.NaN));
-  expect(right).toHaveLength(4);
+test("the sentences above the table are true of every tool that they are about", () => {
+  const rightOf = (id: string) => {
+    const part = summary.sets.dev?.groups.all?.tools[id]?.parts["en-hinglish"];
+    return {
+      sent: part?.withSender.paymentsRight ?? Number.NaN,
+      unsent: part?.withoutSender.paymentsRight ?? Number.NaN,
+    };
+  };
+  const others = tools.filter(({ id }) => id !== "naive");
+  expect(others).toHaveLength(4);
+  const most = Math.max(...others.map(({ id }) => rightOf(id).sent));
   expect(words(outer)).toContain(
-    `None of the four tools in the box gets more than ${most} of the payments right.`,
+    `Of the payments with their sender, none of the four tools in the box gets more than ${most} right.`,
   );
+  const picky = others.filter(({ id }) => summary.tools.find((tool) => tool.id === id)?.knownBanks);
+  expect(picky).toHaveLength(3);
+  expect(words(outer)).toContain("Three of them refuse banks that they don't know.");
+  // Without its sender no message is refused. Whoever gains by that has to be named.
+  const gaining = others.filter(({ id }) => rightOf(id).unsent > rightOf(id).sent);
+  expect(gaining.map(({ id }) => id)).toEqual(["indian-bank"]);
+  const { sent, unsent } = rightOf("indian-bank");
+  expect(words(outer)).toContain(
+    `Without the sender, indian-bank-sms-parser refuses none and gets ${unsent} right instead of ${sent}. Our dozen lines get ${rightOf("naive").sent}.`,
+  );
+});
+
+test("the table says of each tool that refuses senders how many of the banks it knows", () => {
+  let picky = 0;
+  for (const { id, label, knownBanks } of summary.tools) {
+    const note = rows.map(({ cells }) => cells[0] ?? "").find((name) => name.startsWith(label));
+    const here = summary.sets.dev?.groups.all?.tools[id]?.banksHere;
+    if (knownBanks === null) expect(note).not.toContain("banks");
+    else {
+      picky += 1;
+      expect(note).toContain(
+        `knows ${here?.known} of the ${(here?.known ?? 0) + (here?.others ?? 0)} banks`,
+      );
+    }
+  }
+  expect(picky).toBe(5);
 });
 
 test("the table is in order, and shows what it takes to answer the same thing every time", () => {
@@ -106,18 +138,74 @@ test("the page tells how many ways out are tried, and each of them is one", () =
   for (const { name, notIn = [] } of WAYS) expect(notIn.length, name).toBeLessThan(3);
 });
 
-test("the documentation names each way that a browser lacks, and the browser that needs the headers", () => {
-  const rows = [...file("docs/demo.md").matchAll(/^\| ([^|]*?) *\|([^|]*)\|([^|]*)\|([^|]*)\|$/gm)];
-  const browsers = ["chromium", "firefox", "webkit"] as const;
-  for (const { name, notIn = [] } of WAYS) {
-    const cells = rows
-      .find((row) => row[1] === name)
-      ?.slice(2)
-      .map((cell) => cell.trim());
-    const wanted = browsers.map((browser) => (notIn.includes(browser) ? "silent" : ""));
-    expect({ name, cells }).toEqual({ name, cells: notIn.length > 0 ? wanted : undefined });
+/** The tables of the documentation with a column for each browser: a row's name and its three cells. */
+const byBrowser = new Map(
+  [...file("docs/demo.md").matchAll(/^\| ([^|]*?) *\|([^|]*)\|([^|]*)\|([^|]*)\|$/gm)].map(
+    ([, name = "", ...cells]) => [name, cells.slice(0, 3).map((cell) => cell.trim())],
+  ),
+);
+const BROWSERS = ["chromium", "firefox", "webkit"] as const;
+
+test("the documentation counts the ways that get out, as the tests in the browsers expect it", () => {
+  const demo = file("docs/demo.md").replace(/\s+/g, " ");
+  const inBox = WAYS.filter(({ where }) => where !== "tool");
+  const inTool = WAYS.filter(({ where }) => where !== "document");
+  expect(demo).toContain(`holds ${WAYS.length} ways`);
+  expect(demo).toContain(
+    `${inBox.length} of them can be tried in the box, and ${inTool.length} where a tool runs`,
+  );
+  const count = (isOpen: (way: Way, browser: Browser) => boolean, ways = inBox) =>
+    BROWSERS.map((browser) => String(ways.filter((way) => isOpen(way, browser)).length));
+  expect(byBrowser.get("No lock")).toEqual(count(({ notIn = [] }, at) => !notIn.includes(at)));
+  expect(byBrowser.get("Sandbox and policy")).toEqual(
+    count(({ pastPolicy = [] }, at) => pastPolicy.includes(at)),
+  );
+  expect(byBrowser.get("And what is switched off in the box")).toEqual(
+    count(({ needsHeaders = [] }, at) => needsHeaders.includes(at)),
+  );
+  expect(byBrowser.get("And the headers: the page as it should be sent")).toEqual(["0", "0", "0"]);
+  expect(byBrowser.get("From a tool's place, no lock")).toEqual(
+    count(({ notIn = [], notInTool = [] }, at) => ![...notIn, ...notInTool].includes(at), inTool),
+  );
+  expect(byBrowser.get("From a tool's place, the policy alone")).toEqual(["0", "0", "0"]);
+});
+
+test("the documentation says of each way what stops it in which browser", () => {
+  for (const { name, notIn = [], pastPolicy = [], needsHeaders = [] } of WAYS) {
+    const wanted = BROWSERS.map((browser) => {
+      if (needsHeaders.includes(browser)) return "the header";
+      if (pastPolicy.includes(browser)) return "switched off";
+      return notIn.includes(browser) ? "silent" : "";
+    });
+    const seen = byBrowser.get(name) ?? ["", "", ""];
+    expect({ name, seen }).toEqual({ name, seen: wanted });
+    // What is silent without a lock can't get past one, and the headers matter only for what gets that far.
+    for (const browser of BROWSERS) {
+      expect(notIn.includes(browser) && pastPolicy.includes(browser), name).toBe(false);
+      if (needsHeaders.includes(browser)) expect(pastPolicy, name).toContain(browser);
+    }
   }
   expect([...new Set(WAYS.flatMap(({ needsHeaders = [] }) => needsHeaders))]).toEqual(["chromium"]);
+});
+
+test("nobody is promised more than we know", () => {
+  const readme = /\n## The page\n(.*?)\n## /s.exec(file("README.md"))?.[1] ?? "";
+  const texts = [
+    words(outer),
+    / name="description" content="([^"]*)"/s.exec(outer.replace(/\s+/g, " "))?.[1],
+  ]
+    .concat([words(inner), file("docs/demo.md"), readme])
+    .map((text = "") => text.replace(/\s+/g, " "));
+  for (const text of texts) {
+    expect(text.length).toBeGreaterThan(50);
+    expect(text).not.toMatch(
+      /no way to (?:connect|send)|nothing (?:can )?(?:gets?|leaves?)\b|(?:can't|cannot|can never) (?:leave|get out)|impossible|guarantee|unbreakable|every way we know|\b(?:100|completely|absolutely) (?:%|safe|secure|private)/i,
+    );
+  }
+  for (const text of [words(outer), file("docs/demo.md").replace(/\s+/g, " ")]) {
+    expect(text).toMatch(/built to have no way out/);
+    expect(text).toMatch(/We know of none that still works/);
+  }
 });
 
 test("no model brand stands in a heading or on anything that can be used", () => {
@@ -179,7 +267,7 @@ test("the box asks the browser's own helpers to stay out, because some of them w
 
 test("the frame is in the sandbox, and no policy names an address", () => {
   expect(withoutCode(outer).match(/<iframe\b[^>]*>/g)).toHaveLength(1);
-  expect(outer).toContain(' sandbox="allow-scripts"');
+  expect(outer.match(/ sandbox="[^"]*"/g)).toEqual([' sandbox="allow-scripts"']);
   const policies = [outer, inner].map((page) =>
     unescaped(/http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(page)?.[1] ?? ""),
   );
@@ -189,7 +277,39 @@ test("the frame is in the sandbox, and no policy names an address", () => {
     const sources = others.flatMap((directive) => directive.split(" ").slice(1));
     expect(sources.length).toBeGreaterThan(5);
     for (const source of sources) expect(source).toMatch(/^(?:'none'|'sha256-[^']+'|blob:|data:)$/);
+    // The first line doesn't cover these three.
+    for (const directive of ["base-uri", "form-action", "frame-src"])
+      expect(others).toContain(`${directive} 'none'`);
   }
+});
+
+test("the host is told all four headers, for every address", async () => {
+  expect(Object.keys(headers).sort()).toEqual([
+    "Connection-Allowlist",
+    "Content-Security-Policy",
+    "Referrer-Policy",
+    "X-Content-Type-Options",
+  ]);
+  expect(headers["Referrer-Policy"]).toBe("no-referrer");
+  expect(headers["X-Content-Type-Options"]).toBe("nosniff");
+  // No page can say this by itself. The box looks for it to see whether the headers came.
+  expect(headers["Content-Security-Policy"]?.split("; ")).toContain("frame-ancestors 'none'");
+  for (const page of [outer, inner]) expect(withoutCode(page)).not.toContain("frame-ancestors");
+});
+
+test("the box warns in every Chromium before the version that knows the header, and in no other browser", () => {
+  const versions = {
+    // The first that has `Connection-Allowlist`, on a computer and in Edge.
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36": 152,
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36 Edg/151.0.0.0": 151,
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0": null,
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/161.0.0.0 Mobile/15E148 Safari/604.1":
+      null,
+  };
+  for (const [userAgent, version] of Object.entries(versions))
+    expect(versionOf(userAgent)).toBe(version);
+  expect(CLOSED_SINCE).toBe(152);
+  expect(words(inner)).toContain("Browsers built on Chromium 152 or later close it.");
 });
 
 test("the host is told to allow the sites that the page links to, and no other", () => {
@@ -222,6 +342,13 @@ test("the build gives the same file each time, and prints the hash to compare it
     // Not `toBe(html)`, which would print the whole page if it failed.
     expect(built === html).toBe(true);
     expect(said).toContain(createHash("sha256").update(built).digest("hex"));
+    // This is where the host takes the headers from.
+    const host = JSON.parse(readFileSync(join(folder, "vercel.json"), "utf8")) as {
+      headers: { source: string; headers: { key: string; value: string }[] }[];
+    };
+    expect(host.headers.map(({ source }) => source)).toEqual(["/(.*)"]);
+    const told = host.headers.flatMap((rule) => rule.headers.map(({ key, value }) => [key, value]));
+    expect(Object.fromEntries(told)).toEqual(headers);
   } finally {
     rmSync(folder, { recursive: true });
   }

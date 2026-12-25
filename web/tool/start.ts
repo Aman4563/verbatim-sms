@@ -54,8 +54,10 @@ if (SWITCH_OFF) {
   scope.crypto = Object.freeze({ subtle: Object.freeze({ digest }) });
 }
 
-/** The code of the tool calls this once, and then it is gone. */
-scope.offer = (tool: Tool) => {
+type Knows = (sender: string) => boolean | Promise<boolean>;
+
+/** The code of the tool calls this once, and then it is gone. Without `knows` the tool reads every sender. */
+scope.offer = (tool: Tool, knows: Knows = () => true) => {
   delete scope.offer;
   if (left.length > 0) {
     send({ problem: `this browser keeps ${left.join(", ")} within a tool's reach` });
@@ -63,7 +65,9 @@ scope.offer = (tool: Tool) => {
   }
   listen("message", async ({ data }: MessageEvent<ToolInput>) => {
     try {
-      send({ reading: await readOrFail(tool, Object.freeze(data)) });
+      const reading = await readOrFail(tool, Object.freeze(data));
+      const isKnown = data.sender === null || (await knows(data.sender));
+      send(isKnown ? { reading } : { reading, refused: true });
     } catch {
       // Something in the answer can't be sent, such as a function.
       send({ reading: null });

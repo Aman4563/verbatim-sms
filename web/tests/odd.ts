@@ -39,6 +39,21 @@ export const crashing: Tool = {
   },
 };
 
+/** Tells what it got. */
+export const echo: Tool = {
+  ...about,
+  id: "echo",
+  label: "A tool that repeats",
+  read: ({ text, sender }) =>
+    Promise.resolve({
+      direction: "none",
+      amountPaise: null,
+      accountTail: sender,
+      counterparty: text,
+      offered: [...FIELDS],
+    }),
+};
+
 /** Answers with things that nobody asked for. */
 export const rude: Tool = {
   ...about,

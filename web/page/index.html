@@ -7,7 +7,7 @@
     <title>The same bank message, read <!-- all --> ways · verbatim-sms</title>
     <meta
       name="description"
-      content="Paste a bank SMS and see how open-source tools read it, next to each other. The message can't leave the page."
+      content="Paste a bank SMS and see how open-source tools read it, next to each other. The page sends the message nowhere."
     />
     <link
       rel="icon"
@@ -41,7 +41,9 @@
         <p>
           On <!-- messages --> invented messages in English and Hinglish, <!-- payments --> of them payments. A reading counts
           only if all of it is right: direction, amount, account and name.
-          <strong>None of the <!-- others --> tools in the box gets more than <!-- most --> of the payments right.</strong>
+          <strong>Of the payments with their sender, none of the <!-- others --> tools in the box gets more than
+          <!-- most --> right.</strong>
+          <!-- senders -->
         </p>
         <p class="labels"><!-- labels --></p>
         <div class="table">
@@ -86,40 +88,46 @@
       </section>
 
       <section id="privacy" aria-labelledby="privacy-title">
-        <h2 id="privacy-title">Why your message stays here</h2>
+        <h2 id="privacy-title">How your message is kept in</h2>
         <ul>
           <li>
             <strong>The page is one file.</strong> Once it is open it asks for nothing more, so it also works without a
             network.
           </li>
           <li>
-            <strong>The box is a page inside the page.</strong> The browser cuts it off from everything else, and its rules
-            name no address that it may connect to. This page takes only a word from it, “ready”, and its height.
+            <strong>The box is a page inside the page, built to have no way out.</strong> The browser cuts it off from
+            everything else, and its rules name no address that it may connect to. This page takes only a word from it,
+            “ready”, and its height.
           </li>
           <li>
             <strong>Each tool runs alone, with plain JavaScript and nothing else.</strong> It gets the text and can only
-            answer. A one-time password is hidden before it is drawn, and the tools get zeros in its place.
+            answer.
+          </li>
+          <li>
+            <strong>One-time passwords in the usual wordings are hidden</strong> before they are drawn, and the tools get
+            zeros. We don't know every wording, so leave such messages out.
           </li>
           <li>
             <strong>We try to break out.</strong> Every change of the code has to stand
             <a href="https://github.com/Aman4563/verbatim-sms/blob/main/web/tests/ways.ts"
               ><!-- ways --> ways to get a message out</a
             >
-            in Chromium, Firefox and WebKit. Each of them does get out of a page without these locks, in at least one of the
-            three.
+            in Chromium, Firefox and WebKit, and a search that calls all that a script in the box can reach. We know of none
+            that still works. But we have missed one before.
           </li>
           <li>
-            <strong>Chrome and Edge need a header as well.</strong> They connect to an address before they check whether a
-            page may go there, and the name in an address can hold a text. A header that is sent with this page stops that,
-            from version <!-- since --> on. In an older one, the box says that this way is open. Only our own code could use
-            it, and none of the tools.
+            <strong>Chrome, Edge and others built on Chromium need a header as well.</strong> They connect to an address
+            before they check whether a page may go there, and the name in an address can hold a text. A header that is sent
+            with this page stops that, from version <!-- since --> on. In an older one, or if the headers didn't come, the
+            box says that this way is open. Only our own code could use it, and none of the tools.
           </li>
           <li>
-            <strong>What we can't lock.</strong> Extensions of your browser and some keyboard apps can read what you type,
-            here as on every page. Some browsers also translate or check the spelling on a server. The box asks yours not to. And whoever runs a server
-            can change what it sends:
+            <strong>What we can't lock.</strong> Extensions of your browser and some keyboards can read what you type, here
+            as on every page, and some keyboards keep what you copied. An app that shows this page in a browser of its own
+            can read along too. Some browsers translate or check the spelling on a server. The box asks yours not to. And
+            whoever runs a server can change what it sends:
             <a href="https://github.com/Aman4563/verbatim-sms/blob/main/docs/demo.md#what-stays-open"
-              >how to compare this page with its code</a
+              >how to compare this page with its code, or to run it yourself</a
             >.
           </li>
         </ul>

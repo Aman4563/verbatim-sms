@@ -1,0 +1,174 @@
+/**
+ * Hides one-time passwords, PINs and the like before a message is drawn. Nobody knows every wording, so this rather hides
+ * too much: in a message that speaks of a code, every number goes that isn't clearly something else.
+ */
+import { plainDigits } from "../../src/core/digits.ts";
+
+/** Stands for one hidden sign. Banks hide digits behind other signs, so it can't be mistaken for one of theirs. */
+export const HIDDEN = "●";
+
+const pattern = (...sources: string[]) => new RegExp(sources.join("|"), "dgiu");
+/** Whole words. `\b` doesn't know the letters of Hindi. */
+const words = (list: string) => String.raw`(?<![\p{L}\p{M}])(?:${list})(?![\p{L}\p{M}])`;
+
+const CODE = words(
+  String.raw`otps?|one[\s-]?time|pass\s?(?:words?|codes?)|pwd|[mt]?pins?|cvv\d?|codes?|verif(?:y|ication)|ओ\.?टी\.?पी|वन\s?टाइम|पासवर्ड|पासकोड|कोड|(?:एम)?पिन|सत्यापन|सीवीवी|குறியீடு|குறியீட்டை`,
+);
+/** Such a message may hold a password even if it never names one. */
+const SPEAKS_OF_ONE = new RegExp(
+  `${CODE}|${words(String.raw`(?:not|never)\s+share|kisi\s+(?:ko|se)\s+(?:na|mat|nahi)|किसी\s+(?:को|से)\s+(?:न|मत|नहीं)`)}`,
+  "iu",
+);
+
+const NUMBER = String.raw`\d[\d,]*(?:\.\d+)?`;
+const CURRENCY = "rs|re|inr|rupees?|रु|रू|रुपये|रुपए";
+/** An amount that says so itself. It always stays. */
+const MONEY = pattern(
+  String.raw`(?:(?<![\p{L}\p{M}])(?:${CURRENCY})|[₹$])[\s.:]*${NUMBER}`,
+  String.raw`(?<![\d,.])${NUMBER}\s*(?:/-|₹|${words(`${CURRENCY}|lakhs?|lacs?|crores?|लाख|करोड़|हजार|हज़ार`)})`,
+);
+
+const MONTH =
+  "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|जन|फर|मार्च|अप्रै|मई|जून|जुला|अग|सित|अक्टू|नव|दिस)[\\p{L}\\p{M}]*";
+const TIME =
+  "sec(?:ond)?s?|min(?:ute)?s?|hours?|hrs?|days?|months?|years?|din|times|सेकंड|मिनट|घंटे|घंटा|दिन|बार";
+/** What may stand between a word and its number, such as "no. " in "card no. 4521". A full stop ends a sentence. */
+const between = (list: string) => String.raw`(?:[\s:#*/(x-]|\.(?!\s)|${words(list)}\.?)*`;
+/** What a number is if it isn't a password. */
+const SOMETHING_ELSE = pattern(
+  // An address on the web, or one for UPI.
+  String.raw`(?:https?://|www\.)\S+|(?<![\w.-])[a-z][\w-]*(?:\.[\w-]+)+/\S*`,
+  String.raw`(?<![\w.-])[\w.-]+@[a-z][\w.-]*`,
+  // A date. "09.03" is an amount, and the beginning of "09.03.2026" too, so this comes first.
+  String.raw`(?<!\d)(?:0?[1-9]|[12]\d|3[01])([/.-])(?:0?[1-9]|1[0-2])\1(?:20)?\d{2}(?!\d)`,
+  String.raw`(?<!\d)20\d{2}([/.-])\d{1,2}\2\d{1,2}(?!\d)`,
+  // An account or a card. Banks hide the first digits.
+  `${words("a/c|ac|acc?t|account|card|cc|khat[ae]|ending|digits|खाता|खाते|कार्ड|अंक")}${between("no|number|num|ending|with|in|नंबर")}${String.raw`\d+`}`,
+  String.raw`(?<![\p{L}\p{M}\d])x+[\s.-]?\d{2,6}(?!\d)`,
+  String.raw`(?:\*{2,}|\.{2,}|•+)[\s-]?\d{2,6}(?![\d*])`,
+  String.raw`(?<![\d*])\*\d{3,4}(?![\d*])`,
+  // An amount without its currency.
+  String.raw`(?<![\d,.])\d{1,3}(?:,\d{2,3})+(?:\.\d+)?`,
+  String.raw`(?<![\d,.])\d+\.\d{2}(?!\d|\s*(?:${TIME}))`,
+  String.raw`${words("debited|credited|deducted|charged|withdrawn|deposited|transferred|refunded")}(?:\s+(?:by|with|for|of))?\s+${NUMBER}`,
+  String.raw`${words("payment|purchase|transaction|txn|transfer|withdrawal")}\s+of\s+${NUMBER}`,
+  String.raw`${words("amount|amt|bal|balance|limit|due|total|राशि|बैलेंस|शेष")}(?:\s+(?:is|hai|है))?[\s.:]*${NUMBER}`,
+  String.raw`${words("paid|sent|spent|received")}\s+${NUMBER}\s+(?:to|at|on|from)\s`,
+  // A phone number. 1930 is where people in India report fraud.
+  String.raw`\+\d[\d\s-]*`,
+  String.raw`(?<!\d)(?:18[06]0[\s-]?\d{2,4}[\s-]?\d{3,4}|0?[6-9]\d{4}[\s-]?\d{5}|1930)(?!\d)`,
+  `${words("call|dial|phone|mobile|helpline|whatsapp|कॉल|हेल्पलाइन")}${between("us|on|at|no|number|करें|karein")}${String.raw`\d[\d-]*`}`,
+  String.raw`${words("sms")}(?:\s+\S+){0,4}\s+to\s+\d+`,
+  // The number of a payment, a cheque or an order. "OTP no. 738291" is one all the same.
+  `${words("ref|refno|reference|rrn|utr|seq|chq|cheque|no|number|num|id|नंबर")}${between("no|number|num|id|is")}${String.raw`[a-z]*\d[\w/-]*`}`,
+  // A day, a time, or how long something lasts.
+  String.raw`(?<!\d)\d{1,2}(?:st|nd|rd|th)?[\s/.,-]{0,3}(?<!\p{L})${MONTH}(?:[\s/.,'-]{0,3}(?:20)?\d{2})?(?!\d)`,
+  String.raw`(?<![\p{L}\p{M}])${MONTH}[\s/.,'-]{0,3}(?:\d{1,2}(?:st|nd|rd|th)?(?:[\s,.-]{1,3}20\d{2})?|20\d{2})(?!\d)`,
+  String.raw`(?<!\d)\d{1,2}(?:/\d{1,2}|:\d{2}(?::\d{2})?)(?!\d)`,
+  String.raw`(?<!\d)\d{1,4}[\s-]?(?:${TIME})(?![\p{L}\p{M}])`,
+  String.raw`(?<!\d)\d+(?:\.\d+)?\s?%`,
+);
+
+/** Signs without a space that hold a digit. A full stop belongs to them only inside of a number. */
+const TOKEN = String.raw`(?<code>(?=[\p{L}\p{M}@#$%&*_+!-]*\d)[\p{L}\p{M}\d](?:[\p{L}\p{M}\d@#$%&*_+!-]|\.(?=\d))*)`;
+const SHORTEST = 3;
+/** The number of a payment is longer, and it may stand beside such a word as well. */
+const LONGEST_BESIDE = 12;
+/** "OTP is 738291", or any word with a digit in that place. */
+const RIGHT_AFTER = pattern(
+  String.raw`${CODE}(?:[\s:=*"'(\[–-]|${words("is|are|hai|है|no|number|नंबर")}\.?)*${TOKEN}`,
+);
+/** "OTP for a login at ASHA is AB1234", "AB1234 is your code". */
+const BESIDE = pattern(
+  String.raw`(?:${words("is|hai|है")}|[:=])[\s*"'(\[]*${TOKEN}`,
+  String.raw`(?<![\p{L}\p{M}\d@/.-])${TOKEN.replace("<code>", "<before>")}[*"')\]]*\s+${words("is|hai|है|aapka|आपका|your")}`,
+);
+const ALONE = (one: string) => String.raw`(?<![\p{L}\p{M}\d])${one}(?![\p{L}\p{M}\d])`;
+const ANYWHERE = pattern(
+  // 738291, 7382 9164, 738-291
+  ALONE(String.raw`\d{3,4}(?:[\s*_-]\d{3,4}){1,2}`),
+  ALONE(String.raw`\d{4,8}`),
+  // 73 82 91, 7 382 91, 7-3-8-2-9-1
+  ALONE(String.raw`(?=(?:\d[\s*_-]?){4,9}(?!\d))\d{1,4}(?:[\s*_-]\d{1,4})+`),
+  ALONE(String.raw`\d(?:[\s*_.-]\d){3,9}`),
+  // A7X9K2, but not ASHA24
+  ALONE(String.raw`(?=\d+[a-z]+\d|[a-z]+\d+[a-z])[a-z\d]{5,12}`),
+);
+
+interface Span {
+  start: number;
+  end: number;
+}
+
+const spansOf = (expression: RegExp, text: string): Span[] =>
+  Array.from(text.matchAll(expression), ({ index, 0: whole, indices }) => {
+    const { code, before } = indices?.groups ?? {};
+    const [start, end] = code ?? before ?? [index, index + whole.length];
+    return { start, end };
+  });
+const isFreeOf = (others: Span[]) => (one: Span) =>
+  others.every(({ start, end }) => one.end <= start || end <= one.start);
+
+/** "7391 64", "73-9164": whatever stands only a space or a hyphen away from a password is a part of it. */
+const PART_AFTER = /^(?:\s|\s?[*_-]\s?)\d{1,5}(?![\p{L}\p{M}\d])/u;
+const PART_BEFORE = /(?<![\p{L}\p{M}\d])\d{1,5}(?:\s|\s?[*_-]\s?)$/u;
+/** Longer than any such part with what stands around it. */
+const NEAR = 12;
+const MOST_PARTS = 10;
+
+function withAllParts({ start, end }: Span, text: string, isFree: (one: Span) => boolean): Span {
+  const all = { start, end };
+  for (let count = 0; count < MOST_PARTS; count += 1) {
+    const { start: first, end: last } = all;
+    const after = PART_AFTER.exec(text.slice(last, last + NEAR))?.[0].length ?? 0;
+    if (after > 0 && isFree({ start: last, end: last + after })) all.end += after;
+    const before = PART_BEFORE.exec(text.slice(Math.max(0, first - NEAR), first))?.[0].length ?? 0;
+    if (before > 0 && isFree({ start: first - before, end: first })) all.start -= before;
+    if (all.start === first && all.end === last) break;
+  }
+  return all;
+}
+
+/** The same text with plain digits. A hidden sign counts as one, or a password would show its end while it is typed. */
+const withPlainDigits = (text: string) =>
+  text.replace(/\p{Nd}|●/gu, (sign) =>
+    sign === HIDDEN ? "0" : plainDigits(sign).padStart(sign.length),
+  );
+
+/** Put a sign in place of each letter and digit of a password. Its length stays, so all else keeps its place. */
+export function hideCode(text: string): string {
+  if (!SPEAKS_OF_ONE.test(text)) return text;
+  const plain = withPlainDigits(text);
+  const lengthOf = ({ start, end }: Span) =>
+    plain.slice(start, end).replace(/[^\p{L}\p{M}\d]/gu, "").length;
+  const money = spansOf(MONEY, plain);
+  const others = [...money, ...spansOf(SOMETHING_ELSE, plain)];
+  const beside = spansOf(BESIDE, plain).filter((one) => lengthOf(one) <= LONGEST_BESIDE);
+  const codes = [
+    ...spansOf(RIGHT_AFTER, plain).filter(isFreeOf(money)),
+    ...[...beside, ...spansOf(ANYWHERE, plain)].filter(isFreeOf(others)),
+  ]
+    .map((one) => withAllParts(one, plain, isFreeOf(others)))
+    .filter((one) => lengthOf(one) >= SHORTEST);
+  let hidden = text;
+  for (const { start, end } of codes) {
+    const signs = hidden
+      .slice(start, end)
+      .replace(/[\p{L}\p{M}\p{N}]/gu, (sign) => HIDDEN.repeat(sign.length));
+    hidden = hidden.slice(0, start) + signs + hidden.slice(end);
+  }
+  return hidden;
+}
+
+/** What the tools get. They see that something stands there, but not what. */
+export const forTools = (text: string): string =>
+  SPEAKS_OF_ONE.test(text) ? text.replaceAll(HIDDEN, "0") : text;
+
+/** The field for the sender is short, so the word that tells what a number is may be cut off. It is taken for granted. */
+const AS_IF = "code. ";
+export const hideInSender = (text: string): string => hideCode(AS_IF + text).slice(AS_IF.length);
+
+export function senderForTools(text: string): string | null {
+  const sender = text.trim().replaceAll(HIDDEN, "0");
+  return sender === "" ? null : sender;
+}

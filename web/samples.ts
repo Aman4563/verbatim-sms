@@ -1,6 +1,6 @@
 /**
- * The six messages that the page offers. docs/demo.md has the rule in words, with the day it was written. Nothing here
- * may ever look at what a tool answers.
+ * The six messages that the page offers. docs/demo.md has the rule in words. It looks at the labels alone, and nothing
+ * here may ever look at what a tool answers.
  */
 import { createHash } from "node:crypto";
 import type { Direction, Lang, Message } from "../src/core/types.ts";

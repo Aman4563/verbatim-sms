@@ -1,4 +1,4 @@
-/** Runs every tool in a worker of its own, where it can see no other tool, no page and no way out. */
+/** Runs every tool in a worker of its own, away from the page and from the other tools. */
 import { failedReading, type Tool } from "../../src/core/tool.ts";
 import { FIELDS, type Reading } from "../../src/core/types.ts";
 
@@ -19,12 +19,15 @@ export interface Input {
   text: string;
 }
 
+/** `refused`: the tool doesn't know the bank that sent the message, so it didn't read it. */
+export type Answer = Reading & { refused?: true };
+
 export interface ToolWorker {
   tool: PackedTool;
   /** Why it can't run here, or null. */
   start(): Promise<string | null>;
   /** One message at a time, so that each has the whole limit for itself. */
-  read(input: Input): Promise<Reading>;
+  read(input: Input): Promise<Answer>;
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value.slice(0, LONGEST_VALUE) : null);
@@ -89,7 +92,7 @@ export function openTool(tool: PackedTool, limitMs = LIMIT_MS): ToolWorker {
     }
   }
 
-  async function read(input: Input): Promise<Reading> {
+  async function read(input: Input): Promise<Answer> {
     if (worker === undefined) {
       const problem = await start();
       if (problem !== null) return failedReading(tool, `can't run here: ${problem}`);
@@ -100,7 +103,10 @@ export function openTool(tool: PackedTool, limitMs = LIMIT_MS): ToolWorker {
     const coming = answerOf(running, limitMs);
     running.postMessage(input);
     const answer = await coming;
-    if (typeof answer !== "string") return readingFrom(answer.reading, tool);
+    if (typeof answer !== "string") {
+      const reading = readingFrom(answer.reading, tool);
+      return answer.refused === true ? { ...reading, refused: true } : reading;
+    }
     stop();
     // An earlier message may have left something behind that broke now. Only a new worker can tell.
     return wasUsed ? read(input) : failedReading(tool, answer);

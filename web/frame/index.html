@@ -15,12 +15,15 @@
     <div id="reader" hidden>
       <p class="lock">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 7.5V5a4 4 0 0 1 8 0v2.5M3 7.5h10v6.5H3z" /></svg>
-        <span id="no-way-out">
-          <strong>This part of the page has no way to connect to anything.</strong> Switch off your network and try.
+        <span id="no-gap">
+          <strong>Your message isn't sent anywhere.</strong> It works without a network: switch yours off, paste, and close
+          the page before you switch it on again.
         </span>
-        <span id="one-way-out" hidden>
-          <strong>The tools here have no way to connect to anything.</strong> In this old version of your browser, the
-          code around them has one. It doesn't use it, and an update of your browser closes it.
+        <span id="gap" hidden>
+          <strong>Your message isn't sent anywhere, but one way out of this box is open.</strong> Only our own code could
+          use it, and none of the tools.
+          <span id="gap-old">Browsers built on Chromium <!-- since --> or later close it.</span>
+          <span id="gap-headers">This copy of the page came without the headers that close it.</span>
         </span>
       </p>
       <fieldset class="samples">

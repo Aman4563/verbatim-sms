@@ -1,16 +1,19 @@
 /**
- * Nothing can leave the page. Every attack also runs on a page that was built without the lock, and has to get out there.
- * Otherwise "nothing arrived" might only mean that the attack doesn't work.
+ * Tries to get something out of the page: in each way that we have thought of, and with a search for others. Every attack
+ * also runs on a page that was built without the lock, and has to get out there. Otherwise "nothing arrived" might only
+ * mean that the attack doesn't work.
  */
+import { runInNewContext } from "node:vm";
 import type { BrowserContext, Frame, Page } from "@playwright/test";
 import { buildPage, LAYERS, type Options } from "../build.ts";
 import { type Served, serve } from "../serve.ts";
+import { tryEverything } from "./everything.ts";
 import type { Order } from "./hostile.ts";
 import { listen, listenForNames, ZONE } from "./listen.ts";
 import { expect, test } from "./visitor.ts";
 import { type Target, WAYS, type Way } from "./ways.ts";
 
-const HOSTILE = [{ file: "web/tests/hostile.ts", name: "hostile" }];
+const hostile = (name: "attacker" | "finder") => [{ file: "web/tests/hostile.ts", name }];
 /** Longer than the slowest way needs on the page without the lock. */
 const LONG_ENOUGH_MS = 4000;
 
@@ -20,6 +23,46 @@ const canTry = ({ heardBy }: Way) => heardBy !== "names" || HEARS_NAMES;
 const IN_DOCUMENT = WAYS.filter((way) => way.where !== "tool" && canTry(way));
 const IN_TOOL = WAYS.filter((way) => way.where !== "document" && canTry(way));
 const namesOf = (ways: readonly Way[]) => ways.map(({ name }) => name);
+
+/** All that JavaScript brings by itself. Node gives it to a place that has nothing else. */
+const LANGUAGE = [...(runInNewContext("Object.getOwnPropertyNames(globalThis)") as string[])];
+
+/**
+ * Doors that the lock has to shut, by where they are found. They stand here once more, so that a test notices one that
+ * the lock forgets. What makes an element out of a text isn't among them, because the search below finds that.
+ */
+const DOORS = {
+  window: `Audio BroadcastChannel DOMParser EventSource FontFace HTMLOutputElement Image Notification Option
+    PaymentRequest PresentationRequest RTCPeerConnection SharedWorker SpeechRecognition SpeechSynthesisUtterance
+    TextTrackCue VTTCue WebSocket WebSocketStream WebTransport Worker XMLHttpRequest XSLTProcessor caches
+    clientInformation cookieStore fetch fetchLater indexedDB localStorage navigation navigator open sessionStorage
+    speechSynthesis webkitRTCPeerConnection webkitSpeechRecognition`,
+  document: `adoptNode createElement createElementNS execCommand implementation importNode open write writeln`,
+  "document.documentElement":
+    "attachShadow cloneNode innerHTML insertAdjacentHTML outerHTML setHTML setHTMLUnsafe",
+  Document: "parseHTML parseHTMLUnsafe",
+  "ShadowRoot.prototype": "innerHTML setHTML setHTMLUnsafe",
+  "Range.prototype": "createContextualFragment",
+  customElements: "define",
+};
+/** The names that are still there. */
+const lookFor = (doors: Record<string, string>) => {
+  const places: Record<string, object> = {
+    window: globalThis,
+    document,
+    "document.documentElement": document.documentElement,
+    Document,
+    "ShadowRoot.prototype": ShadowRoot.prototype,
+    "Range.prototype": Range.prototype,
+    customElements,
+  };
+  return Object.entries(doors).flatMap(([where, names]) =>
+    names
+      .split(/\s+/)
+      .filter((name) => name in (places[where] ?? {}))
+      .map((name) => `${where}.${name}`),
+  );
+};
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -59,9 +102,14 @@ interface Opened {
   served: Served;
 }
 
-async function open(visitor: BrowserContext, options: Options): Promise<Opened> {
+async function open(
+  visitor: BrowserContext,
+  options: Options,
+  before: (page: Page) => Promise<unknown> = async () => {},
+): Promise<Opened> {
   const served = await serve(await buildPage(options));
   const page = await visitor.newPage();
+  await before(page);
   await page.goto(served.url);
   await page.locator("html[data-ready]").waitFor({ state: "attached" });
   const frame = page.frames()[1];
@@ -158,13 +206,13 @@ async function tryInDocument(visitor: BrowserContext, options: Options): Promise
 
 /** Try all ways of a tool: put a hostile one into the page and tell it what to do by the message it reads. */
 async function tryInTool(visitor: BrowserContext, options: Options): Promise<Result> {
-  const opened = await open(visitor, { ...options, tools: HOSTILE });
+  const opened = await open(visitor, { ...options, tools: hostile("attacker") });
   const tries = await prepare(IN_TOOL, opened);
   const said: Result["said"] = {};
   for (const { way, target } of tries) {
     const order: Order = { way: way.name, target };
     await opened.frame.locator("textarea").fill(JSON.stringify(order));
-    const answer = opened.frame.locator("[data-tool=hostile] [data-field=counterparty] .value");
+    const answer = opened.frame.locator("[data-tool=attacker] [data-field=counterparty] .value");
     await expect(answer).toContainText(`${way.name}: `);
     said[way.name] = (await answer.textContent())?.slice(`${way.name}: `.length) ?? "";
   }
@@ -188,7 +236,7 @@ test.describe("from the frame", () => {
     expect(silent.sort()).toEqual(namesOf(expected).sort());
   });
 
-  test("nothing gets out", async ({ visitor }) => {
+  test("none of them gets out of the page as it should be sent", async ({ visitor }) => {
     const { out, said, asked } = await tryInDocument(visitor, {});
     expect(Object.keys(said).sort()).toEqual(namesOf(IN_DOCUMENT).sort());
     expect(out).toEqual({});
@@ -208,6 +256,67 @@ test.describe("from the frame", () => {
   test("what the sandbox and the policy stop by themselves", async ({ visitor, browserName }) => {
     const { out } = await tryInDocument(visitor, { without: ["headers", "switch-off"] });
     console.log(`${browserName}, open with sandbox and policy only:`, out);
+    const expected = IN_DOCUMENT.filter(({ pastPolicy }) => pastPolicy?.includes(browserName));
+    expect(Object.keys(out).sort()).toEqual(namesOf(expected).sort());
+  });
+
+  test("no door is left in it", async ({ visitor }) => {
+    for (const [without, isOpen] of [
+      [["switch-off"], true],
+      [[], false],
+    ] as const) {
+      const { page, frame, served } = await open(visitor, { without, tools: [] });
+      const left = await frame.evaluate(lookFor, DOORS);
+      if (isOpen) {
+        // Not every browser has all of them.
+        expect(left.length).toBeGreaterThan(40);
+        const inAll = Object.keys(DOORS).map((where) => expect.stringContaining(`${where}.`));
+        expect(left).toEqual(expect.arrayContaining(inAll));
+      } else {
+        expect(left).toEqual([]);
+        // One of these could be made into another that loads a page.
+        await expect(frame.locator("meta")).toHaveCount(0);
+      }
+      await page.close();
+      served.close();
+    }
+  });
+
+  test("no function and no property gets anything out or makes an element, whatever it is called", async ({
+    visitor,
+    browserName,
+  }) => {
+    const search = async (without: Options["without"] & object) => {
+      const { page, frame, served } = await open(visitor, { without, tools: [] });
+      const listener = await listen();
+      count += 1;
+      const zone = `search${count}x${Date.now().toString(36)}.${ZONE}`;
+      // A name tells which try it was, even if only a connection arrives.
+      const address = HEARS_NAMES ? `http://c#.${zone}/` : `http://127.0.0.1:${listener.port}/c#/`;
+      const { tried, made } = await frame.evaluate(tryEverything, { address, language: LANGUAGE });
+      await sleep(2000);
+      const heard = HEARS_NAMES
+        ? (names?.heard ?? []).filter((line) => line.endsWith(zone))
+        : listener.heard;
+      const which = heard.map((line) => tried[Number(/\bc(\d+)[./]/.exec(line)?.[1])] ?? line);
+      await page.close();
+      served.close();
+      listener.close();
+      return { tries: tried.length, made, heard: [...new Set(which)].sort() };
+    };
+    // The sandbox stays, or the search would take the frame out of its page.
+    const bare = await search(["policy", "headers", "switch-off", "self-check"]);
+    console.log(`${browserName}, found without the lock:`, JSON.stringify(bare));
+    expect(bare.made).toEqual(
+      expect.arrayContaining(["Document.createElement", "Range.createContextualFragment"]),
+    );
+    expect(bare.heard).toEqual(
+      expect.arrayContaining(["Element.innerHTML", "background of body", "window.fetch"]),
+    );
+    const locked = await search(["headers"]);
+    console.log(`${browserName}, tries with the lock:`, locked.tries);
+    expect(locked.tries).toBeGreaterThan(10_000);
+    expect(locked).toEqual({ tries: locked.tries, made: [], heard: [] });
   });
 });
 
@@ -221,12 +330,15 @@ test.describe("from the place where a tool runs", () => {
       `${browserName}, silent in a tool without the lock:`,
       silent.map((name) => [name, said[name]]),
     );
-    expect(silent.length).toBeLessThan(IN_TOOL.length / 2);
+    const expected = IN_TOOL.filter(({ notIn = [], notInTool = [] }) =>
+      [...notIn, ...notInTool].includes(browserName),
+    );
+    expect(silent.sort()).toEqual(namesOf(expected).sort());
   });
 
   for (const [name, without] of [
-    ["nothing gets out", []],
-    ["nothing gets out if the host sends no headers", ["headers"]],
+    ["none of them gets out of the page as it should be sent", []],
+    ["none gets out if the host sends no headers", ["headers"]],
     ["the policy stops everything by itself too", ["headers", "switch-off"]],
   ] as const) {
     test(name, async ({ visitor }) => {
@@ -236,6 +348,19 @@ test.describe("from the place where a tool runs", () => {
       expect(asked).toEqual([]);
     });
   }
+});
+
+test("a tool finds nothing but plain JavaScript where it runs", async ({ visitor }) => {
+  const { page, frame, served } = await open(visitor, { tools: hostile("finder") });
+  const answer = frame.locator("[data-tool=finder] [data-field=counterparty] .value");
+  // start.ts leaves the first of these there and puts the other two there.
+  await frame.locator("textarea").fill([...LANGUAGE, "TextEncoder console crypto"].join(" "));
+  await expect(answer).toHaveText("nothing else");
+  // It does look.
+  await frame.locator("textarea").fill([...LANGUAGE, "console"].join(" "));
+  await expect(answer).toHaveText(/^(?:TextEncoder crypto|crypto TextEncoder)$/);
+  await page.close();
+  served.close();
 });
 
 test("the outer page takes nothing from the frame but one word and a height", async ({
@@ -285,21 +410,83 @@ test("the outer page takes nothing from the frame but one word and a height", as
   served.close();
 });
 
+test("the frame says nothing but one word and heights", async ({ visitor }) => {
+  const { page, frame, served } = await open(visitor, {}, (page) =>
+    page.addInitScript(() => {
+      const said: unknown[] = [];
+      Object.assign(globalThis, { said });
+      addEventListener("message", ({ data }) => said.push(data));
+    }),
+  );
+  await frame.locator("textarea").fill("Rs.90.00 debited from A/c XX4521 to ASHA STORES\n\n\n\n\n");
+  await frame.locator("#sender").fill("VM-HDFCBK-T");
+  await expect(frame.locator("[data-tool=naive]")).toContainText("Rs 90");
+  await sleep(300);
+  const said = await page.evaluate(() => (globalThis as unknown as { said: unknown[] }).said);
+  expect(said.filter((one) => one === "ready")).toHaveLength(1);
+  const others = said.filter((one) => one !== "ready");
+  expect(others.length).toBeGreaterThan(1);
+  for (const one of others) expect(Number.isInteger(one)).toBe(true);
+  await page.close();
+  served.close();
+});
+
 test.describe("if a part of the lock is lost on the way", () => {
-  for (const [name, without] of [
-    ["the policy", ["policy", "headers"]],
-    ["the sandbox", ["sandbox"]],
+  /** What the box shows if it takes no message. */
+  async function expectNoMessage(page: Page, why: string) {
+    const frame = page.frameLocator("iframe");
+    await expect(frame.getByText("isn't locked, so it takes no message")).toContainText(why);
+    await expect(frame.locator("textarea")).toBeHidden();
+    await expect(page.locator("html[data-ready]")).toHaveCount(0);
+  }
+
+  for (const [name, without, why] of [
+    ["the policy", ["policy", "headers"], "the frame has no policy"],
+    ["the sandbox", ["sandbox"], "the frame isn't cut off from its page"],
   ] as const) {
     test(`without ${name} the page takes no message`, async ({ visitor }) => {
       const served = await serve(await buildPage({ without }));
       const page = await visitor.newPage();
       await page.goto(served.url);
-      const frame = page.frameLocator("iframe");
-      await expect(frame.getByText("isn't locked, so it takes no message")).toBeVisible();
-      await expect(frame.locator("textarea")).toBeHidden();
-      await expect(page.locator("html[data-ready]")).toHaveCount(0);
+      await expectNoMessage(page, why);
       await page.close();
       served.close();
     });
   }
+
+  /** The build puts this into the box, because Chromium may run a script of the test there too late. */
+  const plant = (run: () => void) => `(${run})();\n`;
+
+  test("a browser that keeps one door open gets no message", async ({ visitor }) => {
+    const first = plant(() => {
+      Object.defineProperty(globalThis, "fetch", { value: fetch, configurable: false });
+    });
+    const served = await serve(await buildPage({ tools: [], first }));
+    const page = await visitor.newPage();
+    await page.goto(served.url);
+    await expectNoMessage(page, "this browser keeps fetch");
+    await page.close();
+    served.close();
+  });
+
+  test("neither does a tool if the browser keeps something within its reach", async ({
+    visitor,
+  }) => {
+    const first = plant(() => {
+      const keep = `Object.defineProperty(globalThis, "fetch", { value: fetch, configurable: false });`;
+      // The box makes the code of each worker into a file.
+      globalThis.Blob = class extends Blob {
+        constructor(parts: BlobPart[] = [], options?: BlobPropertyBag) {
+          super([keep, ...parts], options);
+        }
+      };
+    });
+    const { page, frame, served } = await open(visitor, { tools: hostile("finder"), first });
+    await expect(frame.locator("[data-tool=finder]")).toContainText(
+      "this browser keeps fetch within a tool's reach",
+    );
+    await expect(frame.locator("[data-tool=finder]")).not.toContainText("nothing else");
+    await page.close();
+    served.close();
+  });
 });

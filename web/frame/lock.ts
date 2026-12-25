@@ -17,20 +17,40 @@ const DOORS: [where: object, names: string][] = [
     `Notification PaymentRequest PresentationRequest SpeechRecognition SpeechSynthesisUtterance speechSynthesis
     webkitSpeechRecognition`,
   ],
-  // Browsers connect to some elements before anybody clicks on them, and no policy covers that. So nobody can make one.
-  [globalThis, "Audio DOMParser Image Option XSLTProcessor"],
+  // Browsers connect to some elements before anybody clicks on them, and no policy covers that. So nothing makes one.
+  [globalThis, "Audio DOMParser HTMLOutputElement Image Option TextTrackCue VTTCue XSLTProcessor"],
+  // A class of one's own can be a link, and `new` makes one.
+  [CustomElementRegistry.prototype, "define"],
   [
     document,
     "adoptNode createElement createElementNS execCommand implementation importNode open write writeln",
   ],
-  [Document, "parseHTML parseHTMLUnsafe"],
-  [
-    document.documentElement,
-    "attachShadow cloneNode innerHTML insertAdjacentHTML outerHTML setHTML setHTMLUnsafe",
-  ],
+  [document.documentElement, "attachShadow cloneNode"],
   [Range.prototype, "createContextualFragment"],
-  [ShadowRoot.prototype, "innerHTML setHTML setHTMLUnsafe"],
 ];
+
+/** These make elements out of a text. Browsers get new ones, and so far all of them say HTML in their name. */
+const READERS_OF_HTML = [
+  document,
+  Document,
+  document.documentElement,
+  Range.prototype,
+  ShadowRoot.prototype,
+].map((where): (typeof DOORS)[number] => [
+  where,
+  // This one only gives a text.
+  namesIn(where)
+    .filter((name) => name.includes("HTML") && name !== "getHTML")
+    .join(" "),
+]);
+
+/** What an object has and what it inherits. */
+function namesIn(where: object): string[] {
+  const names: string[] = [];
+  for (let owner: object | null = where; owner !== null; owner = Object.getPrototypeOf(owner))
+    names.push(...Object.getOwnPropertyNames(owner));
+  return names;
+}
 
 /** Take a property away from an object and from everything that it inherits from. */
 function takeAway(where: object, name: string): boolean {
@@ -46,7 +66,7 @@ function takeAway(where: object, name: string): boolean {
 export function switchOff(): string[] {
   // A `meta` could be turned into one that loads another page. A policy stays in force without its element.
   for (const meta of document.querySelectorAll("meta")) meta.remove();
-  return DOORS.flatMap(([where, names]) =>
+  return [...DOORS, ...READERS_OF_HTML].flatMap(([where, names]) =>
     names.split(/\s+/).filter((name) => !takeAway(where, name)),
   );
 }
@@ -68,4 +88,21 @@ function hasPolicy(): boolean {
 export function missingLock(): string | null {
   if (self.origin !== "null") return "the frame isn't cut off from its page";
   return hasPolicy() ? null : "the frame has no policy";
+}
+
+/** An event for each policy comes at once. We wait only if one is missing. */
+const LONGEST_WAIT_MS = 1000;
+
+/**
+ * Whether the policy came that the host sends as a header. It is the only one that may say `frame-ancestors`, and the
+ * browser shows us each policy that we violate. If the host lost only another header, nobody here can see that.
+ */
+export function hasHeaders(): Promise<boolean> {
+  return new Promise((resolve) => {
+    addEventListener("securitypolicyviolation", ({ originalPolicy }) => {
+      if (originalPolicy.includes("frame-ancestors")) resolve(true);
+    });
+    setTimeout(() => resolve(false), LONGEST_WAIT_MS);
+    hasPolicy();
+  });
 }

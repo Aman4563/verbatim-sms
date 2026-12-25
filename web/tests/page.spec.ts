@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
+import type { Summary } from "../../src/bench/report.ts";
 import type { FieldResult } from "../../src/core/score.ts";
 import type { ToolInput } from "../../src/core/tool.ts";
 import { FIELDS, type Field, type Message, type Reading } from "../../src/core/types.ts";
@@ -18,6 +19,10 @@ const linesOf = <Row>(path: string): Row[] =>
     .split("\n")
     .map((line) => JSON.parse(line) as Row);
 const SAMPLES = pickSamples(linesOf<Message>("data/dev.jsonl"));
+const summary = JSON.parse(readFileSync(new URL("results/summary.json", ROOT), "utf8")) as Summary;
+/** By the benchmark's own list. A tool without one reads everything. */
+const knowsBank = (tool: string, bank: string) =>
+  summary.tools.find(({ id }) => id === tool)?.knownBanks?.includes(bank) ?? true;
 /** In the order of the samples. */
 const NAMES = [
   "UPI payment",
@@ -81,28 +86,47 @@ for (const [name, width, height] of [
     for (const part of [
       page.getByRole("heading", { level: 1 }),
       page.locator(".lead"),
-      demo.frame.getByText("This part of the page has no way to connect to anything."),
+      demo.frame.getByText("Your message isn't sent anywhere.", { exact: true }),
       demo.frame.getByRole("button", { name: NAMES[0] ?? "" }),
       demo.box,
+      demo.frame.getByText("Some tools read only senders they know."),
       demo.verdict,
     ]) {
       await expect(part).toBeInViewport({ ratio: 1 });
     }
     if (width > 1000)
-      for (const { id } of tools)
-        await expect(demo.cell(id, "counterparty")).toBeInViewport({ ratio: 1 });
+      for (const { id } of tools) {
+        const isKnown = knowsBank(id, SAMPLES[0]?.bank ?? "");
+        const last = isKnown ? demo.cell(id, "counterparty") : demo.card(id).locator(".refusal");
+        await expect(last).toBeInViewport({ ratio: 1 });
+      }
   });
 }
 
 test("each of our messages is marked as the benchmark marked it", async ({ open }) => {
   const demo = await open();
-  for (const [at, { id, gold, text }] of SAMPLES.entries()) {
+  for (const [at, { id, gold, text, bank }] of SAMPLES.entries()) {
     await demo.choose(NAMES[at] ?? "");
     const pressed = demo.frame.locator("button[aria-pressed=true]");
     await expect(pressed).toHaveText(NAMES[at] ?? "");
     const own = outcomes.filter((outcome) => outcome.id === id);
     expect(own).toHaveLength(tools.length);
     for (const { tool, fields, right } of own) {
+      const count = demo.card(tool).locator(".count");
+      const refusal = demo.card(tool).locator(".refusal");
+      if (!knowsBank(tool, bank)) {
+        await expect(refusal).toBeVisible();
+        await expect(refusal).toHaveText("SenderDoesn't know this bank");
+        // The benchmark has nothing at all from it for a payment. If nothing was paid, "no payment" is right.
+        const found = FIELDS.filter((field) => !["missing", "not-offered"].includes(fields[field]));
+        if (gold.direction !== "none") expect(found).toEqual([]);
+        expect(right).toBe(gold.direction === "none");
+        await expect(count).toHaveText(right ? "Right" : "");
+        await expect(demo.card(tool).locator(".mark:visible")).toHaveText(right ? ["Right"] : []);
+        await expect(demo.card(tool).locator(".cell:visible")).toHaveCount(right ? 2 : 1);
+        continue;
+      }
+      await expect(refusal).toBeHidden();
       for (const field of FIELDS) {
         // If nothing was paid, only the direction counts, and the page says so.
         if (gold.direction === "none" && field !== "direction") continue;
@@ -111,7 +135,6 @@ test("each of our messages is marked as the benchmark marked it", async ({ open 
         await expect(cell, `${id} ${tool} ${field}`).toHaveAttribute("data-mark", mark);
         await expect(cell.locator(".mark")).toHaveText(word);
       }
-      const count = demo.frame.locator(`[data-tool=${tool}] .count`);
       if (gold.direction === "none") await expect(count).toHaveText(right ? "Right" : "Wrong");
       else {
         const isRight = FIELDS.filter((field) => fields[field] === "right").length;
@@ -121,7 +144,7 @@ test("each of our messages is marked as the benchmark marked it", async ({ open 
     const exact = own.filter(({ right }) => right).length;
     const words = ["None", "One", "Two", "Three", "Four"][exact];
     await expect(demo.verdict).toHaveText(
-      exact === tools.length ? "All five read it right." : `${words} of the five read it right.`,
+      exact === tools.length ? "All five got it right." : `${words} of the five got it right.`,
     );
     // The marks in the message stand where the label says that the values are.
     const marked = await demo.frame.locator(".mirror mark").allTextContents();
@@ -150,16 +173,33 @@ test("a message of one's own is compared, and never called right or wrong", asyn
   // Whatever most of them found is marked in the message all the same.
   await expect(demo.frame.locator(".mirror mark", { hasText: "90.00" })).toHaveCount(1);
 
+  // A tool that refuses the sender has no say in it.
+  const refusing = tools.filter(({ id }) => !knowsBank(id, "South Indian Bank"));
+  await demo.read(PAID, "JM-SIBSMS-T");
+  await expect(demo.frame.locator(".refusal:visible")).toHaveText(
+    refusing.map(() => "SenderReads nothing from this sender"),
+  );
+  await expect(demo.frame.locator(".said [data-field=amountPaise] .value")).toHaveText(
+    "Both say Rs 90",
+  );
+  // And the page says what helps. Without a sender there is nothing to refuse.
+  const hint = demo.frame.getByText("Three refuse this sender. Without one they try too.");
+  await expect(hint).toBeVisible();
+  await demo.read(PAID);
+  await expect(hint).toHaveCount(0);
+  await expect(demo.frame.locator(".refusal:visible")).toHaveCount(0);
+  await expect(demo.cell("indian-bank", "amountPaise")).toContainText("Rs 90");
+
   // One changed letter makes one of our messages a message of one's own, and back.
   await demo.choose("UPI payment");
-  await expect(demo.verdict).toHaveText("None of the five read it right.");
+  await expect(demo.verdict).toHaveText("None of the five got it right.");
   await demo.box.press("End");
   await demo.box.pressSequentially("x");
   await demo.settled();
   await expect(demo.verdict).toHaveText("Your own message has no right or wrong here.");
   await demo.box.press("Backspace");
   await demo.settled();
-  await expect(demo.verdict).toHaveText("None of the five read it right.");
+  await expect(demo.verdict).toHaveText("None of the five got it right.");
 });
 
 test("money that comes in is only a claim", async ({ open }) => {
@@ -185,13 +225,26 @@ test("if nothing was paid, only the direction is marked", async ({ open }) => {
   );
 });
 
-test("our checks name what is odd about an answer", async ({ open }) => {
+test("a note stands beside a value that our checks find odd, and nowhere else", async ({
+  open,
+}) => {
   const demo = await open();
-  await expect(demo.cell("transaction-sms-parser", "checks")).toContainText(
-    "The name isn't in the message",
+  const notes = demo.frame.locator(".note:visible");
+  await expect(notes).toHaveText(["not in the message"]);
+  await expect(demo.cell("transaction-sms-parser", "counterparty").locator(".note")).toHaveText(
+    "not in the message",
   );
-  await expect(demo.cell("naive", "checks")).toContainText("Nothing odd");
-  await expect(demo.cell("omoi", "checks")).toContainText("Nothing to check");
+  // It goes when the next message comes.
+  await demo.choose("Refund, Hinglish");
+  await expect(notes).toHaveCount(0);
+  // For a message of one's own it is all that the page can know.
+  await demo.read(
+    "Your payment of Rs.90.00 to ASHA STORES from A/c XX4521 failed. No money was debited.",
+    "VM-HDFCBK-T",
+  );
+  await expect(demo.cell("transaction-sms-parser", "direction").locator(".note")).toHaveText(
+    "the message says it failed",
+  );
 });
 
 test("without a message the page asks for one", async ({ open }) => {
@@ -241,27 +294,63 @@ test("odd messages are read like any other, and stay text", async ({ page, open 
 
 test("a one-time password is hidden before anything else happens", async ({ page, open }) => {
   const demo = await open();
-  const seen = async (digits: string) => {
-    for (const frame of page.frames()) {
-      const all = await frame.evaluate(() => {
-        const fields = [...document.querySelectorAll("textarea, input")] as HTMLInputElement[];
-        return `${document.documentElement.outerHTML} ${fields.map(({ value }) => value).join(" ")}`;
-      });
-      if (all.includes(digits)) return true;
-    }
-    return false;
+  /** Where a text stands: in the markup of one of the two documents, or in a field. */
+  const placesOf = async (text: string) => {
+    const places = await Promise.all(
+      page.frames().map((frame) =>
+        frame.evaluate((wanted) => {
+          const fields = [...document.querySelectorAll("textarea, input")] as HTMLInputElement[];
+          // The lock takes `outerHTML` away.
+          const markup = new XMLSerializer().serializeToString(document);
+          return [
+            ...(markup.includes(wanted) ? ["markup"] : []),
+            ...(fields.some(({ value }) => value.includes(wanted)) ? ["field"] : []),
+          ];
+        }, text),
+      ),
+    );
+    return places.flat();
   };
   const text = "is your OTP for a payment of Rs.500.00 at ASHA STORES. Do not share it.";
+  const notices = demo.frame.locator(".notices");
   await demo.read(`739164 ${text}`);
   await expect(demo.box).toHaveValue(`●●●●●● ${text}`);
-  await expect(demo.frame.locator(".notices")).toContainText("The password is hidden.");
-  expect(await seen("739164")).toBe(false);
+  await expect(notices).toContainText("What looks like a password is hidden.");
+  expect(await placesOf("739164")).toEqual([]);
+  // It does look.
+  expect(await placesOf("ASHA STORES")).toEqual(["markup", "field"]);
   // Typed key by key, it is hidden too.
   await demo.box.fill("");
   await demo.box.pressSequentially("OTP is 739164 for Rs.500.00");
   await demo.settled();
   await expect(demo.box).toHaveValue("OTP is ●●●●●● for Rs.500.00");
-  expect(await seen("739164")).toBe(false);
+  expect(await placesOf("739164")).toEqual([]);
+  // Somebody may put it into the other field by mistake.
+  for (const [sender, shown] of [
+    ["739164", "●●●●●●"],
+    ["OTP 7391 64", "OTP ●●●● ●●"],
+  ] as const) {
+    await demo.read(PAID, sender);
+    await expect(demo.sender).toHaveValue(shown);
+    await expect(notices).toContainText("What looks like a password is hidden.");
+    expect(await placesOf(sender)).toEqual([]);
+  }
+  await demo.read(PAID, "VM-HDFCBK-T");
+  await expect(notices).toBeEmpty();
+});
+
+test("a tool gets zeros in the place of a password, and everything else as it is", async ({
+  open,
+}) => {
+  const demo = await open({ tools: [{ file: "web/tests/odd.ts", name: "echo" }] });
+  await demo.read("739164 is your OTP for Rs.500.00", "OTP 739164");
+  await expect(demo.cell("echo", "counterparty").locator(".value")).toHaveText(
+    "000000 is your OTP for Rs.500.00",
+  );
+  await expect(demo.cell("echo", "accountTail").locator(".value")).toHaveText("OTP 000000");
+  await demo.read(PAID, " VM-HDFCBK-T ");
+  await expect(demo.cell("echo", "counterparty").locator(".value")).toHaveText(PAID);
+  await expect(demo.cell("echo", "accountTail").locator(".value")).toHaveText("VM-HDFCBK-T");
 });
 
 test("hiding a password moves neither the cursor nor the focus", async ({ open }) => {
@@ -342,34 +431,51 @@ test("the page works without a network", async ({ context, open }) => {
   demo.served.close();
   await context.setOffline(true);
   await demo.choose("One-time password");
-  await expect(demo.verdict).toHaveText("Four of the five read it right.");
+  await expect(demo.verdict).toHaveText("Four of the five got it right.");
   await demo.read(PAID, "VM-HDFCBK-T");
   await expect(demo.cell("naive", "amountPaise")).toContainText("Rs 90");
 });
 
-test("the box says that it has no way out, and in an old Chromium which one it has", async ({
+test("the box says so if a way out of it is open, and why", async ({
   browser,
+  browserName,
   open,
 }) => {
-  const demo = await open();
-  const closed = "This part of the page has no way to connect to anything.";
-  const gap = "In this old version of your browser, the code around them has one.";
-  await expect(demo.frame.getByText(closed)).toBeVisible();
-  await expect(demo.frame.getByText(gap)).toBeHidden();
-  for (const [version, isOpen] of [
-    [CLOSED_SINCE - 1, true],
-    [CLOSED_SINCE, false],
-  ] as const) {
-    const context = await browser.newContext({
-      userAgent: `Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${version}.0.0.0 Mobile Safari/537.36`,
-    });
+  const CLOSED = "It works without a network";
+  const [OPEN, OLD, NOT_SENT] = [
+    "but one way out of this box is open.",
+    `Browsers built on Chromium ${CLOSED_SINCE} or later close it.`,
+    "This copy of the page came without the headers that close it.",
+  ];
+  const sent = (await open()).served.url;
+  const notSent = (await open({ without: ["headers"] })).served.url;
+  const says = async (url: string, version?: number) => {
+    const context = await browser.newContext(
+      version === undefined
+        ? {}
+        : {
+            userAgent: `Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${version}.0.0.0 Mobile Safari/537.36`,
+          },
+    );
     const page = await context.newPage();
-    await page.goto(demo.served.url);
-    const frame = page.frameLocator("iframe");
-    await expect(frame.getByText(isOpen ? gap : closed)).toBeVisible();
-    await expect(frame.getByText(isOpen ? closed : gap)).toBeHidden();
+    await page.goto(url);
+    await expect(page.locator("html[data-ready]")).toHaveCount(1, { timeout: 15_000 });
+    const line = await page.frameLocator("iframe").locator(".lock").innerText();
     await context.close();
+    return [CLOSED, OPEN, OLD, NOT_SENT].filter((part) => line.includes(part));
+  };
+  // Its own name, as it is.
+  expect(await says(sent)).toEqual([CLOSED]);
+  if (browserName !== "chromium") {
+    // These two check the policy before they connect, so they need no header.
+    expect(await says(notSent)).toEqual([CLOSED]);
+    return;
   }
+  expect(await says(notSent)).toEqual([OPEN, NOT_SENT]);
+  expect(await says(sent, CLOSED_SINCE)).toEqual([CLOSED]);
+  expect(await says(sent, CLOSED_SINCE - 1)).toEqual([OPEN, OLD]);
+  // A newer browser would help nobody there.
+  expect(await says(notSent, CLOSED_SINCE - 1)).toEqual([OPEN, NOT_SENT]);
 });
 
 test("tools that go wrong harm neither the page nor each other", async ({ page, open }) => {
@@ -390,7 +496,7 @@ test("tools that go wrong harm neither the page nor each other", async ({ page, 
   await expect(demo.frame.locator(".readings :is(img, b)")).toHaveCount(0);
 
   await demo.read(`${PAID} STUCK`);
-  await expect(demo.cell("stuck", "checks")).toContainText("It gave no answer in 2 seconds");
+  await expect(demo.card("stuck").locator(".count")).toHaveText("Gave no answer in 2 seconds");
   await expect(demo.cell("rude", "direction")).toContainText("No payment");
   // It gets a new start with the next message.
   await demo.read(PAID);
@@ -483,7 +589,9 @@ test("a value lights up in the message and then appears, within 600 ms and never
   expect(Math.max(...all.map(({ end }) => end))).toBeLessThanOrEqual(600);
   for (const { begin, field } of all.filter(({ isMark }) => isMark)) {
     const values = all.filter((one) => !one.isMark && one.field === field);
-    expect(values.length).toBeGreaterThan(tools.length);
+    // One in the column with the right answers, and one for each tool that read the message.
+    const reading = tools.filter(({ id }) => knowsBank(id, SAMPLES[0]?.bank ?? ""));
+    expect(values.length).toBeGreaterThan(reading.length);
     for (const value of values) expect(value.begin).toBeGreaterThan(begin);
   }
   // When it is over, the page is as if there had been none.
@@ -513,7 +621,7 @@ test("everything works by keyboard alone", async ({ page, open }) => {
   await demo.frame.getByRole("button", { name: "One-time password" }).focus();
   await page.keyboard.press("Enter");
   await demo.settled();
-  await expect(demo.verdict).toHaveText("Four of the five read it right.");
+  await expect(demo.verdict).toHaveText("Four of the five got it right.");
   await demo.box.focus();
   // Whoever moves by keys has to see where they are.
   await expect(demo.frame.locator(".text")).toHaveCSS("outline-style", "solid");

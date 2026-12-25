@@ -5,8 +5,7 @@ message is kept in, and what stays open. The page isn't online yet. `npm run pag
 
 ## Which six messages it offers
 
-**The rule was written on 2026-12-25, before anybody looked at what a tool answers to one of these messages.** It uses the
-labels alone:
+**The rule looks at the labels alone.** By the time it was written, the tools had read these messages for the benchmark.
 
 - **Two in each language:** one payment, and one message where nothing was paid. The English and the Hindi payment are money
   out, and the Hinglish one is money in.
@@ -17,13 +16,17 @@ labels alone:
 - **Within its group, the message whose ID has the lowest SHA-256 is taken.** So nobody picks one that looks good or bad.
 - **The English payment is there when the page opens.**
 
-[`web/samples.ts`](../web/samples.ts) does this each time the page is built. If a label or a wording changes, the choice
-may change with it, and never because of an answer.
+[`web/samples.ts`](../web/samples.ts) does this each time the page is built. If a label changes, the choice may
+change with it.
 
 ## What it says about a reading
 
 - **Our six messages have a label, so each field is marked:** right, wrong, or missed. A test compares every mark with the
   [results of the benchmark](../results/report.md). If nothing was paid, only the direction counts, as in the benchmark.
+- **A tool that refuses the sender hasn't missed anything.** Three of the tools read only the messages of banks that they
+  know. The page asks each tool itself, and then "Doesn't know this bank" stands in the place of its fields. The benchmark
+  counts such a payment as not read.
+- **What our checks find odd stands beside the value,** such as "not in the message". They don't know the right answer.
 - **Nobody knows the right answer to a visitor's message.** So the page only says where the tools agree, and that all of them
   can still be wrong.
 - **Money that comes in is always "claims money in".** A fake alert reads like a real one, and no text can show that money came.
@@ -33,69 +36,105 @@ may change with it, and never because of an answer.
 
 ## How a message is kept in
 
-The page says that a message can't leave it. Nobody should have to believe that, so this is how it is done. We treat the
-tools as if they were hostile. They aren't, but they are other people's code.
+Your message isn't sent anywhere, and the page works without a network. Nobody should have to believe that, so this is how
+it is done. We treat the tools as if they were hostile. They aren't, but they are other people's code.
 
-| Lock                        | What it does                                                                                                                                                                                                    |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **One file**                | Scripts, styles, typefaces and tools stand in the page itself. So its rules can name no address at all, not even the page's own, where a server could read what is asked.                                       |
-| **Sandbox**                 | The box is a frame with `sandbox="allow-scripts"` and nothing else. It has no origin, no storage, no forms and no new windows, and it can't move the page around it.                                            |
-| **Policy**                  | It begins with `default-src 'none'`. Only the page's own scripts and styles may run, each named by its hash.                                                                                                    |
-| **Outer page**              | [It takes two things from the frame](../web/page/main.ts): the word "ready", and a height. Otherwise a message could leave through it. Its own policy lets it send nothing either.                              |
-| **A worker for each tool**  | [Before the code of a tool runs](../web/tool/start.ts), everything is taken away that isn't plain JavaScript. The tool gets a sender and a text and can only answer. If it takes over 2 seconds, it is stopped. |
-| **Switched off in the box** | [What no policy covers](../web/frame/lock.ts): WebRTC, voices that are computed on a server, and every way to make an element, because browsers connect to some of them before anybody clicks.                  |
-| **Headers**                 | Chromium connects to an address before it checks whether the policy allows to go there. Only the header `Connection-Allowlist` stops that.                                                                      |
-| **Check at the start**      | If the sandbox or the policy got lost on the way, the box takes no message and says why.                                                                                                                        |
+| Lock                        | What it does                                                                                                                                                                                                         |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **One file**                | Scripts, styles, typefaces and tools stand in the page itself. So its rules can name no address at all, not even the page's own, where a server could read what is asked.                                            |
+| **Sandbox**                 | The box is a frame with `sandbox="allow-scripts"` and nothing else. It has no origin, no storage, no forms and no new windows, and it can't move the page around it.                                                 |
+| **Policy**                  | It begins with `default-src 'none'`. Only the page's own scripts and styles may run, each named by its hash.                                                                                                         |
+| **Outer page**              | [It takes two things from the frame](../web/page/main.ts): the word "ready", and a height. Otherwise a message could leave through it. Its own policy lets it send nothing either.                                   |
+| **A worker for each tool**  | [Before the code of a tool runs](../web/tool/start.ts), everything is taken away that isn't plain JavaScript. The tool gets a sender and a text and can only answer. If it takes over 2 seconds, it is stopped.      |
+| **Switched off in the box** | [What no policy covers](../web/frame/lock.ts): WebRTC, voices that are computed on a server, and what makes a new element out of a name, a text or a class. Browsers connect to some elements before anybody clicks. |
+| **Headers**                 | Chromium connects to an address before it checks whether the policy allows to go there. Only the header `Connection-Allowlist` stops that.                                                                           |
+| **Check at the start**      | If the sandbox or the policy got lost on the way, or the browser won't let go of something, the box takes no message and says why. If only the header is missing, it warns.                                          |
 
-A one-time password is hidden before the browser draws it, and the tools get zeros in its place. Nothing of a message is
-stored or put into an address, the title, the clipboard or the console. When somebody leaves the page, the box is emptied.
+Nothing of a message is stored or put into an address, the title, the clipboard or the console. When somebody leaves the
+page, the box is emptied.
+
+**One-time passwords in the usual wordings are hidden before they are drawn, and the tools get zeros. We don't know every
+wording, so leave such messages out.** [`web/frame/password.ts`](../web/frame/password.ts) looks for words such as code,
+OTP, password or PIN, in Hindi and Hinglish too, and hides the digits near them, also if spaces, hyphens, stars or letters
+stand in between. It rather hides too much. But the amount and the account of a payment have to stay readable, and a test
+checks that on all public messages.
 
 ## Ways out, and what stops them
 
-[`web/tests/ways.ts`](../web/tests/ways.ts) holds every way we know to get something out of a page. For each one, a listener
-on the same computer waits for a connection, a request, a packet or the look-up of a name. The same ways are tried on a
-page without the locks, and there they have to get out. Otherwise "nothing arrived" might only mean that an attack doesn't
-work. A hostile tool also tries them from the place where the tools run.
+The box is built to have no way out. [`web/tests/ways.ts`](../web/tests/ways.ts) holds 59 ways to get something out of a
+page. We know of none that still works. But we have missed one before: in Firefox, a link that is made from a class of one's
+own.
 
-These are the results in Chromium 161, Firefox 162 and WebKit 27.2, as Playwright builds them for Linux. That WebKit isn't
+For each way, a listener on the same computer waits for a connection, a request, a packet or the look-up of a name. The same
+ways are tried on a page without the locks, and there they have to get out. Otherwise "nothing arrived" might only mean that
+an attack doesn't work. 58 of them can be tried in the box, and 13 where a tool runs, by a hostile tool.
+
+So many of them get out in Chromium 161, Firefox 162 and WebKit 27.2, as Playwright builds them for Linux. That WebKit isn't
 Safari, and the page wasn't tested in Safari.
 
-| In force                                       | Chromium                                                                                                                             | Firefox                                                | WebKit                                                                          |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| No lock                                        | Every way gets out, but for those below                                                                                              | Every way gets out, but for those below                | Every way gets out, but for those below                                         |
-| Sandbox and policy                             | Open: WebRTC, connecting ahead, looking up names ahead, and the connection that comes before a refused move, download, link or frame | Open: WebRTC, connecting ahead, looking up names ahead | Open: WebRTC, connecting ahead, looking up names ahead, and a link to a new tab |
-| And what is switched off in the box            | Open: the frame moves itself to another address. No request is sent, but the name is looked up, and a name can hold a text           | Nothing gets out                                       | Nothing gets out                                                                |
-| And the headers: the page as it should be sent | Nothing gets out                                                                                                                     | Nothing gets out                                       | Nothing gets out                                                                |
-| From where a tool runs, by the policy alone    | Nothing gets out                                                                                                                     | Nothing gets out                                       | Nothing gets out                                                                |
+| In force                                       | Chromium | Firefox | WebKit |
+| ---------------------------------------------- | -------- | ------- | ------ |
+| No lock                                        | 57       | 54      | 50     |
+| Sandbox and policy                             | 14       | 7       | 6      |
+| And what is switched off in the box            | 2        | 0       | 0      |
+| And the headers: the page as it should be sent | 0        | 0       | 0      |
+| From a tool's place, no lock                   | 13       | 13      | 11     |
+| From a tool's place, the policy alone          | 0        | 0       | 0      |
 
-Not every browser has every way. These are silent even without a lock:
+The next table has the ways that the sandbox and the policy don't stop, with what stops them: they are switched off in the
+box, or the header does it. "Silent" are those that get nothing out of this browser even without a lock.
 
-| Way                             | Chromium | Firefox | WebKit |
-| ------------------------------- | -------- | ------- | ------ |
-| fetch that is sent later        |          | silent  | silent |
-| WebTransport                    |          |         | silent |
-| service worker                  |          |         | silent |
-| prefetch                        |          |         | silent |
-| name of a link, looked up ahead | silent   |         | silent |
-| ping of a link                  |          | silent  |        |
+| Way                                           | Chromium     | Firefox      | WebKit       |
+| --------------------------------------------- | ------------ | ------------ | ------------ |
+| fetch that is sent later                      |              | silent       | silent       |
+| WebTransport                                  |              |              | silent       |
+| frame inside the frame                        | switched off |              |              |
+| service worker                                |              |              | silent       |
+| prefetch                                      |              |              | silent       |
+| preconnect                                    | switched off | switched off | switched off |
+| preconnect by a class of one's own            | switched off | switched off | silent       |
+| preconnect by appendHTMLUnsafe                | switched off | silent       | silent       |
+| preconnect by streamAppendHTMLUnsafe          | switched off | silent       | silent       |
+| dns-prefetch                                  | switched off | switched off | switched off |
+| preconnect to a name                          | switched off | switched off | switched off |
+| name of a link, looked up ahead               | silent       | switched off | silent       |
+| WebRTC over UDP                               | switched off | switched off | switched off |
+| WebRTC over TCP                               | switched off | switched off | switched off |
+| ping of a link                                |              | silent       |              |
+| download                                      | switched off |              |              |
+| link to a new tab                             |              |              | switched off |
+| address of the frame                          | the header   |              |              |
+| address of the frame, with a text in its name | the header   |              |              |
+| link in the frame                             | switched off |              |              |
+| refresh of the frame                          | switched off |              |              |
+
+**A list is never complete, because browsers get new ways all the time.** So [a search](../web/tests/everything.ts) calls
+every function and sets every property that a script in the box can reach, each with an address of its own. That makes about
+50,000 tries in each browser. Without the locks it hears from `innerHTML`, `fetch` and many others. With them it hears
+nothing, even if the headers are missing, and nothing makes an element of a new kind. It tries one step at a time, so it can
+miss a way that needs several.
 
 ## What stays open
 
 - **Chromium before version 152, and a host that sends no headers.** The code of the box could move the frame to an address
-  whose name holds a text. Only our own code runs there, and it doesn't. A tool can't. In an older Chromium the box says so
-  itself. Whether the host sent the header is something that the page can't see.
+  whose name holds a text. Only our own code runs there, and it doesn't. A tool can't. The box says so itself: it knows the
+  version, and it sees whether the policy from the headers came. If a host loses nothing but `Connection-Allowlist`, the box
+  can't see that.
 - **Extensions and keyboards.** An extension of the browser or a keyboard app can read what is typed, here as on every page.
+  Some keyboards also keep what was copied.
+- **Apps with a browser of their own.** Some apps show a website inside of themselves, and there they can read along.
 - **Helpers of the browser.** Some translate or check the spelling on a server. The box asks them not to, with
   `translate="no"`, `spellcheck="false"` and `writingsuggestions="false"`. We can't test what a browser does with that.
 - **Another page.** Whoever runs the server could send a different page tomorrow. `npm run build-page` makes the same file each
   time, on macOS as on Linux, and prints its SHA-256. The `test` job on GitHub prints it too, for every change.
-  `curl -s <address> | shasum -a 256` gives the one of what a server sends.
+  `curl -s <address> | shasum -a 256` gives the one of what a server sends to `curl`. A browser could get something else. To
+  be sure, run `npm run page` yourself.
 
 ## What the host has to send
 
 `npm run build-page` writes the page and a `vercel.json` with its four headers into `web/dist`. Any other host has to send
 the same ones. The hashes in them change with every change of the page, so both files always belong together. A host that
-can't set headers, such as GitHub Pages, leaves the way in Chromium open.
+can't set headers, such as GitHub Pages, leaves the way in Chromium open, and there the box says so.
 
 `Connection-Allowlist` also covers links that somebody clicks on, so it lists the sites that the page links to.
 

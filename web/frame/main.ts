@@ -2,10 +2,11 @@
 import labels from "virtual:labels";
 import samples from "virtual:samples";
 import tools from "virtual:tools";
-import { CLOSED_SINCE } from "../chromium.ts";
+import { CLOSED_SINCE, versionOf } from "../chromium.ts";
 import { element } from "./dom.ts";
-import { missingLock, switchOff } from "./lock.ts";
-import { cut, forTools, HIDDEN, hideCode, LONGEST, showsTwoPayments } from "./message.ts";
+import { hasHeaders, missingLock, switchOff } from "./lock.ts";
+import { cut, LONGEST, showsTwoPayments } from "./message.ts";
+import { forTools, HIDDEN, hideCode, hideInSender, senderForTools } from "./password.ts";
 import { makeView, type Sample } from "./view.ts";
 import { openTool } from "./workers.ts";
 
@@ -21,12 +22,8 @@ const notices = find(".notices");
 const buttons = find(".samples");
 const answers = find(".answers");
 
-// The lock takes `navigator` away as well, so this is asked before. Edge and others name the Chromium in them too.
-const chromium = / Chrome\/(\d+)/.exec(navigator.userAgent)?.[1];
-if (Number(chromium ?? CLOSED_SINCE) < CLOSED_SINCE) {
-  find("#no-way-out").hidden = true;
-  find("#one-way-out").hidden = false;
-}
+// The lock takes `navigator` away as well, so this is asked before.
+const chromium = versionOf(navigator.userAgent);
 
 /** All that the outer page ever hears from here. */
 const say = (word: "ready" | number) => parent.postMessage(word, "*");
@@ -36,6 +33,17 @@ function lock(): string | null {
   const open = SWITCH_OFF ? switchOff() : [];
   if (open.length > 0) return `this browser keeps ${open.join(", ")}`;
   return SELF_CHECK ? missingLock() : null;
+}
+
+/** The way out that no page can close by itself. Only Chromium has it. */
+async function warnOfGap() {
+  if (chromium === null) return;
+  const isSent = !SELF_CHECK || (await hasHeaders());
+  if (isSent && chromium >= CLOSED_SINCE) return;
+  find("#no-gap").hidden = true;
+  find("#gap").hidden = false;
+  // A newer browser would help nobody who got the page without its headers.
+  find(isSent ? "#gap-headers" : "#gap-old").remove();
 }
 
 /** The text as it stands in the box, with no password in it. */
@@ -48,6 +56,7 @@ async function main() {
     notLocked.textContent = `This part isn't locked, so it takes no message: ${problem}.`;
     return;
   }
+  await warnOfGap();
   const opened = tools.map((tool) => openTool(tool));
   const view = makeView(
     {
@@ -62,7 +71,7 @@ async function main() {
   );
 
   /** The newest text that waits to be read. While the tools are busy, only this one counts. */
-  let next: { text: string; sender: string; play: boolean } | null = null;
+  let next: { text: string; sender: string | null; play: boolean } | null = null;
   let isReading = false;
 
   let playing: ReturnType<typeof setTimeout> | undefined;
@@ -91,7 +100,7 @@ async function main() {
   }
 
   async function read(play: boolean) {
-    next = { text: box.value, sender: sender.value.trim(), play };
+    next = { text: box.value, sender: senderForTools(sender.value), play };
     answers.ariaBusy = "true";
     if (isReading) return;
     isReading = true;
@@ -102,7 +111,7 @@ async function main() {
         show(now.text, [], false);
         continue;
       }
-      const input = { text: forTools(now.text), sender: now.sender === "" ? null : now.sender };
+      const input = { text: forTools(now.text), sender: now.sender };
       const readings = await Promise.all(opened.map((tool) => tool.read(input)));
       if (next === null) show(now.text, readings, now.play);
     }
@@ -110,21 +119,26 @@ async function main() {
     answers.ariaBusy = "false";
   }
 
-  /** Before the text is drawn for the first time, a password in it is hidden and what is too long is cut. */
+  function replace(field: HTMLTextAreaElement | HTMLInputElement, text: string) {
+    const { value, selectionStart, selectionEnd } = field;
+    if (text === value) return;
+    field.value = text;
+    // Some browsers move to the field if this is done from elsewhere, and a phone would open its keyboard.
+    if (document.activeElement === field) field.setSelectionRange(selectionStart, selectionEnd);
+  }
+
+  /** Before a text is drawn for the first time, a password in it is hidden and what is too long is cut. */
   function clean() {
-    const { value, selectionStart, selectionEnd } = box;
+    const { value } = box;
     const text = shownText(value);
-    if (text !== value) {
-      box.value = text;
-      // Some browsers move to the box if this is done from elsewhere, and a phone would open its keyboard.
-      if (document.activeElement === box) box.setSelectionRange(selectionStart, selectionEnd);
-    }
+    replace(box, text);
+    replace(sender, hideInSender(sender.value));
     const found = [
       ...(value.length > LONGEST
         ? [`Only the start is read, up to ${LONGEST.toLocaleString("en-IN")} characters.`]
         : []),
-      ...(text.includes(HIDDEN)
-        ? [`The password is hidden. The tools get a 0 for each ${HIDDEN}.`]
+      ...(`${text}${sender.value}`.includes(HIDDEN)
+        ? [`What looks like a password is hidden. The tools get a 0 for each ${HIDDEN}.`]
         : []),
       ...(showsTwoPayments(text)
         ? ["This looks like two payments. Each tool gives only one answer."]
@@ -157,7 +171,10 @@ async function main() {
     clean();
     void read((event as InputEvent).inputType === "insertFromPaste");
   });
-  sender.addEventListener("input", () => void read(false));
+  sender.addEventListener("input", () => {
+    clean();
+    void read(false);
+  });
   // A browser may keep a page to show it again later. It shouldn't keep a message with it.
   addEventListener("pagehide", () => choose(null));
   addEventListener("pageshow", ({ persisted }) => {

@@ -25,8 +25,8 @@ const capital = (word: string) => `${word[0]?.toUpperCase()}${word.slice(1)}`;
 
 type ToolInfo = Summary["tools"][number];
 
-function countsOf({ id }: ToolInfo) {
-  const tally = summary.sets.dev?.groups.all?.tools[id]?.parts[MAIN_PART]?.withSender;
+function countsOf({ id }: ToolInfo, senders: "withSender" | "withoutSender" = "withSender") {
+  const tally = summary.sets.dev?.groups.all?.tools[id]?.parts[MAIN_PART]?.[senders];
   if (tally === undefined) throw new Error(`the results have nothing on ${id}`);
   return tally;
 }
@@ -59,6 +59,30 @@ function linkOf({ id, label }: ToolInfo): Html {
   return html`<a href="${source.url}">${label}</a>`;
 }
 
+/** Some tools refuse the sender of a bank that they don't know, and get nothing right there. That isn't misreading. */
+function onSenders(tools: readonly ToolInfo[]): Html {
+  const picky = tools.filter(({ knownBanks }) => knownBanks !== null).length;
+  const gaining = tools.flatMap((tool) => {
+    const [sent, unsent] = [countsOf(tool), countsOf(tool, "withoutSender")];
+    return unsent.paymentsRight > sent.paymentsRight
+      ? [
+          `Without the sender, ${tool.label} refuses none and gets ${unsent.paymentsRight} right instead of ${sent.paymentsRight}. `,
+        ]
+      : [];
+  });
+  const ours = summary.tools.find(({ id }) => id === "naive");
+  if (ours === undefined) throw new Error("our own lines aren't in the results");
+  return html`${capital(NUMBERS[picky] ?? String(picky))} of them refuse banks that they don't know. ${gaining.join("")}Our dozen lines get ${countsOf(ours).paymentsRight}.`;
+}
+
+/** How many of the banks in these messages a tool knows, if it refuses the others. */
+function banksOf({ id, knownBanks }: ToolInfo): string {
+  if (knownBanks === null) return "";
+  const here = summary.sets.dev?.groups.all?.tools[id]?.banksHere;
+  if (here === undefined) throw new Error(`the results don't say which banks ${id} knows`);
+  return `; knows ${here.known} of the ${here.known + here.others} banks`;
+}
+
 const WIDTH = 288;
 const HEIGHT = 10;
 const ROUND = 4;
@@ -83,7 +107,7 @@ function rows(here: ReadonlySet<string>): Html[] {
     if (note === undefined) throw new Error(`no reason why ${tool.id} isn't here`);
     const never = tool.offered.includes("accountTail") ? "" : "; it never gives an account";
     return html`<tr>
-      <th scope="row">${linkOf(tool)} <span class="note">${note}${never}</span></th>
+      <th scope="row">${linkOf(tool)} <span class="note">${note}${banksOf(tool)}${never}</span></th>
       <td>${of(paymentsRight, payments)}${bar(paymentsRight, payments)}</td>
       <td>${of(right, messages)}</td>
     </tr>`;
@@ -139,6 +163,7 @@ export function outerParts(ids: readonly string[]): Record<string, string> {
     Others: capital(others),
     others,
     most: String(Math.max(...vendored.map((tool) => countsOf(tool).paymentsRight))),
+    senders: onSenders(vendored).text,
     messages: String(counts.messages),
     payments: String(counts.payments),
     labels: html`${LABELS}`.text,
