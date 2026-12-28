@@ -1,15 +1,14 @@
-/* The frame's canvas is the panel on which the outer page puts it. */
+/* The frame is an open passbook: the message as the phone shows it, and beside it a line of print from every tool. */
 html {
   background: var(--panel);
 }
 
-body {
-  padding: 1rem 0.875rem 1.125rem;
+#not-locked {
+  margin: 1rem;
 }
 
 #reader:not([hidden]) {
   display: grid;
-  gap: 0.875rem;
 }
 
 .samples,
@@ -22,7 +21,7 @@ body {
 #not-locked {
   padding: 1rem;
   border: 1px solid var(--bad);
-  border-radius: 8px;
+  border-radius: 6px;
   animation: late 2s step-end;
 }
 
@@ -40,13 +39,15 @@ body {
   display: flex;
   gap: 0.5rem;
   align-items: flex-start;
-  color: var(--accent);
-  line-height: 1.4;
+  padding: 0.625rem 0.875rem;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.35;
 }
 
 .lock svg {
-  margin-top: 0.1em;
-  font-size: 1.125rem;
+  margin-top: 0.05em;
+  color: var(--good);
+  font-size: 1.25rem;
   stroke-width: 1.75;
 }
 
@@ -56,10 +57,11 @@ body {
   display: flex;
   gap: 0.5rem;
   /* On a phone they stand in one row that can be swiped, up to the edge of the screen. */
-  margin: -0.25rem -0.875rem;
-  padding: 0.25rem 0.875rem;
+  margin: 0;
+  padding: 0.75rem 0.875rem 0.25rem;
   overflow-x: auto;
   border: 0;
+  background: var(--page);
   scrollbar-width: none;
 }
 
@@ -72,7 +74,7 @@ button {
   background: var(--panel);
   color: var(--ink);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   cursor: pointer;
 }
 
@@ -90,28 +92,36 @@ button[aria-pressed="true"] {
   font-weight: 600;
 }
 
-/* The message */
+/* The message, as a phone shows it */
 
 .message {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.625rem;
+  align-content: start;
+  padding: 0.5rem 0.875rem 1rem;
+  background: var(--page);
 }
 
 .labels {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1rem;
+  gap: 0.25rem 0.75rem;
   align-items: center;
 }
 
-label {
-  font-weight: 700;
+/* A bubble needs no title for the eye. */
+.labels > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* As wide as a usual sender needs. The button goes to the next line before anything lies over it. */
 .from {
   display: inline-flex;
-  flex: 1 1 11.5rem;
+  flex: 1 1 10rem;
   gap: 0.5rem;
   align-items: center;
   min-width: 0;
@@ -119,7 +129,6 @@ label {
 
 .from label {
   color: var(--muted);
-  font-weight: 400;
 }
 
 /* What people come here for. */
@@ -130,26 +139,31 @@ label {
   font-weight: 600;
 }
 
-input,
-textarea,
-.mirror {
-  font: 1.0625rem / 1.55 var(--mono);
-}
-
 input {
-  width: 11rem;
+  flex: 1;
+  width: 8rem;
   min-width: 0;
   min-height: 2.5rem;
-  padding: 0 0.625rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel);
+  padding: 0 0.125rem;
+  border: 0;
+  border-bottom: 1px solid var(--muted);
+  border-radius: 0;
+  background: none;
   color: var(--ink);
+  font: 700 1.0625rem / 1.5 var(--sans);
 }
 
+/* It stands below, so that the button keeps its place beside the field. */
 .hint {
+  order: 1;
+  flex-basis: 100%;
   color: var(--muted);
-  font-size: 0.9375rem;
+  font-size: 1rem;
+}
+
+textarea,
+.mirror {
+  font: 1.1875rem / 1.55 var(--sans);
 }
 
 /*
@@ -158,8 +172,7 @@ input {
  */
 .text {
   display: grid;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 1.25rem 1.25rem 1.25rem 0.25rem;
   background: var(--panel);
 }
 
@@ -171,9 +184,9 @@ input {
 .text > * {
   grid-area: 1 / 1;
   width: 100%;
-  min-height: 4.5rem;
+  min-height: 4.75rem;
   margin: 0;
-  padding: 0.5rem 0.75rem;
+  padding: 0.75rem 1rem;
   border: 0;
   background: none;
   overflow: hidden;
@@ -182,8 +195,6 @@ input {
 }
 
 .mirror {
-  --lit: color-mix(in srgb, var(--accent) 45%, var(--panel));
-
   color: transparent;
   user-select: none;
 }
@@ -204,10 +215,30 @@ textarea:focus-visible {
   opacity: 1;
 }
 
+[data-field="direction"] {
+  --at: 0;
+  --pen: var(--direction);
+}
+
+[data-field="amountPaise"] {
+  --at: 1;
+  --pen: var(--amount);
+}
+
+[data-field="accountTail"] {
+  --at: 2;
+  --pen: var(--account);
+}
+
+[data-field="counterparty"] {
+  --at: 3;
+  --pen: var(--name);
+}
+
 .mirror mark {
   border-radius: 3px;
-  background: var(--accent-fill);
-  box-shadow: 0 0 0 2px var(--accent-fill);
+  background: var(--pen);
+  box-shadow: 0 0 0 2px var(--pen);
   color: transparent;
 }
 
@@ -226,7 +257,6 @@ textarea:focus-visible {
 
 .notes {
   color: var(--muted);
-  font-size: 0.9375rem;
 }
 
 .notes:empty,
@@ -234,18 +264,18 @@ textarea:focus-visible {
   display: none;
 }
 
-/* What the tools made of it: a card for each, and a column for each where there is room. */
+/* What the tools made of it: a printed line for each, or a card where there is no room for lines. */
 
 .answers {
   display: grid;
-  gap: 0.75rem;
+  gap: 0.875rem;
+  align-content: start;
+  padding: 1rem 0.875rem 1.25rem;
 }
 
 .verdict {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 0.75rem;
-  align-items: baseline;
+  display: grid;
+  gap: 0.125rem;
 }
 
 .verdict p {
@@ -255,7 +285,7 @@ textarea:focus-visible {
 .readings {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr));
-  gap: 1.125rem 1rem;
+  gap: 1rem;
 }
 
 /* Only if a tool takes long. Usually all of them answer before anybody could see this. */
@@ -268,39 +298,50 @@ textarea:focus-visible {
   min-width: 0;
 }
 
+.reading:not(.said) {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
 .reading header {
   display: flex;
   gap: 0.25rem 0.75rem;
   align-items: baseline;
   justify-content: space-between;
-  padding-bottom: 0.25rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.said header {
+  padding: 0 0 0.25rem;
 }
 
 .reading h3 {
   min-width: 0;
-  font: 650 1rem / 1.3 var(--mono);
-  overflow-wrap: anywhere;
-}
-
-.said h3 {
-  font-family: var(--sans);
+  font-size: 1.0625rem;
   font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .count {
   color: var(--muted);
-  font-size: 0.9375rem;
 }
 
+/* A stamp, for a line in which everything is right. */
 .count.all {
+  flex: none;
+  padding: 0 0.5rem;
+  border: 2px solid;
+  border-radius: 4px;
   color: var(--good);
   font-weight: 700;
+  line-height: 1.4;
+  transform: rotate(-2deg);
 }
 
 .reading dl {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 3px;
 }
 
 .cell {
@@ -308,16 +349,18 @@ textarea:focus-visible {
   grid-template: "label mark" auto "value value" 1fr / minmax(0, 1fr) auto;
   gap: 0 0.5rem;
   align-items: baseline;
-  padding: 0.375rem 0.625rem 0.4375rem;
-  border-radius: 5px;
-  background: var(--page);
+  padding: 0.4375rem 0.75rem;
+  border-top: 1px solid var(--line);
   line-height: 1.35;
+}
+
+.reading:not(.said) .cell:nth-child(even) {
+  border-left: 1px solid var(--column);
 }
 
 .cell dt {
   grid-area: label;
   color: var(--muted);
-  font-size: 0.875rem;
 }
 
 .cell dd {
@@ -332,38 +375,62 @@ textarea:focus-visible {
   display: none;
 }
 
+/* Print from a machine */
 .value {
   font-family: var(--mono);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
+  font-stretch: 75%;
   overflow-wrap: anywhere;
 }
 
 .value.nothing {
   color: var(--muted);
   font-family: var(--sans);
+  font-size: 1.0625rem;
 }
 
 /* What our checks find odd about a value. */
 .note {
   display: block;
   color: var(--bad);
-  font-size: 0.875rem;
+  line-height: 1.2;
 }
 
 .note:empty {
   display: none;
 }
 
+.mark {
+  display: inline-flex;
+  gap: 0.25rem;
+  /* The word stands on the line of the label beside it, and the sign in the middle of the word. */
+  align-items: baseline;
+  font-weight: 700;
+}
+
 .mark svg {
   align-self: center;
 }
 
-/* A tool that refuses the sender has read nothing, so its fields give way to one that says so. */
+[data-mark="right"] .mark {
+  color: var(--good);
+}
+
+[data-mark="wrong"] .mark,
+[data-mark="missed"] .mark {
+  color: var(--bad);
+}
+
+[data-mark="none"] .mark {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* A tool that refuses the sender has read nothing, so its fields give way to one that says so, on struck-out lines. */
 .refusal {
   display: none;
   grid-column: 1 / -1;
   color: var(--muted);
-  font-size: 0.9375rem;
 }
 
 .refused .refusal {
@@ -378,69 +445,35 @@ textarea:focus-visible {
   grid-column: auto;
 }
 
+/* The right answers wear the colours that they have in the message. */
 .said .value {
-  font-weight: 700;
-}
-
-/* Whether the tools agree is a sentence of ours, not a value. */
-.said:not(.brief) .value {
   font-family: var(--sans);
-}
-
-.mark {
-  display: inline-flex;
-  gap: 0.25rem;
-  /* The word stands on the line of the label beside it, and the sign in the middle of the word. */
-  align-items: baseline;
-  font-size: 0.875rem;
+  font-size: 1.0625rem;
   font-weight: 700;
 }
 
-[data-mark="right"] {
-  background: var(--good-fill);
+/* What is wrong is crossed out with a red pen. It can still be read. */
+[data-mark="wrong"] .value:not(.nothing) {
+  text-decoration: line-through 2px var(--bad);
 }
 
-[data-mark="right"] .mark {
-  color: var(--good);
-}
-
-[data-mark="wrong"],
-[data-mark="missed"] {
-  background: var(--bad-fill);
-}
-
-[data-mark="wrong"] .mark,
-[data-mark="missed"] .mark {
-  color: var(--bad);
-}
-
-[data-mark="none"] .mark {
-  color: var(--muted);
-  font-weight: 400;
+.brief .cell:not([data-mark="none"]) .value:not(:empty) {
+  padding: 0 0.25rem;
+  border-radius: 3px;
+  background: var(--pen);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
 @media (max-width: 61.99rem) {
-  .labels {
-    column-gap: 0.75rem;
-  }
-
-  /* It stands below, so that the button keeps its place beside the field. */
-  .hint {
-    order: 1;
-    flex-basis: 100%;
-  }
-
-  .labels > label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
   /* The right answers fit into a line or two, and they are marked in the message as well. */
   .said {
     grid-column: 1 / -1;
+  }
+
+  .said .cell {
+    border: 0;
+    padding: 0.125rem 0;
   }
 
   .brief .cell[data-mark="none"] {
@@ -450,13 +483,12 @@ textarea:focus-visible {
   .brief dl {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 1rem;
+    gap: 0.25rem 0.75rem;
   }
 
   .brief .cell {
     display: block;
     padding: 0;
-    background: none;
   }
 
   /* The labels are left out here, and three digits alone don't say what they are. */
@@ -474,78 +506,122 @@ textarea:focus-visible {
 }
 
 @media (min-width: 62rem) {
-  body {
-    padding: 1.125rem 1.375rem;
+  #reader:not([hidden]) {
+    grid-template: "lock lock" auto "samples answers" auto "message answers" 1fr / 24.5rem minmax(
+        0,
+        1fr
+      );
+  }
+
+  .lock {
+    grid-area: lock;
+    padding: 0.625rem 1.5rem;
   }
 
   .samples {
-    margin-inline: 0;
-    padding-inline: 0;
+    flex-wrap: wrap;
+    grid-area: samples;
+    padding: 1.25rem 1.5rem 0.5rem;
     overflow: visible;
   }
 
-  .from {
-    flex: none;
+  .samples button {
+    min-height: 2.25rem;
+    padding: 0 0.75rem;
   }
 
-  textarea,
-  .mirror {
-    font-size: 1.0625rem;
+  .message {
+    grid-area: message;
+    padding: 0.5rem 1.5rem 1.5rem;
+  }
+
+  .answers {
+    grid-area: answers;
+    padding: 1.25rem 1.75rem 1.5rem;
+    /* The fold of the book */
+    border-left: 1px solid var(--line);
   }
 
   .readings {
-    /* As many columns as there are tools. A new tool needs no change here. */
-    grid-template-rows: auto repeat(4, auto);
-    grid-template-columns: minmax(8.5rem, 1.1fr);
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-    gap: 0 4px;
+    /* The tool, and then a column for each field. A new tool is a new line. */
+    grid-template-columns: minmax(9rem, 1.35fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr) minmax(
+        0,
+        1.7fr
+      );
+    gap: 0;
   }
 
   .reading,
   .reading dl {
     display: grid;
-    grid-template-rows: subgrid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-row: 1 / -1;
-    gap: 4px 0;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+  }
+
+  .reading:not(.said) {
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+  }
+
+  .reading:nth-child(even) {
+    background: var(--band);
+  }
+
+  .reading:last-child {
+    border-bottom: 1px solid var(--line);
   }
 
   .reading dl {
-    grid-row: 2 / -1;
+    grid-column: 2 / -1;
   }
 
   .reading header {
     flex-direction: column;
-    justify-content: flex-end;
-    padding: 0 0.625rem 0.125rem;
+    gap: 0.125rem;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 0.5rem 0.75rem 0.5rem 0.5rem;
   }
 
-  .reading h3 {
-    font-size: 0.9375rem;
-    line-height: 1.25;
+  .said header {
+    justify-content: flex-end;
+    padding: 0 0.5rem 0.625rem;
   }
 
   .cell {
     grid-template: "label" auto "value" auto "mark" auto / minmax(0, 1fr);
     align-content: center;
-    min-height: 3.25rem;
-    padding: 0.25rem 0.625rem;
+    min-height: 3.75rem;
+    padding: 0.4375rem 0.75rem;
+    border-top: 0;
+    border-left: 1px solid var(--column);
   }
 
   .said .cell {
-    background: none;
+    align-content: end;
+    padding-bottom: 0.625rem;
+  }
+
+  .reading:not(.said) .cell:nth-child(even) {
+    border-left: 1px solid var(--column);
   }
 
   .refusal {
-    grid-row: 1 / -1;
+    background: repeating-linear-gradient(-45deg, var(--line) 0 1px, transparent 0 9px);
+  }
+
+  .refusal dd {
+    justify-self: start;
+    padding: 0 0.5rem;
+    background: var(--panel);
   }
 
   .refused .cell[data-mark="right"] ~ .refusal {
-    grid-row: 2 / -1;
+    grid-column: 2 / -1;
   }
 
-  /* The left column names the rows for all others. */
+  /* The first line names the columns for all others. */
   .reading:not(.said) dt {
     position: absolute;
     width: 1px;
@@ -569,23 +645,7 @@ textarea:focus-visible {
   }
 }
 
-[data-field="direction"] {
-  --at: 0;
-}
-
-[data-field="amountPaise"] {
-  --at: 1;
-}
-
-[data-field="accountTail"] {
-  --at: 2;
-}
-
-[data-field="counterparty"] {
-  --at: 3;
-}
-
-/* Until its turn comes, a value isn't marked at all. The colour in between leaves the text readable. */
+/* Until its turn comes, a value isn't marked at all. Then the pen goes over it, and leaves the text readable. */
 @keyframes light {
   from {
     background: transparent;
@@ -593,15 +653,15 @@ textarea:focus-visible {
   }
 
   40% {
-    background: var(--lit);
-    box-shadow: 0 0 0 4px var(--lit);
+    background: var(--pen);
+    box-shadow: 0 0 0 5px var(--pen);
   }
 }
 
 @keyframes appear {
   from {
     opacity: 0;
-    transform: translateY(0.25rem);
+    transform: translateX(-0.375rem);
   }
 }
 
