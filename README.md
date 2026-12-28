@@ -4,7 +4,7 @@ How well do existing tools read the messages that Indian banks send about a paym
 
 <!-- results:answer -->
 
-**Not well yet.** On our invented messages, a small model of 563 MB reads **63.2% of the payments** fully right. The highest of the tools that work by rules reads 17.3%.
+**Not well yet.** On our invented messages, a small language model of 563 MB reads **63.2% of the payments** fully right. The highest of the tools that work by rules reads 17.3%.
 
 <!-- /results -->
 
@@ -21,6 +21,7 @@ _The page runs five of the tools on a message of ours or of yours, and sends it 
 ## How it works
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 320}}}%%
 flowchart TB
     messages["Invented messages,<br>with the right answer for each field"] --> js & jvm & models
     js["4 JavaScript tools,<br>each in a thread of its own"] --> score
@@ -40,18 +41,18 @@ flowchart TB
 
 <!-- results:table -->
 
-| Tool                                                                                   | Kind        | 220 payments       | All 315 messages    | 95% interval, all |
-| -------------------------------------------------------------------------------------- | ----------- | ------------------ | ------------------- | ----------------- |
-| [altslate small](https://huggingface.co/altslate/indian-sms-transaction-parser-small)  | Small model | 63.2% (139 of 220) | 67.9% (214 of 315)  | 52.2 to 81.2%     |
-| [PennyWise](https://github.com/sarim2000/pennywiseai-tracker)                          | Rules       | 8.6% (19 of 220)   | 35.2% (111 of 315)  | 21.5 to 51.1%     |
-| [IndicFin-Edge v2](https://huggingface.co/anish595/indic-fin-edge-v2-onnx)             | Small model | 25.5% (56 of 220)  | 35.2% (111 of 315)  | 21.5 to 51.1%     |
-| [txnparse](https://github.com/akshar2324/txnparse)                                     | Rules       | 17.3% (38 of 220)  | 32.7% (103 of 315)  | 19.3 to 48.5%     |
-| [indian-bank-sms-parser](https://github.com/harshsingh-io/indian-bank-sms-parser)      | Rules       | 0.9% (2 of 220)    | 30.8% (97 of 315)   | 17.8 to 46.5%     |
-| "No payment" to everything                                                             | –           | 0.0% (0 of 220)    | 30.2% (95 of 315)   | –                 |
-| [smsledger (repository version)](https://github.com/safwanpp/smsledger)                | Rules       | 0.0% (0 of 220)    | 30.2% (95 of 315)   | 17.3 to 45.8%     |
-| [omoi-sms-parser](https://github.com/abhirajsinha/omoi-sms-parser)                     | Rules       | 0.0% (0 of 220) †  | 29.2% (92 of 315) † | 16.5 to 44.8%     |
-| A dozen lines of our own                                                               | Rules, ours | 9.1% (20 of 220)   | 27.0% (85 of 315)   | 14.7 to 42.5%     |
-| [transaction-sms-parser](https://github.com/saurabhgupta050890/transaction-sms-parser) | Rules       | 6.4% (14 of 220)   | 15.2% (48 of 315)   | 6.2 to 29.3%      |
+| Tool                                                                                   | Kind        | Of 220 payments | Of all 315 messages | 95% interval, all |
+| -------------------------------------------------------------------------------------- | ----------- | --------------- | ------------------- | ----------------- |
+| [altslate small](https://huggingface.co/altslate/indian-sms-transaction-parser-small)  | Model       | 63.2%           | 67.9%               | 52.2 to 81.2%     |
+| [PennyWise](https://github.com/sarim2000/pennywiseai-tracker)                          | Rules       | 8.6%            | 35.2%               | 21.5 to 51.1%     |
+| [IndicFin-Edge v2](https://huggingface.co/anish595/indic-fin-edge-v2-onnx)             | Model       | 25.5%           | 35.2%               | 21.5 to 51.1%     |
+| [txnparse](https://github.com/akshar2324/txnparse)                                     | Rules       | 17.3%           | 32.7%               | 19.3 to 48.5%     |
+| [indian-bank-sms-parser](https://github.com/harshsingh-io/indian-bank-sms-parser)      | Rules       | 0.9%            | 30.8%               | 17.8 to 46.5%     |
+| "No payment" to everything                                                             | –           | 0.0%            | 30.2%               | –                 |
+| [smsledger (repository version)](https://github.com/safwanpp/smsledger)                | Rules       | 0.0%            | 30.2%               | 17.3 to 45.8%     |
+| [omoi-sms-parser](https://github.com/abhirajsinha/omoi-sms-parser)                     | Rules       | 0.0% †          | 29.2% †             | 16.5 to 44.8%     |
+| A dozen lines of our own                                                               | Rules, ours | 9.1%            | 27.0%               | 14.7 to 42.5%     |
+| [transaction-sms-parser](https://github.com/saurabhgupta050890/transaction-sms-parser) | Rules       | 6.4%            | 15.2%               | 6.2 to 29.3%      |
 
 _Labels: written by AI and checked by AI, not by a person._
 
@@ -59,7 +60,8 @@ _Labels: written by AI and checked by AI, not by a person._
 
 <!-- /results -->
 
-The interval says how far chance in the choice of wordings could move a share.
+The shares are of messages read right in all four fields. The interval says how far chance in the choice of wordings could
+move a share.
 
 - **The rules look for wordings that they know**, and ours share no eight words in a row with the tools' own files. That is
   hard on them, and doesn't show how they do on the messages they were made for.

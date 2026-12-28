@@ -879,31 +879,32 @@ export function frontPage({ tools, sets }: Summary, { both }: Statuses): Record<
   const bytes = model.id === undefined ? undefined : modelBytes(model.id);
   if (bytes === undefined) throw new Error("no single model reads the most payments");
   const kindOf = ({ id }: ToolInfo) =>
-    MODELS.has(id) ? "Small model" : id === DOZEN_LINES ? "Rules, ours" : "Rules";
+    MODELS.has(id) ? "Model" : id === DOZEN_LINES ? "Rules, ours" : "Rules";
   const part = { tools: theirs, group, part: MAIN_PART, name: "", labels: "" };
+  // The header has the totals, so that the table fits a phone.
+  const share = (cell: string) => cell.replace(/ \(\d+ of \d+\)/, "");
   const listed = ranked(part).map(({ tool, both: { withSender } }) => ({ tool, own: withSender }));
   const rows = listed.map(({ tool, own }) => [
     linked(tool.label),
     kindOf(tool),
-    paymentsRight(own),
-    allFour(own),
+    share(paymentsRight(own)),
+    share(allFour(own)),
     range(own.byRoot),
   ]);
   const rest = messages - payments;
-  const whole = { missing: [], waiting: 0 };
-  const silent = [
-    NO_PAYMENT,
-    "–",
-    counted(0, whole, payments),
-    counted(rest, whole, messages),
-    "–",
-  ];
+  const silent = [NO_PAYMENT, "–", percent(0), percent(rest / messages), "–"];
   const above = listed.filter(({ own }) => own.right > rest).length;
   return {
-    answer: `**Not well yet.** On our invented messages, a small model of ${megabytes(bytes, 0)} MB reads **${model.share} of the payments** fully right. The highest of the tools that work by rules reads ${rules.share}.`,
+    answer: `**Not well yet.** On our invented messages, a small language model of ${megabytes(bytes, 0)} MB reads **${model.share} of the payments** fully right. The highest of the tools that work by rules reads ${rules.share}.`,
     table: [
       tableText([
-        ["Tool", "Kind", `${payments} payments`, `All ${messages} messages`, "95% interval, all"],
+        [
+          "Tool",
+          "Kind",
+          `Of ${payments} payments`,
+          `Of all ${messages} messages`,
+          "95% interval, all",
+        ],
         ...rows.toSpliced(above, 0, silent),
       ]),
       `_${devLabels(both)}_`,
