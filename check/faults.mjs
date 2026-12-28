@@ -31,7 +31,7 @@ const FAULTS = [
   ["new: an access list is not looked at", [RUN, '*" allow "*)', '*" never "*)']],
   ["new: no service of macOS is tried", [TRY, '  if (serviceAnswers()) open.push("a service of macOS");', ""]],
   ["new: no connection to another computer is tried", [TRY, '    ["a connection to another computer", await reach({ port: 443, host: "192.0.2.1" })],\n', ""]],
-  ["new: a synced folder is missed outside HOME", [TRY, '`${at}/`.includes("/library/mobile documents/")', 'under("Library", "Mobile Documents")']],
+  ["new: a synced folder is missed outside HOME", [TRY, '`${at}/`.includes("/library/mobile documents/")', 'inside(at, plain(join(home, "Library", "Mobile Documents")))']],
   ["new: the message is not above the question", [TRY, '        shownText,\n        "",\n        FIELD_NAMES[field],', '        "",\n        FIELD_NAMES[field],']],
   ["new: the size of the window is not looked at", [TRY, 'if (needed <= rows) return "fits";', 'if (needed > 0) return "fits";']],
   ["new: what was typed ahead marks", [TRY, 'if (await typedAhead()) return "\\x03";', ""]],
