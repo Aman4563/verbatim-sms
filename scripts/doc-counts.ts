@@ -1,5 +1,5 @@
 /**
- * The counts that the pages give, worked out from the families. A page holds each between
+ * The counts that a page gives, worked out from the families. The page holds each between
  * `<!-- counts:NAME -->` and `<!-- /counts -->`, and `npm run dev-set` writes them there.
  */
 import { clusterInterval, intervalRows } from "../src/core/bootstrap.ts";
@@ -69,7 +69,7 @@ export function countBlocks(families: Family[]): Record<string, string> {
       .join(", ");
 
   return {
-    messages: `[\`data/dev.jsonl\`](data/dev.jsonl) holds ${total} invented messages in ${families.length} wordings, five of each:\n\n${table(
+    messages: `[\`data/dev.jsonl\`](../data/dev.jsonl) holds ${total} invented messages in ${families.length} wordings, five of each:\n\n${table(
       [
         ["", "Payments", "Other messages"],
         ...LANGS.map(([lang, name]) => {
@@ -95,14 +95,17 @@ export function countBlocks(families: Family[]): Record<string, string> {
   };
 }
 
-/** The page with every block filled in. Fails for a block that nobody knows. */
-export function withCounts(page: string, blocks: Record<string, string>): string {
+/** The page with every block of one kind filled in. Fails for a block that nobody knows. */
+export function withBlocks(page: string, blocks: Record<string, string>, kind: string): string {
   return page.replace(
-    /(<!-- counts:(\w+) -->\n)[\s\S]*?(\n<!-- \/counts -->)/g,
+    new RegExp(`(<!-- ${kind}:(\\w+) -->\\n)[\\s\\S]*?(\\n<!-- /${kind} -->)`, "g"),
     (_, start: string, name: string, end: string) => {
       const block = blocks[name];
-      if (block === undefined) throw new Error(`no counts are called "${name}"`);
+      if (block === undefined) throw new Error(`no ${kind} are called "${name}"`);
       return `${start}\n${block}\n${end}`;
     },
   );
 }
+
+export const withCounts = (page: string, blocks: Record<string, string>): string =>
+  withBlocks(page, blocks, "counts");

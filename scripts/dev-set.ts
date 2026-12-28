@@ -1,5 +1,5 @@
 /**
- * Write the public messages to data/dev.jsonl, and their counts into the pages. Or check that all of
+ * Write the public messages to data/dev.jsonl, and their counts into the page on them. Or check that all of
  * them are what the code would write.
  *
  * Usage: node scripts/dev-set.ts [--check]
@@ -14,10 +14,7 @@ const blocks = countBlocks(DEV_FAMILIES);
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const wanted = new Map([
   ["data/dev.jsonl", toJsonl(messages)],
-  ...["README.md", "docs/provenance.md"].map((path): [string, string] => [
-    path,
-    withCounts(read(path), blocks),
-  ]),
+  ["docs/provenance.md", withCounts(read("docs/provenance.md"), blocks)],
 ]);
 
 if (process.argv.includes("--check")) {
@@ -27,5 +24,7 @@ if (process.argv.includes("--check")) {
   else process.exitCode = 1;
 } else {
   for (const [path, text] of wanted) writeFileSync(new URL(`../${path}`, import.meta.url), text);
-  console.log(`dev-set: wrote ${messages.length} messages, and their counts into the pages`);
+  console.log(
+    `dev-set: wrote ${messages.length} messages, and their counts into docs/provenance.md`,
+  );
 }

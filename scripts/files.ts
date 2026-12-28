@@ -2,8 +2,26 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+const PNG = Buffer.from("\x89PNG\r\n\x1a\n", "latin1");
+/**
+ * All of a PNG but its pixels. They are compressed, so as text they are noise, in which a scan finds payment IDs. Notes
+ * that a program left in the file stay. What the picture shows is for a person to check.
+ */
+function withoutPixels(data: Buffer): Buffer {
+  if (!data.subarray(0, PNG.length).equals(PNG)) return data;
+  const kept: Buffer[] = [];
+  // Each part has 4 bytes for the length of its content, 4 for its name, the content, and 4 for a checksum.
+  for (let at = PNG.length; at < data.length; ) {
+    const end = at + 8 <= data.length ? at + 12 + data.readUInt32BE(at) : data.length;
+    if (data.toString("latin1", at + 4, at + 8) !== "IDAT") kept.push(data.subarray(at, end));
+    at = end;
+  }
+  return Buffer.concat(kept);
+}
+
 /** Some editors save in UTF-16, where a search for a text would find nothing. */
-function decode(data: Buffer): string {
+export function decode(file: Buffer): string {
+  const data = withoutPixels(file);
   const isWide = data[0] === 0xff && data[1] === 0xfe;
   return isWide ? data.toString("utf16le") : data.toString("utf8");
 }

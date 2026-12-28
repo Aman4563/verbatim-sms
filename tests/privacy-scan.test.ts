@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { decode } from "../scripts/files.ts";
 import { type Finding, problemsIn, scanPrivacy } from "../scripts/privacy-scan.ts";
 
 // Values that must be flagged are joined from parts, so that this file passes the scan itself.
@@ -253,4 +254,21 @@ describe("the row IDs of the scam messages", () => {
     const long = `{"id":"${join("a", MOBILE, "ff")}","tool":"naive"}`;
     expect(problemsIn({ path, text: long })).toEqual([`${path}:1: mobile`]);
   });
+});
+
+test("of a picture, everything is read but its pixels", () => {
+  const part = (name: string, text: string) => {
+    const size = Buffer.alloc(4);
+    size.writeUInt32BE(Buffer.byteLength(text));
+    return Buffer.concat([size, Buffer.from(name + text), Buffer.alloc(4)]);
+  };
+  const png = (...parts: Buffer[]) =>
+    decode(Buffer.concat([Buffer.from("\x89PNG\r\n\x1a\n", "latin1"), ...parts]));
+  expect(scanPrivacy(png(part("IDAT", MOBILE), part("IEND", "")))).toEqual([]);
+  // A note before the pixels, one after them, and something behind the end of the picture.
+  expect(patterns(png(part("tEXt", MOBILE), part("IDAT", CARD)))).toEqual(["mobile"]);
+  expect(patterns(png(part("IDAT", CARD), part("tEXt", MOBILE)))).toEqual(["mobile"]);
+  expect(patterns(png(part("IEND", ""), Buffer.from(` ${MOBILE}`)))).toEqual(["mobile"]);
+  // The name alone doesn't make a file a picture.
+  expect(patterns(decode(part("IDAT", MOBILE)))).toEqual(["mobile"]);
 });

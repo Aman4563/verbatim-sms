@@ -862,6 +862,56 @@ function questionPart(
   );
 }
 
+/** What the README says about the results: the answer, and a table short enough for a first look. */
+export function frontPage({ tools, sets }: Summary, { both }: Statuses): Record<string, string> {
+  const group = sets.dev?.groups.all;
+  if (group === undefined) throw new Error("the README needs the results of our own messages");
+  // Our smaller copy of a model stands in the report, beside the original.
+  const theirs = tools.filter(({ id }) => id !== COPY);
+  const facts = onMain(theirs, group);
+  const { messages, payments } = facts[0]?.own ?? { messages: 0, payments: 0 };
+  const most = (list: OnMain[]) => {
+    const { count, tools: first } = highest(list, (own) => own.paymentsRight);
+    return { share: percent(count / payments), id: first.length === 1 ? first[0]?.id : undefined };
+  };
+  const model = most(facts.filter(({ tool }) => MODELS.has(tool.id)));
+  const rules = most(facts.filter(({ tool }) => !MODELS.has(tool.id) && tool.id !== DOZEN_LINES));
+  const bytes = model.id === undefined ? undefined : modelBytes(model.id);
+  if (bytes === undefined) throw new Error("no single model reads the most payments");
+  const kindOf = ({ id }: ToolInfo) =>
+    MODELS.has(id) ? "Small model" : id === DOZEN_LINES ? "Rules, ours" : "Rules";
+  const part = { tools: theirs, group, part: MAIN_PART, name: "", labels: "" };
+  const listed = ranked(part).map(({ tool, both: { withSender } }) => ({ tool, own: withSender }));
+  const rows = listed.map(({ tool, own }) => [
+    linked(tool.label),
+    kindOf(tool),
+    paymentsRight(own),
+    allFour(own),
+    range(own.byRoot),
+  ]);
+  const rest = messages - payments;
+  const whole = { missing: [], waiting: 0 };
+  const silent = [
+    NO_PAYMENT,
+    "–",
+    counted(0, whole, payments),
+    counted(rest, whole, messages),
+    "–",
+  ];
+  const above = listed.filter(({ own }) => own.right > rest).length;
+  return {
+    answer: `**Not well yet.** On our invented messages, a small model of ${megabytes(bytes, 0)} MB reads **${model.share} of the payments** fully right. The highest of the tools that work by rules reads ${rules.share}.`,
+    table: [
+      tableText([
+        ["Tool", "Kind", `${payments} payments`, `All ${messages} messages`, "95% interval, all"],
+        ...rows.toSpliced(above, 0, silent),
+      ]),
+      `_${devLabels(both)}_`,
+      ...markNote(rows),
+    ].join("\n\n"),
+  };
+}
+
 export function reportPage(summary: Summary, statuses: Statuses, extras: Extras = {}): string {
   const { tools, sets, missing } = summary;
   const changed = changedSince(tools, extras.code);
