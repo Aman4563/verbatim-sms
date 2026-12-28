@@ -11,7 +11,7 @@ function ring(rx: number, ry: number, count: number): Html[] {
 }
 
 export const rosette = (): Html =>
-  html`<svg class="rosette" viewBox="-300 -300 600 600" aria-hidden="true">${[
+  html`<div class="cover" aria-hidden="true"><svg viewBox="-300 -300 600 600">${[
     ...ring(290, 120, 36),
     ...ring(112, 40, 24),
-  ]}</svg>`;
+  ]}</svg></div>`;

@@ -19,6 +19,7 @@
     "page": "node web/serve.ts",
     "build-page": "node web/build.ts",
     "check-site": "node web/check-site.ts",
+    "pictures": "node web/pictures.ts",
     "test:page": "playwright test --project=chromium",
     "types": "tsc && tsc -p src/check/page && tsc -p web",
     "dev-set": "node scripts/dev-set.ts",

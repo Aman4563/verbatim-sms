@@ -1,23 +1,29 @@
-/* The cover of the passbook. It ends somewhere behind the frame, however many lines the title takes. */
 html {
-  --cover-height: 25rem;
-
-  background: linear-gradient(var(--cover) var(--cover-height), var(--page) 0) no-repeat var(--page);
+  background: var(--page);
   scroll-behavior: smooth;
 }
 
 body {
-  position: relative;
   max-width: 84rem;
   margin: 0 auto;
   padding: 0.75rem clamp(1rem, 4vw, 2.5rem) 4rem;
 }
 
-.rosette {
+/* The cover of the passbook. It ends somewhere behind the frame, however many lines the title takes. */
+.cover {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 25rem;
+  overflow: hidden;
+  background: var(--cover);
+}
+
+.cover svg {
   position: absolute;
   top: -6rem;
-  right: -4rem;
-  z-index: -1;
+  /* A little beyond the text's right edge, also where the screen is wider than the text. */
+  right: calc(max(0px, 50% - 42rem) - 4rem);
   width: 31rem;
   height: 31rem;
   color: #ffffff;
@@ -257,7 +263,7 @@ pre {
     padding-inline: 1rem;
   }
 
-  .rosette {
+  .cover svg {
     top: -9rem;
     right: -13rem;
   }
