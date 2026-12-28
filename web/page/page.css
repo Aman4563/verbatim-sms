@@ -13,10 +13,14 @@ body {
 .cover {
   position: absolute;
   inset: 0 0 auto;
-  z-index: -1;
   height: 25rem;
   overflow: hidden;
   background: var(--cover);
+}
+
+/* What comes after the cover lies on it. */
+:where(.cover ~ *) {
+  position: relative;
 }
 
 .cover svg {
@@ -275,12 +279,16 @@ pre {
 
   th,
   td {
-    padding-right: 0.625rem;
+    padding-right: 0.5rem;
   }
 
   td,
   thead th + th {
-    padding-left: 0.625rem;
+    padding-left: 0.5rem;
+  }
+
+  tr > :last-child {
+    padding-right: 0;
   }
 }
 
