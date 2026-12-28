@@ -11,6 +11,7 @@ import { CLOSED_SINCE } from "../chromium.ts";
 import { type Html, html } from "../html.ts";
 import { WAYS } from "../tests/ways.ts";
 import { TOOLS } from "../tools.ts";
+import { rosette } from "./rosette.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const REPOSITORY = "https://github.com/Aman4563/verbatim-sms/blob/main";
@@ -130,7 +131,7 @@ function licenceOf(file: string): string {
   return text.replace(/^.*\n.*Do not edit\.\n\n/, "").trim();
 }
 
-const FONTS = ["atkinson-hyperlegible-next", "atkinson-hyperlegible-mono"];
+const FONTS = ["anek-latin", "martian-mono"];
 
 function fontLicence(name: string): string {
   const path = createRequire(import.meta.url).resolve(`@fontsource-variable/${name}/package.json`);
@@ -159,6 +160,7 @@ export function outerParts(ids: readonly string[]): Record<string, string> {
   const others = NUMBERS[TOOLS.length - 1] ?? String(TOOLS.length - 1);
   const asHtml = (parts: Html[]) => html`${parts}`.text;
   return {
+    rosette: rosette().text,
     all: count,
     Others: capital(others),
     others,

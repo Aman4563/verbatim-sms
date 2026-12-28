@@ -1,20 +1,27 @@
 /* What the outer page and the frame share. Each gets a copy, because the frame can't load anything. */
 :root {
   color-scheme: light dark;
-  --sans: "Atkinson Hyperlegible Next", system-ui, sans-serif;
-  --mono: "Atkinson Hyperlegible Mono", ui-monospace, Menlo, Consolas, monospace;
-  --page: light-dark(#f3f6f7, #10181c);
-  --panel: light-dark(#ffffff, #18232a);
-  --ink: light-dark(#13242c, #e6eef1);
-  --muted: light-dark(#4b606b, #9db1bb);
-  --line: light-dark(#cbd7dc, #31434d);
-  --accent: light-dark(#0a5a73, #83cbe2);
-  --on-accent: light-dark(#ffffff, #0c1a20);
-  --accent-fill: light-dark(#dcebf0, #203a46);
-  --good: light-dark(#0b5e41, #7fdcb2);
-  --good-fill: light-dark(#dcf1e7, #14332a);
-  --bad: light-dark(#a02a14, #ffab98);
-  --bad-fill: light-dark(#fde9e4, #35201c);
+  --sans: "Anek Latin", system-ui, sans-serif;
+  --mono: "Martian Mono", ui-monospace, Menlo, Consolas, monospace;
+  /* The cover of a passbook, what it lies on, and its paper with blue lines and red columns. */
+  --cover: light-dark(#17307c, #16265f);
+  --on-cover: #ffffff;
+  --page: light-dark(#e9eef8, #0a0f20);
+  --panel: light-dark(#fcfdff, #111931);
+  --band: light-dark(#f1f5fc, #151f3b);
+  --ink: light-dark(#131d40, #e8edfb);
+  --muted: light-dark(#4d5b7c, #a7b4d3);
+  --line: light-dark(#c3d0e8, #2d3d68);
+  --column: light-dark(#eab4bd, #5d3a4c);
+  --accent: light-dark(#17307c, #a9c1ff);
+  --on-accent: light-dark(#ffffff, #0a0f20);
+  --good: light-dark(#0b6a41, #7fdcae);
+  --bad: light-dark(#bd1c2c, #ff9da4);
+  /* A highlighter for each part of a message. The same colour stands over its column. */
+  --direction: light-dark(#dccdff, #4b3b88);
+  --amount: light-dark(#ffe15a, #6a5500);
+  --account: light-dark(#abe2ff, #0f5273);
+  --name: light-dark(#ffcba1, #7a441b);
 }
 
 * {
@@ -24,7 +31,7 @@
 body {
   margin: 0;
   color: var(--ink);
-  font: 1rem / 1.5 var(--sans);
+  font: 1.0625rem / 1.5 var(--sans);
 }
 
 h1,
@@ -37,9 +44,9 @@ dd {
 }
 
 h2 {
-  font-size: 1.375rem;
+  font-size: 1.625rem;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.2;
   letter-spacing: -0.01em;
 }
 

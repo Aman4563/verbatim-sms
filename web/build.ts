@@ -127,17 +127,21 @@ function fillParts(template: string, parts: Record<string, string>): string {
   return filled;
 }
 
+/** The second one can also be narrow, so that a value fits into its column. */
 const FONTS = {
-  "Atkinson Hyperlegible Next": "atkinson-hyperlegible-next",
-  "Atkinson Hyperlegible Mono": "atkinson-hyperlegible-mono",
+  "Anek Latin": { file: "anek-latin/files/anek-latin-latin-wght-normal", more: "" },
+  "Martian Mono": {
+    file: "martian-mono/files/martian-mono-latin-standard-normal",
+    more: " font-stretch: 75% 112.5%;",
+  },
 };
 
 /** The look that the outer page and the frame share. The typefaces stand in it, because nothing can be loaded. */
 function sharedStyle(): string {
-  const faces = Object.entries(FONTS).map(([family, name]) => {
-    const file = `@fontsource-variable/${name}/files/${name}-latin-wght-normal.woff2`;
-    const font = readFileSync(createRequire(import.meta.url).resolve(file)).toString("base64");
-    return `@font-face { font-family: "${family}"; font-weight: 200 800; src: url("data:font/woff2;base64,${font}") format("woff2"); }`;
+  const faces = Object.entries(FONTS).map(([family, { file, more }]) => {
+    const path = createRequire(import.meta.url).resolve(`@fontsource-variable/${file}.woff2`);
+    const font = readFileSync(path).toString("base64");
+    return `@font-face { font-family: "${family}"; font-weight: 100 800;${more} src: url("data:font/woff2;base64,${font}") format("woff2"); }`;
   });
   return `${faces.join("\n")}\n${read("look.css")}`;
 }
