@@ -66,7 +66,8 @@ finish() {
   [ -z "$LISTENER" ] || kill "$LISTENER" 2>/dev/null
   rm -f "$DIR/s" "$DIR/ports"
   rmdir "$DIR" 2>/dev/null
-  # 0 and 3 are ends that try.ts chose, and then it has cleared the screen itself. After anything else it may not have.
+  # 0 and 3 are ends that try.ts chose, and then it has cleared the screen itself, or the window is gone. After anything
+  # else it may not have.
   if [ "$status" != 0 ] && [ "$status" != 3 ]; then
     printf '\033[H\033[2J\033[3J\033[?1049l\033[H\033[2J\033[3J'
     stty sane 2>/dev/null
