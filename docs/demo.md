@@ -1,7 +1,8 @@
 # The page
 
 A page where anybody can paste a bank message and see what each tool makes of it. This file says how it is made, how a
-message is kept in, and what stays open. The page isn't online yet. `npm run page` opens it on your own computer.
+message is kept in, and what stays open. It is online at
+<https://verbatim-sms.vercel.app>, and `npm run page` opens it on your own computer.
 
 ## Which six messages it offers
 
