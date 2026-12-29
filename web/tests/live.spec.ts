@@ -53,6 +53,7 @@ test("the host sends the page as it is built, and five headers with it", async (
 test("the browser gets these bytes and headers, and no cookie with them", async ({
   page,
   context,
+  browserName,
 }) => {
   await letIn(context);
   const before = await cookieNames(context);
@@ -65,8 +66,9 @@ test("the browser gets these bytes and headers, and no cookie with them", async 
     const came = (await response.headersArray()).map(
       ({ name, value }) => [name.toLowerCase(), value] as [string, string],
     );
-    // HTTP/2 puts the status among the headers in some browsers.
-    const real = came.filter(([name]) => !name.startsWith(":"));
+    // HTTP/2 puts the status among the headers in some browsers, and Firefox adds a note of its own that it was used.
+    const own = browserName === "firefox" ? ["x-firefox-spdy"] : [];
+    const real = came.filter(([name]) => !name.startsWith(":") && !own.includes(name));
     expect(headerFaults(real, { html, headers }), path).toEqual([]);
   }
   expect(await cookieNames(context)).toEqual(before);
@@ -217,7 +219,9 @@ test.describe("a way that only a header closes", () => {
     test(`${way.name}: shut as hosted, open without ${name}`, async ({ visitor, browserName }) => {
       test.skip(!browsers.includes(browserName), "shut there without the header");
       const asHosted = await attempt(visitor, way);
-      expect(asHosted).toEqual({ heard: [], status: 200 });
+      expect(asHosted.heard).toEqual([]);
+      // 304 says that the copy the browser already has is still the page.
+      expect([200, 304]).toContain(asHosted.status);
       // WebKit doesn't apply this header to an answer that a test passes through, so there the next two would say nothing.
       // That its way works without the header is shown against a local server in lock.spec.ts.
       if (browserName === "webkit" && name === "Cross-Origin-Opener-Policy") return;
