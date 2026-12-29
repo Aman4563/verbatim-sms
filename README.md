@@ -35,7 +35,8 @@ flowchart TB
 - **An interval counts independent wordings, not messages.** Five messages with the same wording are one test, not five. That
   makes the intervals wide.
 - **The page treats the tools as if they were hostile.** Each runs in a worker inside a locked frame. We tried 64 ways to
-  get a message out, in three browsers, and each had to work on a page without the locks first.
+  get a message out, in three browsers. Each of them works in at least one browser if the locks are off. With them on, we
+  know of none that does. [What stops what](docs/demo.md#ways-out-and-what-stops-them).
 
 ## The results
 
