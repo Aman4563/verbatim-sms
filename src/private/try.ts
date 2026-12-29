@@ -1,7 +1,7 @@
 /**
- * Shows what each tool reads in the messages of a file, lets a person mark it, and keeps counts and nothing else.
- * `run.sh` starts this inside the lock of `no-network.sb`. Nothing of a message is written anywhere, and no error
- * quotes one.
+ * Shows what each tool reads in the messages of a file, lets a person mark it, and shows the counts once. It keeps
+ * nothing: the lock of `no-network.sb`, in which `run.sh` starts this, allows no writing at all. No error quotes a
+ * message.
  */
 import { spawnSync } from "node:child_process";
 import { createSocket } from "node:dgram";
@@ -15,7 +15,6 @@ import {
   readFileSync,
   realpathSync,
   unlinkSync,
-  writeFileSync,
 } from "node:fs";
 import { connect, createServer, type NetConnectOpts } from "node:net";
 import { userInfo } from "node:os";
@@ -201,7 +200,7 @@ export function readPrivate(given: string, path: string, home: string): string {
     const why = badPlace(place, home);
     if (why !== undefined)
       throw new Refusal(
-        `the file is ${why}. Move it to a folder of its own, such as ~/private-sms.`,
+        `the file is ${why}. Move it to a folder of its own, such as ~/private-sms.noindex.`,
       );
   }
   const file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -276,22 +275,31 @@ export function answers(field: Field, readings: readonly [string, Reading][]) {
   return found;
 }
 
-export function countsFile(counts: Counts, messages: number, all: readonly Tool[]): string {
-  return `${JSON.stringify(
-    {
-      about:
-        "Counts only: no message, name, amount, bank, sender or date, and no order of messages.",
-      messages,
-      versions: {
-        counts: 1,
-        node: process.versions.node,
-        tools: Object.fromEntries(all.map(({ id, version }) => [id, version])),
-      },
-      tools: counts,
-    },
-    null,
-    2,
-  )}\n`;
+/** The counts as one screen: a line for each tool, small enough for a window of 80 by 24. */
+export function table(counts: Counts, messages: number, label: (id: string) => string): string {
+  const cells = (row: Record<Field, Record<Mark, number>>) =>
+    FIELDS.map((field) => {
+      const { right, wrong, notSure, notRead } = row[field];
+      return `${right}/${wrong}/${notSure}/${notRead}`;
+    });
+  const rows = [
+    ["", ...FIELDS.map((field) => FIELD_NAMES[field])],
+    ...Object.entries(counts).map(([id, row]) => [label(id), ...cells(row)]),
+  ];
+  const widths = [0, 1, 2, 3, 4].map((at) => Math.max(...rows.map((row) => row[at]?.length ?? 0)));
+  return [
+    `${messages === 1 ? "1 message" : `${messages} messages`}. For each tool: right/wrong/not sure/not read`,
+    "",
+    ...rows.map((row) =>
+      row
+        .map((cell, at) => cell.padEnd(widths[at] ?? 0))
+        .join("  ")
+        .trimEnd(),
+    ),
+    "",
+    "The counts say something about your messages too, such as how many were payments.",
+    "Nothing of this is saved. Write down what you want to keep, then press q.  [q] ",
+  ].join("\n");
 }
 
 // The screen
@@ -404,7 +412,7 @@ function questionsOn(
         ...list,
         ...(field === "direction" ? [UNREAD] : []),
         "",
-        "r right  w wrong  n not sure  q stop and save  Ctrl-C stop, save nothing",
+        "r right  w wrong  n not sure  q stop, show the counts  Ctrl-C stop at once",
         NOT_HERE,
         `${FIELD_NAMES[field]}: is "${read}" right?  [r/w/n/q] `,
       ].join("\n");
@@ -447,7 +455,7 @@ async function ask(screen: string, leaveOut: boolean): Promise<string> {
   }
 }
 
-/** Asks for the marks of one message. "q" stops and keeps what is done, Ctrl-C keeps nothing. */
+/** Asks for the marks of one message. "q" stops and shows the counts of those that are done, Ctrl-C stops at once. */
 async function markOne(
   item: Item,
   label: (id: string) => string,
@@ -474,9 +482,19 @@ async function markOne(
   return marks;
 }
 
+/** Shows the counts until "q" is pressed. What was typed before they were there to see doesn't end it. */
+async function showTable(screen: string): Promise<void> {
+  if (await typedAhead()) return;
+  for (;;) {
+    if ((await room([screen], "the table of counts")) !== "fits") return;
+    out(`${NEXT}${screen}`);
+    if ((await press(["q", "\x03"])) !== "resize") return;
+  }
+}
+
 async function main(args: string[]): Promise<void> {
-  const [given, path, countsPath, folder, port4, port6] = args;
-  if (!given || !path || !countsPath || !folder || !port4 || !port6)
+  const [given, path, folder, port4, port6] = args;
+  if (!given || !path || !folder || !port4 || !port6)
     throw new Refusal("start this with ./try-private.");
   const open = await openWays({ folder, port4: Number(port4), port6: Number(port6) });
   if (open.length > 0)
@@ -485,15 +503,13 @@ async function main(args: string[]): Promise<void> {
 
   const messages = messagesIn(readPrivate(given, path, process.env.HOME ?? ""));
   if (messages.length === 0) throw new Refusal("there is no message in the file.");
-  if (countsPath !== `${path.replace(/\.txt$/, "")}.counts.json`)
-    throw new Refusal("start this with ./try-private.");
-  if (there(countsPath))
-    throw new Refusal(`there are counts from before at ${countsPath}. Move or delete that file.`);
 
   const running = tools.map((tool) => guarded(tool, { silent: true }));
   const counts = noCounts(tools);
   let done = 0;
   let stopped: string | undefined;
+  // The window was closed. Nobody can see or press anything any more, and the messages are still in memory.
+  process.stdin.on("end", () => process.exit(3));
   process.stdin.setRawMode(true);
   out(ENTER);
   const label = (id: string) => running.find((tool) => tool.id === id)?.label ?? id;
@@ -525,23 +541,15 @@ async function main(args: string[]): Promise<void> {
       }
       done += 1;
     }
+    current = 0;
+    if (stopped !== "\x03" && done > 0) await showTable(table(counts, done, label));
   } finally {
     leave();
   }
   await Promise.all(running.map((tool) => tool.close()));
 
-  if (stopped === "\x03" || done === 0) {
-    const why = stopped === undefined ? "No message was marked." : "Stopped.";
-    out(`${why} The screen was cleared. No counts were saved.\n`);
-    return;
-  }
-  writeFileSync(countsPath, countsFile(counts, done, tools), { flag: "wx", mode: 0o600 });
-  const many = done === 1 ? "1 message" : `${done} messages`;
-  out(`The screen was cleared. Counts of ${many} were saved to\n  ${countsPath}\n`);
-  out(
-    "Counts say something about your messages, such as how many were payments.\nRead the file before you pass it on.\n",
-  );
-  out("Delete your file of messages now if you don't need it any more.\n");
+  out(`${done === 0 ? "No message was marked. " : ""}The screen was cleared. Nothing was saved.\n`);
+  out("Delete your file of messages now if you don't need it any more, then close this window.\n");
 }
 
 /** The number of the message at work, for errors. */
@@ -557,11 +565,11 @@ function fail(error: unknown): never {
   if (error instanceof Refusal) {
     out(`Not started: ${error.message}\n`);
   } else {
-    if (current > 0) leave();
+    if (process.stdin.isRaw) leave();
     const kind = error instanceof Error ? error.name : typeof error;
     const code = (error as NodeJS.ErrnoException | null)?.code;
     const at = current > 0 ? ` at message ${current}` : "";
-    out(`Something went wrong${at} (${kind}${code ? ` ${code}` : ""}). No counts were saved.\n`);
+    out(`Something went wrong${at} (${kind}${code ? ` ${code}` : ""}). Nothing was saved.\n`);
   }
   process.exit(3);
 }
@@ -572,7 +580,7 @@ if (import.meta.main) {
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
     process.on(signal, () => {
       leave();
-      out("Stopped. The screen was cleared. No counts were saved.\n");
+      out("Stopped. The screen was cleared. Nothing was saved.\n");
       process.exit(3);
     });
   }

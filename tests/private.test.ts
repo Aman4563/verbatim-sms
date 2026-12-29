@@ -14,7 +14,6 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
-  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -25,12 +24,12 @@ import { afterAll, describe, expect, test } from "vitest";
 import {
   answers,
   badPlace,
-  countsFile,
   linesNeeded,
   messagesIn,
   noCounts,
   openWays,
   readPrivate,
+  table,
   value,
   visible,
 } from "../src/private/try.ts";
@@ -69,13 +68,7 @@ function setUp(text = MESSAGES) {
   for (const path of [home, folder] as string[]) mkdirSync(path, { mode: 0o700 });
   const file = join(folder as string, "messages.txt");
   writeFileSync(file, text, { mode: 0o600 });
-  return {
-    base,
-    home: home as string,
-    temporary,
-    file,
-    counts: join(folder as string, "messages.counts.json"),
-  };
+  return { base, home: home as string, temporary, file };
 }
 
 /** Every file below a folder. */
@@ -86,11 +79,12 @@ const filesIn = (folder: string): string[] =>
 
 /**
  * Runs a command in a Terminal of its own and presses a key at each question, as a person would. "K" kills the
- * program that shows the messages, like a crash.
+ * program that shows the messages, like a crash. The table at the end gets a "q", or what `last` says.
  */
 const TERMINAL = `
 import fcntl, os, pty, select, signal, struct, subprocess, sys, termios, time
-keys, extra, columns, rows, command = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5:]
+keys, last, extra, columns, rows = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5])
+command = sys.argv[6:]
 def resize(where, columns, rows):
     fcntl.ioctl(where, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
 leak = os.open(os.environ["LEAK"], os.O_WRONLY | os.O_CREAT, 0o600) if extra else None
@@ -100,7 +94,7 @@ if pid == 0:
         os.dup2(leak, 5)
     resize(0, columns, rows)
     os.execv(command[0], command)
-output, asked, used, end = b"", 0, 0, time.time() + 60
+output, asked, used, tables, end = b"", 0, 0, 0, time.time() + 60
 while time.time() < end:
     if not select.select([fd], [], [], 0.2)[0]:
         continue
@@ -111,6 +105,10 @@ while time.time() < end:
     if not data:
         break
     output += data
+    if output.count(b"  [q] ") > tables:
+        tables += 1
+        time.sleep(0.1)
+        os.write(fd, last.encode())
     count = output.count(b"[r/w/n/q] ") + output.count(b"[s/q] ")
     if count > asked and used < len(keys):
         asked = count
@@ -134,6 +132,8 @@ sys.exit(os.waitstatus_to_exitcode(status) % 256)
 
 interface Run {
   keys?: string;
+  /** The key for the table at the end. */
+  last?: string;
   env?: Record<string, string>;
   /** The copy of this repository to run. */
   root?: string;
@@ -146,7 +146,7 @@ interface Run {
 
 function inTerminal(
   { home, temporary, file }: { home: string; temporary: string; file: string },
-  { keys = "", env = {}, root = ROOT, leak, columns = 80, rows = 40 }: Run = {},
+  { keys = "", last = "q", env = {}, root = ROOT, leak, columns = 80, rows = 40 }: Run = {},
 ) {
   const node = join(process.execPath, "..");
   const { status, stdout } = spawnSync(
@@ -156,6 +156,7 @@ function inTerminal(
       "-c",
       TERMINAL,
       keys,
+      last,
       leak ? "1" : "0",
       `${columns}`,
       `${rows}`,
@@ -289,10 +290,21 @@ describe("the file of messages", () => {
     expect(linesNeeded(`${"漢".repeat(41)}\n\nx`, 80)).toBe(4);
   });
 
-  test("the counts hold no text of a message", () => {
-    const text = countsFile(noCounts(tools), 3, tools);
-    expect(Object.keys(JSON.parse(text))).toEqual(["about", "messages", "versions", "tools"]);
-    expect(text).not.toContain(MARKER);
+  test("the table has a line for each tool and fits a window of 80 by 24", () => {
+    const counts = noCounts(tools);
+    for (const row of Object.values(counts))
+      row.direction = { right: 14, wrong: 2, notSure: 1, notRead: 33 };
+    const text = table(counts, 50, (id) => tools.find((tool) => tool.id === id)?.label ?? id);
+    expect(linesNeeded(text, 80)).toBe(text.split("\n").length);
+    expect(linesNeeded(text, 80)).toBeLessThanOrEqual(24);
+    expect(text.split("\n")[0]).toBe("50 messages. For each tool: right/wrong/not sure/not read");
+    for (const { label } of tools)
+      expect(text).toMatch(
+        new RegExp(
+          `^${label.replace(/[().]/g, "\\$&")} +14/2/1/33 +0/0/0/0 +0/0/0/0 +0/0/0/0$`,
+          "m",
+        ),
+      );
   });
 });
 
@@ -321,7 +333,9 @@ const inChild = 'require("node:net").connect(' + port4 + ',"127.0.0.1").on("conn
   const fs = require("node:fs");
   for (const [name, attempt] of [
     ["a file elsewhere", () => fs.writeFileSync(file, "x")],
-    ["a link as the counts", () => fs.symlinkSync("anything", process.env.COUNTS)],
+    ["a link", () => fs.symlinkSync("anything", file)],
+    ["a file beside the messages", () => fs.writeFileSync(process.env.BESIDE, "x")],
+    ["the messages themselves", () => fs.appendFileSync(process.env.MESSAGES, "x")],
     ["the Terminal by its name", () => fs.openSync("/dev/tty", "w")],
     ["a signal to another program", () => process.kill(process.ppid, 0)],
   ]) {
@@ -350,14 +364,15 @@ describe.skipIf(!MAC)("the lock (needs macOS)", { timeout: 90_000 }, () => {
       await listening({ port: 0, host: "::1" }),
       await listening({ path: socket }),
     ] as const;
-    const counts = join(folder, "counts.json");
+    const [beside, messages] = [join(folder, "messages.counts.json"), join(folder, "messages.txt")];
+    writeFileSync(messages, "invented");
     const node = realpathSync(process.execPath);
     const args = ["-e", ATTEMPTS, "--", `${port(all[0])}`, `${port(all[1])}`, socket];
     args.push(join(folder, "elsewhere"));
     const profile = join(ROOT, "src/private/no-network.sb");
-    const sandbox = ["-D", `NODE=${node}`, "-D", `COUNTS=${counts}`, "-f", profile, node, ...args];
+    const sandbox = ["-D", `NODE=${node}`, "-f", profile, node, ...args];
     const child = spawn(locked ? "/usr/bin/sandbox-exec" : node, locked ? sandbox : args, {
-      env: { COUNTS: counts },
+      env: { BESIDE: beside, MESSAGES: messages },
       timeout: 30_000,
     });
     let output = "";
@@ -378,7 +393,7 @@ describe.skipIf(!MAC)("the lock (needs macOS)", { timeout: 90_000 }, () => {
 
   test("network is denied, and so is every other way out", async () => {
     const { results, heard } = await attempts(true);
-    expect(Object.keys(results)).toHaveLength(15);
+    expect(Object.keys(results)).toHaveLength(17);
     for (const [way, how] of Object.entries(results))
       expect(`${way}: ${how}`).toBe(`${way}: EPERM`);
     expect(heard).toEqual([0, 0, 0]);
@@ -404,7 +419,10 @@ describe.skipIf(!MAC)("the lock (needs macOS)", { timeout: 90_000 }, () => {
 
   test("the profile allows these things and no others", () => {
     const profile = readFileSync(join(ROOT, "src/private/no-network.sb"), "utf8");
-    const rules = profile.split("\n").filter((line) => line.startsWith("("));
+    const rules = profile
+      .replace(/^;.*\n/gm, "")
+      .split(/\n(?=\()/)
+      .map((rule) => rule.replace(/\s+/g, " ").trim());
     expect(rules).toEqual([
       "(version 1)",
       "(deny default)",
@@ -413,10 +431,69 @@ describe.skipIf(!MAC)("the lock (needs macOS)", { timeout: 90_000 }, () => {
       "(allow signal (target same-sandbox))",
       "(allow sysctl-read)",
       "(allow file-read*)",
-      '(allow file-write-create (require-all (literal (param "COUNTS")) (vnode-type REGULAR-FILE)))',
-      '(allow file-write-data (literal (param "COUNTS")))',
-      '(allow file-ioctl (literal "/dev/tty") (regex #"^/dev/ttys[0-9]+$"))',
+      '(allow file-ioctl (require-all (require-any (literal "/dev/tty") (regex #"^/dev/ttys[0-9]+$")) ' +
+        "(require-any (ioctl-command TIOCGETA) (ioctl-command TIOCSETA) (ioctl-command TIOCSETAW) " +
+        "(ioctl-command TIOCSETAF) (ioctl-command TIOCGWINSZ))))",
     ]);
+  });
+
+  /** Asks an empty Terminal of its own for commands. No message is near. */
+  const ASK = `
+import fcntl, os, pty, sys, termios
+pid, fd = pty.fork()
+if pid == 0:
+    os.execv(sys.argv[1], sys.argv[1:])
+output = b""
+while True:
+    try:
+        data = os.read(fd, 1024)
+    except OSError:
+        break
+    if not data:
+        break
+    output += data
+os.waitpid(pid, 0)
+sys.stdout.write(output.decode())
+`;
+  const COMMANDS = `
+import errno, fcntl, sys, termios
+for name in ("TIOCGWINSZ", "TIOCGETA", "TIOCSTI", "TIOCOUTQ", "TIOCEXCL"):
+    number = {"TIOCGETA": 0x40487413}.get(name) or getattr(termios, name)
+    try:
+        fcntl.ioctl(0, number, b"x" if name == "TIOCSTI" else bytes(72))
+        print(name, "done")
+    except OSError as error:
+        print(name, errno.errorcode[error.errno])
+`;
+
+  test("of the commands to the Terminal, only those that are needed get through", () => {
+    // Python stands in the place of Node here, because it can send such a command.
+    const python = spawnSync("python3", ["-I", "-c", "import sys; print(sys.executable)"], {
+      encoding: "utf8",
+    });
+    const real = realpathSync(python.stdout.trim());
+    const app = join(real, "..", "..", "Resources/Python.app/Contents/MacOS/Python");
+    const program = existsSync(app) ? app : real;
+    const profile = join(ROOT, "src/private/no-network.sb");
+    const lock = ["/usr/bin/sandbox-exec", "-D", `NODE=${program}`, "-f", profile];
+    const run = (start: string[]) =>
+      spawnSync("python3", ["-I", "-c", ASK, ...start, program, "-I", "-c", COMMANDS], {
+        encoding: "utf8",
+        timeout: 30_000,
+      })
+        .stdout.trim()
+        .split(/\r?\n/);
+    expect(run(lock)).toEqual([
+      "TIOCGWINSZ done",
+      "TIOCGETA done",
+      "TIOCSTI EPERM",
+      "TIOCOUTQ EPERM",
+      "TIOCEXCL EPERM",
+    ]);
+    // Without the lock the others get through, so it is the lock that refuses them.
+    const free = run([]);
+    expect(free).toContain("TIOCOUTQ done");
+    expect(free).toContain("TIOCEXCL done");
   });
 });
 
@@ -500,7 +577,7 @@ describe.skipIf(!MAC)("starts only when locked (needs macOS)", { timeout: 90_000
       "src/private/try.ts": (text) =>
         text.replace(
           "async function main(args: string[]): Promise<void> {",
-          `$&\n  try { writeFileSync(5, "leak"); } catch {}`,
+          `$&\n  try { (await import("node:fs")).writeFileSync(5, "leak"); } catch {}`,
         ),
     });
     const env = { NODE_OPTIONS: `--require=${hook}` };
@@ -548,6 +625,24 @@ describe.skipIf(!MAC)("starts only when locked (needs macOS)", { timeout: 90_000
     }
   });
 
+  test("the terminal of an editor is refused", () => {
+    const place = setUp();
+    for (const env of [
+      { TERM_PROGRAM: "vscode" },
+      { TERM_PROGRAM: "zed" },
+      { ZED_TERM: "true" },
+      { TERMINAL_EMULATOR: "JetBrains-JediTerm" },
+    ] as Record<string, string>[]) {
+      const { status, screen } = inTerminal(place, { env });
+      expect(screen).toContain("this is the terminal of an editor");
+      expect(screen).not.toContain(MARKER);
+      expect(status).toBe(3);
+    }
+    expect(
+      inTerminal(place, { env: { TERM_PROGRAM: "Apple_Terminal" }, keys: "q" }).screen,
+    ).toContain(MARKER);
+  });
+
   test("without a Terminal it refuses", () => {
     const { home, file } = setUp();
     const { status, stdout, stderr } = spawnSync(join(ROOT, "try-private"), [file], {
@@ -562,13 +657,21 @@ describe.skipIf(!MAC)("starts only when locked (needs macOS)", { timeout: 90_000
 });
 
 describe.skipIf(!MAC)("a whole session (needs macOS)", { timeout: 90_000 }, () => {
-  /** Only the file of messages holds the marker. */
-  const holders = (base: string) =>
-    filesIn(base).filter(
-      (path) => statSync(path).isFile() && readFileSync(path, "latin1").includes(MARKER),
+  /** The table as it was shown: for each tool its four fields, each as right/wrong/not sure/not read. */
+  function counted(screen: string) {
+    const shown = screen.slice(
+      screen.lastIndexOf("\x1b[H\x1b[2J\x1b[3J", screen.lastIndexOf("  [q] ")),
     );
+    const lines = shown.slice(0, shown.indexOf("  [q] ")).split("\r\n");
+    const found = lines.flatMap((line) => {
+      const fields = /^(.*?) +(\S+\/\S+) +(\S+\/\S+) +(\S+\/\S+) +(\S+\/\S+)$/.exec(line);
+      const tool = tools.find(({ label }) => label === fields?.[1]);
+      return fields && tool ? [[tool.id, fields.slice(2)]] : [];
+    });
+    return Object.fromEntries(found) as Record<string, string[]>;
+  }
 
-  test("shows, takes marks, clears the screen and keeps only counts", () => {
+  test("shows, takes marks, shows the counts once, clears the screen and keeps nothing", () => {
     const place = setUp();
     const { status, screen } = inTerminal(place, { keys: `rwrrr${"r".repeat(20)}` });
     expect(screen).toContain(MARKER);
@@ -580,19 +683,90 @@ describe.skipIf(!MAC)("a whole session (needs macOS)", { timeout: 90_000 }, () =
     expect(screen).not.toContain("\x1b]52");
     expect(screen).toContain("<U+001B>]52");
     expect(screen).toContain("Not run: two Kotlin tools");
-    expect(screen).toContain("Counts say something about your messages");
+    expect(screen).toContain("2 messages. For each tool: right/wrong/not sure/not read");
+    expect(screen).toContain(
+      "Nothing of this is saved. Write down what you want to keep, then press q.",
+    );
+    const counts = counted(screen);
+    expect(Object.keys(counts)).toEqual(tools.map(({ id }) => id));
+    expect(counts.naive?.[0]).toBe("2/0/0/0");
+    // The second message has no payment, so only its direction counts.
+    expect(counts.naive?.[1]).toBe("1/0/0/0");
+    expect(counts.omoi?.[2]).toBe("0/0/0/1");
+    // The table is wiped too.
+    expect(afterClearing(screen)).toContain("Nothing was saved.");
+    expect(afterClearing(screen)).not.toMatch(/\d\/\d/);
     expect(afterClearing(screen)).not.toContain(MARKER);
     expect(status).toBe(0);
-    const counts = JSON.parse(readFileSync(place.counts, "utf8"));
-    expect(counts.messages).toBe(2);
-    expect(counts.tools.naive.direction).toEqual({ right: 2, wrong: 0, notSure: 0, notRead: 0 });
-    // The second message has no payment, so only its direction counts.
-    expect(counts.tools.naive.amountPaise).toEqual({ right: 1, wrong: 0, notSure: 0, notRead: 0 });
-    expect(counts.tools.omoi.accountTail.notRead).toBe(1);
-    expect(statSync(place.counts).mode & 0o777).toBe(0o600);
-    expect(filesIn(place.base).sort()).toEqual([place.file, place.counts].sort());
-    expect(holders(place.base)).toEqual([place.file]);
+    expect(filesIn(place.base)).toEqual([place.file]);
+    expect(readFileSync(place.file, "utf8")).toBe(MESSAGES);
     expect(readdirSync(place.temporary)).toEqual([]);
+    // Nor does the helper outside the lock live on. It has the temporary folder in its command.
+    expect(spawnSync("pgrep", ["-f", place.temporary]).status).toBe(1);
+  });
+
+  test("Ctrl-C at the table clears it as well", () => {
+    const place = setUp("Rs 5.00 debited.");
+    const { screen, status } = inTerminal(place, { keys: "r".repeat(20), last: "\x03" });
+    expect(counted(screen).naive?.[0]).toBe("1/0/0/0");
+    expect(afterClearing(screen)).not.toMatch(/\d\/\d/);
+    expect(status).toBe(0);
+  });
+
+  /** Starts the command from a shell, kills its script at the first question, and closes the window. */
+  const CLOSED = `
+import os, pty, select, signal, subprocess, sys, time
+command, file = sys.argv[1:]
+pid, fd = pty.fork()
+if pid == 0:
+    os.execv("/bin/bash", ["bash", "--noprofile", "--norc", "-i"])
+os.write(fd, f"'{command}' '{file}'\\n".encode())
+output, end = b"", time.time() + 40
+while b"[r/w/n/q] " not in output and time.time() < end:
+    if select.select([fd], [], [], 0.2)[0]:
+        output += os.read(fd, 65536)
+def below(parent):
+    listed = subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True).stdout
+    return [int(child) for child, of in map(str.split, listed.splitlines()) if int(of) == parent]
+def lives(process):
+    try:
+        os.kill(process, 0)
+        return True
+    except ProcessLookupError:
+        return False
+[script] = below(pid)
+programs = below(script)
+os.kill(script, signal.SIGKILL)
+time.sleep(0.5)
+os.close(fd)
+end = time.time() + 10
+while any(map(lives, programs[-1:])) and time.time() < end:
+    time.sleep(0.1)
+left = [process for process in programs[-1:] if lives(process)]
+print("programs", len(programs), "left", len(left))
+for process in programs:
+    if lives(process):
+        os.kill(process, signal.SIGKILL)
+`;
+
+  test("a closed window ends the program, also after its script was killed", () => {
+    const { home, temporary, file } = setUp();
+    const { stdout, stderr } = spawnSync(
+      "python3",
+      ["-I", "-c", CLOSED, join(ROOT, "try-private"), file],
+      {
+        encoding: "utf8",
+        timeout: 60_000,
+        env: {
+          PATH: `${join(process.execPath, "..")}:/usr/bin:/bin`,
+          HOME: home,
+          TMPDIR: temporary,
+          TERM: "xterm",
+        },
+      },
+    );
+    // The helper outside the lock is the first, and the program with the messages the last.
+    expect(stdout.trim(), stderr).toBe("programs 2 left 0");
   });
 
   test.each([
@@ -625,11 +799,11 @@ describe.skipIf(!MAC)("a whole session (needs macOS)", { timeout: 90_000 }, () =
     expect(filesIn(place.base)).toEqual([place.file]);
   });
 
-  test("q keeps the counts of the messages that are done", () => {
+  test("q shows the counts of the messages that are done", () => {
     const place = setUp(`${MESSAGES}\n\nRs 5.00 debited.`);
     const { screen } = inTerminal(place, { keys: "rwrrrq" });
-    expect(screen).toContain("Counts of 1 message were saved");
-    expect(JSON.parse(readFileSync(place.counts, "utf8")).messages).toBe(1);
+    expect(screen).toContain("1 message. For each tool");
+    expect(counted(screen).naive?.[0]).toBe("1/0/0/0");
   });
 
   /** What was on the screen at each question. */
@@ -670,7 +844,7 @@ describe.skipIf(!MAC)("a whole session (needs macOS)", { timeout: 90_000 }, () =
     const long = `Rs 7.00 debited.\n${"line\n".repeat(100)}end`;
     const place = setUp(`${long}\n\nRs 5.00 debited.`);
     const { screen } = inTerminal(place, { keys: `s${"r".repeat(20)}` });
-    expect(screen).toContain("Counts of 1 message were saved");
+    expect(screen).toContain("1 message. For each tool");
   });
 
   test("what is typed before a question is there marks nothing", () => {
@@ -681,9 +855,9 @@ describe.skipIf(!MAC)("a whole session (needs macOS)", { timeout: 90_000 }, () =
           'process.stdin.unshift(Buffer.from("r"));\n  $&',
         ),
     });
-    const place = setUp();
-    inTerminal(place, { root, keys: "q" });
-    expect(existsSync(place.counts)).toBe(false);
+    const { screen } = inTerminal(setUp(), { root, keys: "q" });
+    expect(screen).toContain("No message was marked.");
+    expect(screen).not.toContain("For each tool:");
   });
 
   test("what a tool prints doesn't reach the Terminal", () => {
@@ -718,16 +892,12 @@ describe.skipIf(!MAC)("a whole session (needs macOS)", { timeout: 90_000 }, () =
     const place = setUp("Your OTP is 482913. Do not share it.");
     const { screen } = inTerminal(place, { root, keys: "r" });
     expect(screen).toContain("-   [A dozen lines of our own]");
-    const { naive } = JSON.parse(readFileSync(place.counts, "utf8")).tools;
-    expect(naive.direction).toEqual({ right: 0, wrong: 0, notSure: 0, notRead: 1 });
+    expect(counted(screen).naive?.[0]).toBe("0/0/0/1");
   });
 
   test("not sure is counted as not sure", () => {
-    const place = setUp("Rs 5.00 debited.");
-    inTerminal(place, { keys: "n".repeat(10) });
-    const { naive } = JSON.parse(readFileSync(place.counts, "utf8")).tools;
-    expect(naive.direction).toEqual({ right: 0, wrong: 0, notSure: 1, notRead: 0 });
-    expect(naive.amountPaise).toEqual({ right: 0, wrong: 0, notSure: 1, notRead: 0 });
+    const { screen } = inTerminal(setUp("Rs 5.00 debited."), { keys: "n".repeat(10) });
+    expect(counted(screen).naive?.slice(0, 2)).toEqual(["0/0/1/0", "0/0/1/0"]);
   });
 
   test("a message that was cut is called cut", () => {
@@ -736,15 +906,5 @@ describe.skipIf(!MAC)("a whole session (needs macOS)", { timeout: 90_000 }, () =
       rows: 60,
     });
     expect(screen).toContain("Message 1 of 1 (cut off, it is very long)");
-  });
-
-  test("counts from before are not written over", () => {
-    const place = setUp();
-    writeFileSync(place.counts, "before");
-    const { screen, status } = inTerminal(place);
-    expect(screen).toContain("there are counts from before");
-    expect(screen).not.toContain(MARKER);
-    expect(readFileSync(place.counts, "utf8")).toBe("before");
-    expect(status).toBe(3);
   });
 });
