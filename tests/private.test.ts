@@ -719,6 +719,15 @@ describe.skipIf(!MAC)("a whole session (needs macOS)", { timeout: 90_000 }, () =
     expect(run(without)).toContain("helper lives");
   });
 
+  test("Ctrl-C after a finished message shows no table", () => {
+    // The same marks and then "q" show the counts of one message, see below.
+    const place = setUp(`${MESSAGES}\n\nRs 5.00 debited.`);
+    const { screen, status } = inTerminal(place, { keys: "rwrrr\x03" });
+    expect(screen).not.toContain("For each tool:");
+    expect(afterClearing(screen)).toContain("Stopped.");
+    expect(status).toBe(0);
+  });
+
   test("Ctrl-C at the table clears it as well", () => {
     const place = setUp("Rs 5.00 debited.");
     const { screen, status } = inTerminal(place, { keys: "r".repeat(20), last: "\x03" });
