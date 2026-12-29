@@ -103,12 +103,12 @@ describe("what the registry says", () => {
     for (const { id, offered } of tools)
       expect(offered).toEqual(id === "omoi" ? FIELDS.filter((f) => f !== "accountTail") : FIELDS);
   });
-  test("the readme prints our own tool in full", () => {
+  test("the page on the method prints our own tool in full", () => {
     const source = file("src/tools/naive.ts");
     const start = source.indexOf("export function readNaively");
     const code = source.slice(start, source.indexOf("\n}\n", start) + 2);
     expect(code.split("\n").length).toBeGreaterThan(5);
-    expect(file("README.md")).toContain(`\`\`\`ts\n${code}\n\`\`\``);
+    expect(file("docs/method.md")).toContain(`\`\`\`ts\n${code}\n\`\`\``);
   });
 });
 

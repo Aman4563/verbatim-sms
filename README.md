@@ -1,166 +1,116 @@
 # verbatim-sms
 
-How well do existing tools read Indian bank and UPI SMS? A benchmark, and a page that runs them
-privately.
+How well do existing tools read the messages that Indian banks send about a payment?
 
-> **Status:** early stage. The public messages, the program that runs the tools and [the results](results/report.md) are
-> here. No person has checked the labels yet, so every score may still change.
+<!-- results:answer -->
 
-## The idea
+**Not well yet.** On our invented messages, a small language model of 563 MB reads **63.2% of the payments** fully right. The highest of the tools that work by rules reads 17.3%.
 
-Banks in India report payments by SMS, and many tools turn those messages into a record: money in or
-out, how much, which account, and who was paid. Their published scores come from different tests, so
-they can't be compared. This project aims to:
+<!-- /results -->
 
-1. run existing tools on the same invented messages, with wording that repeats as little as possible;
-2. count a message as right only if every part is right, and show how uncertain each score is;
-3. let anyone try the tools on their own message in a page that sends it nowhere.
+No person has checked the labels yet, so every score may still change.
 
-[The label guide](docs/LABEL_GUIDE.md) gives the rules for a right answer, including the hard cases.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/page-dark.png">
+  <img src="docs/images/page-light.png" alt="The page: an SMS about a payment, with its direction, amount, account and name marked in four colours. Beside it a table with a row for each of five tools. Three don't know the bank, one gets two of the four fields right and one gets one.">
+</picture>
 
-If existing tools turn out to be good enough, this page will say so.
+_The page runs five of the tools on a message of ours or of yours, and sends it nowhere. It isn't online yet, but
+[one command](#try-it) opens it on your own computer._
 
-## The public messages
+## How it works
 
-<!-- counts:messages -->
-
-[`data/dev.jsonl`](data/dev.jsonl) holds 360 invented messages in 72 wordings, five of each:
-
-|          | Payments | Other messages |
-| -------- | -------- | -------------- |
-| English  | 155      | 65             |
-| Hinglish | 65       | 30             |
-| Hindi    | 30       | 15             |
-
-<!-- /counts -->
-
-"Other" means that no payment was made: one-time passwords, declined payments, requests to pay, bills,
-offers, fraud warnings, fake credits and the like.
-
-- **The wording was drafted with AI assistance**. It was not copied from any bank.
-- **Every value comes from a list or a random rule** in [`src/messages`](src/messages). None comes from a
-  real message. `npm run dev-set -- --check` rebuilds the file and compares it.
-- **An AI wrote the messages and their labels, and no person has checked them.** Two further AI readers labelled
-  all 360 from the text and the label guide, without seeing our labels or each other's answers. On direction,
-  amount and account both agreed with ours in all 360. The readers are AI too, so they may share the writer's
-  blind spots. [What they said about names](docs/provenance.md#two-further-readers).
-- **The first 60 wordings were fixed before any tool's files were downloaded.** Twelve were added later by
-  a writer who had not seen those files. All were then compared with the files, read again and corrected.
-  No tool had been run on them.
-  [How the messages were made](docs/provenance.md) lists every change and its reason.
-
-<!-- counts:independent -->
-
-The 72 wordings count as 46 independent ones. English and Hinglish together have 44. So even a tool that reads every one of those right gets an interval of 88.4% to 100%.
-
-<!-- /counts -->
-
-Some wordings say the same in two or three languages, or nearly so, and intervals count those once.
-
-## The sealed test
-
-A second set of 940 invented messages stays closed until the tools have run on it once. Its
-[hash and counts](docs/SEALED_TEST.md) are public now. An AI wrote these messages too, and no person has checked
-their labels.
-
-## The tools
-
-Four open JavaScript tools are connected:
-[transaction-sms-parser](https://github.com/saurabhgupta050890/transaction-sms-parser),
-[omoi-sms-parser](https://github.com/abhirajsinha/omoi-sms-parser),
-[indian-bank-sms-parser](https://github.com/harshsingh-io/indian-bank-sms-parser) and
-[smsledger](https://github.com/safwanpp/smsledger). All run in a browser.
-
-Two Kotlin tools, [PennyWise](https://github.com/sarim2000/pennywiseai-tracker) and
-[txnparse](https://github.com/akshar2324/txnparse), run in [a locked-down container](adapters/jvm) and not in the page.
-
-Two small language models are connected as well: [altslate small](https://huggingface.co/altslate/indian-sms-transaction-parser-small)
-and [IndicFin-Edge v2](https://huggingface.co/anish595/indic-fin-edge-v2-onnx). They label the pieces of a message and write
-no text of their own. The first has 563 MB, which is too much for a page, so we also measure [a smaller copy](docs/method.md#the-shrunk-copy)
-that we made from it.
-
-[The results](results/report.md) show how often each one reads a message right, and how fast it is.
-[How the tools are run](docs/method.md) says what each answer is taken to mean, which banks a tool knows, and
-whether our invented values are fair to it. A message that a tool can't read counts as "no payment".
-
-To show what little effort gets, this is measured too, in full:
-
-```ts
-export function readNaively(text: string): Reading {
-  const find = (pattern: RegExp) => pattern.exec(text)?.[1] ?? null;
-  const out = find(/\b(debited|spent|sent|paid|withdrawn)\b/i);
-  const into = find(/\b(credited|received|refunded|deposited)\b/i);
-  return {
-    direction: out ? "debit" : into ? "credit" : "none",
-    amountPaise: rupeesToPaise(find(/(?:rs\.?|inr|₹)\s*(\d[\d,]*(?:\.\d{1,2})?)/i)),
-    accountTail: find(/(?:a\/c|acct?|account|card)(?: no\.?)?[\s:]*[x*]*(\d{2,4})\b/i),
-    counterparty: find(/\b(?:to|at|from)\s+(?!a\/c|your)([\w@.&' -]+?)(?=\s+on\b|[.,;(\n]|$)/i),
-    offered: [...FIELDS],
-  };
-}
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 320}}}%%
+flowchart TB
+    messages["Invented messages,<br>with the right answer for each field"] --> js & jvm & models
+    js["4 JavaScript tools,<br>each in a thread of its own"] --> score
+    jvm["2 Kotlin tools,<br>in a container without a network"] --> score
+    models["2 small models"] --> score
+    score["Right only if direction, amount,<br>account and name are all right"] --> report["Results,<br>with an interval for chance"]
 ```
 
-## The page
+- **Half right counts as wrong.** The right amount in the wrong direction is no use. And a one-time password must not
+  become an expense, so for it "no payment" is the right answer.
+- **An interval counts independent wordings, not messages.** Five messages with the same wording are one test, not five. That
+  makes the intervals wide.
+- **The page treats the tools as if they were hostile.** Each runs in a worker inside a locked frame. We tried 64 ways to
+  get a message out, in three browsers. Each of them works in at least one browser if the locks are off. With them on, we
+  know of none that does. [What stops what](docs/demo.md#ways-out-and-what-stops-them).
 
-`npm run page` opens a page on your own computer. Paste a message, and it shows what the four JavaScript tools and our dozen
-lines make of it, next to each other. For six messages of ours it also marks what is right and what is wrong. The page isn't
-online yet.
+## The results
 
-The page sends the message nowhere. [How that works and how we test it](docs/demo.md#how-a-message-is-kept-in) says which
-ways out we tried, in three browsers, and what stays open.
+<!-- results:table -->
 
-## Your own messages
+| Tool                                                                                   | Kind        | Of 220 payments | Of all 315 messages | 95% interval, all |
+| -------------------------------------------------------------------------------------- | ----------- | --------------- | ------------------- | ----------------- |
+| [altslate small](https://huggingface.co/altslate/indian-sms-transaction-parser-small)  | Model       | 63.2%           | 67.9%               | 52.2 to 81.2%     |
+| [PennyWise](https://github.com/sarim2000/pennywiseai-tracker)                          | Rules       | 8.6%            | 35.2%               | 21.5 to 51.1%     |
+| [IndicFin-Edge v2](https://huggingface.co/anish595/indic-fin-edge-v2-onnx)             | Model       | 25.5%           | 35.2%               | 21.5 to 51.1%     |
+| [txnparse](https://github.com/akshar2324/txnparse)                                     | Rules       | 17.3%           | 32.7%               | 19.3 to 48.5%     |
+| [indian-bank-sms-parser](https://github.com/harshsingh-io/indian-bank-sms-parser)      | Rules       | 0.9%            | 30.8%               | 17.8 to 46.5%     |
+| "No payment" to everything                                                             | –           | 0.0%            | 30.2%               | –                 |
+| [smsledger (repository version)](https://github.com/safwanpp/smsledger)                | Rules       | 0.0%            | 30.2%               | 17.3 to 45.8%     |
+| [omoi-sms-parser](https://github.com/abhirajsinha/omoi-sms-parser)                     | Rules       | 0.0% †          | 29.2% †             | 16.5 to 44.8%     |
+| A dozen lines of our own                                                               | Rules, ours | 9.1%            | 27.0%               | 14.7 to 42.5%     |
+| [transaction-sms-parser](https://github.com/saurabhgupta050890/transaction-sms-parser) | Rules       | 6.4%            | 15.2%               | 6.2 to 29.3%      |
 
-On a Mac, [`./try-private`](docs/try-your-own.md) shows what the tools read in your real bank messages and lets you mark
-it. It runs inside a lock that denies the network, and it keeps counts and no message.
+_Labels: written by AI and checked by AI, not by a person._
 
-## Messages by other people
+† The tool never offers one of the four fields, or not for every payment, and no such payment can be right here.
 
-Our own messages may miss what others would think of, so the tools also read three sets that other people
-published: [PaisaParse](https://huggingface.co/datasets/Tokyo0412/paisaparse-sms),
-the [Indian Payment SMS Corpus](https://github.com/skyaara/indian-payment-sms-dataset) and the scam messages of
-[Indian Scam SMS](https://huggingface.co/datasets/Ridham115/indian-scam-sms-synthetic-audited). All are under CC
-BY 4.0 and invented, according to their publishers.
-[How each tool did on them](results/report.md#messages-by-other-people) is in the report.
+<!-- /results -->
 
-[Which messages we use, where their labels differ from our guide, and how many count as
-independent](docs/outside-sets.md). The page also counts how much the test part of one public dataset shares
-with its training part. Nobody's text is copied into this repository.
+The shares are of messages read right in all four fields. The interval says how far chance in the choice of wordings could
+move a share.
 
-## What it can't show
+- **The rules look for wordings that they know**, and ours share no eight words in a row with the tools' own files. That is
+  hard on them, and doesn't show how they do on the messages they were made for.
+- **The highest one has an advantage too:** it learned from messages that a larger model wrote, and an AI wrote ours.
+- **Always answering "no payment" beats some tools** over all messages. So the payments have a column of their own.
+- **The goal was set before any tool ran:** if no tool small enough for a page reads 92% of all messages right, we train
+  one. That decision waits until a person has checked the labels.
 
-All messages in the benchmark are invented. The scores will not say how a tool does on a real inbox.
-Phone numbers and links have made-up forms, which is less realistic.
+[The full report](results/report.md) has every field, speed, memory, messages by other people, and why some scores are low.
 
-**Payment IDs use real endings with invented names**, such as `trivenitest4821@ybl`: they are not meant to
-belong to anyone. If a message tells the reader to send money to an ID, that ID has an invented ending,
-such as `@examplebank`. Before any tool ran on these messages, we tried the forms on the tools' own documented
-examples. Made-up endings and some link names changed what some tools read, so we changed the forms for every
-tool alike. [The full reason](docs/provenance.md#payment-ids-and-link-names-changed-later) is on record.
+## Try it
 
-**The everyday wordings may resemble real alerts.** After the first 300 messages, and before any tool ran,
-12 families were added with phrases that banks use all the time, such as "Avl Bal" and "Not you?". They follow the common style, so a real alert may read much the same.
+You need [Node](https://nodejs.org) 26 or newer. No account, no key.
 
-**Senders are plausible, not verified.** We haven't checked the sender name of each bank.
+```sh
+git clone https://github.com/Aman4563/verbatim-sms && cd verbatim-sms
+npm ci
+npm run page                # prints an address: open it, and stop with Ctrl-C
+npm run report -- --check   # works all results out again from the stored answers
+```
 
-<!-- counts:sender -->
+On a Mac, [`./try-private`](docs/try-your-own.md) shows what the tools read in your own bank messages, and you say what is
+right. It runs in a lock that denies the network and all writing, so it keeps nothing.
 
-**Sender endings follow one strict rule, so they hint at the direction:** guessing from the sender alone gets it right for 64% of messages. Results without a sender show how much a tool relies on it.
+## How it stays honest
 
-<!-- /counts -->
+- **An AI wrote the messages and their labels.** Two further AI readers labelled all of them without seeing ours, and agreed on
+  every direction, amount and account. They [may share the writer's blind spots](docs/provenance.md#two-further-readers).
+- **The first wordings were fixed before any tool's files were opened.** [Every later change](docs/provenance.md) is listed with
+  its reason.
+- **A second set stays closed** until the tools have run on it once. [Its hash and counts](docs/SEALED_TEST.md) are public.
+- **Every answer of every tool is stored** in [`results`](results). Where we corrected how a tool is connected,
+  [the earlier figures](docs/method.md#what-we-changed-after-the-first-results) are kept.
 
-**Messages about fraud are easy for some tools.** They name no real bank, so their sender is a phone
-number or an invented name. A tool that trusts only senders it knows gets these right without reading them.
+## Limits
 
-**Every report will give the results with and without the sender.**
+- **The messages are invented.** The scores don't say how a tool does on a real inbox. Nobody's real messages are collected,
+  asked for or stored.
+- **Only English and Hinglish are in the table.** The Hindi messages are few, and no tool built on rules says it reads Hindi.
+- **The senders are plausible, not verified,** and [their endings hint at the answer](docs/provenance.md#values). So the report
+  also gives every score without the sender.
+- **The page can't stop everything.** A browser extension or a keyboard app can still read what you type.
+  [What stays open](docs/demo.md#what-stays-open).
 
-We don't collect, ask for or store anybody's real messages. [The command for your own](docs/try-your-own.md) reads them on your
-Mac and keeps counts there.
+## Licence and data
 
-## Licence
-
-The code is under the [Apache License 2.0](LICENSE). The one exception is
-[`adapters/jvm`](adapters/jvm), which is under [AGPL-3.0](adapters/jvm/LICENSE), because it links to PennyWise. Our messages, in `data/dev.jsonl` and
-`src/messages/families`, are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Other
-datasets and tools keep their own licences,
-listed in [data and tool terms](docs/DATA_TERMS.md).
+The code is under the [Apache License 2.0](LICENSE), except [`adapters/jvm`](adapters/jvm), which is under
+[AGPL-3.0](adapters/jvm/LICENSE) because it links to PennyWise. Our messages are under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The tools and other people's datasets keep
+[their own terms](docs/DATA_TERMS.md), and no text of those datasets is copied here.
+[Contributing](CONTRIBUTING.md) starts with one rule: never post a real message.

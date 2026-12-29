@@ -6,12 +6,14 @@
  *
  * A tool's code may change after the run. The report then says so beside its figures, and --check fails until it does.
  *
+ * The README holds the answer and a short table between marks, and they are written there too.
+ *
  * Usage: node scripts/report.ts [--check] [--from FOLDER]
- *   --check  only compare results/summary.json and results/report.md with what would be written
+ *   --check  only compare results/summary.json, results/report.md and the README with what would be written
  *   --from   another folder than results/
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import {
   type CopyFile,
@@ -23,10 +25,11 @@ import {
   type SpeedFile,
 } from "../src/bench/extras.ts";
 import type { Machine } from "../src/bench/packed.ts";
-import { reportPage } from "../src/bench/page.ts";
+import { frontPage, reportPage } from "../src/bench/page.ts";
 import { hasResults, loadResults, type Results, summarise } from "../src/bench/report.ts";
 import { codeHash, type Manifest } from "../src/bench/run.ts";
 import { ENTRIES, type Entry } from "../src/bench/tools.ts";
+import { withBlocks } from "./doc-counts.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const COPY = "data/shrunk-model.json";
@@ -102,10 +105,15 @@ export function report(
     `${JSON.stringify(summary, null, 2)}\n`,
     reportPage(summary, results.statuses, { ...(isOurs ? beside : {}), code }),
   ];
-  const stale = names.filter((name, i) => {
-    const path = join(folder, name);
-    return !existsSync(path) || readFileSync(path, "utf8") !== texts[i];
-  });
+  const wanted = new Map(names.map((name, i) => [join(folder, name), texts[i] ?? ""]));
+  const path = join(root, "README.md");
+  if (isOurs && existsSync(path)) {
+    const front = frontPage(summary, results.statuses);
+    wanted.set(path, withBlocks(readFileSync(path, "utf8"), front, "results"));
+  }
+  const stale = [...wanted]
+    .filter(([path, text]) => !existsSync(path) || readFileSync(path, "utf8") !== text)
+    .map(([path]) => basename(path));
   if (values.check) {
     if (stale.length > 0) {
       const all = Object.values(code);
@@ -116,10 +124,10 @@ export function report(
           : ` The code has changed since the run for ${changed} of ${all.length} tools, and the page has to say so.`;
       return `not what the outcomes give: ${stale.join(", ")}.${why} npm run report repairs that, without a new run`;
     }
-    say("report: both files are what the outcomes give");
+    say("report: every file is what the outcomes give");
     return null;
   }
-  for (const [i, name] of names.entries()) writeFileSync(join(folder, name), texts[i] ?? "");
+  for (const [path, text] of wanted) writeFileSync(path, text);
   say(`report: ${stale.length === 0 ? "nothing changed" : `wrote ${stale.join(" and ")}`}`);
   return null;
 }

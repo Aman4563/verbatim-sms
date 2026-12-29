@@ -151,6 +151,7 @@ test("the documentation counts the ways that get out, as the tests in the browse
   const inBox = WAYS.filter(({ where }) => where !== "tool");
   const inTool = WAYS.filter(({ where }) => where !== "document");
   expect(demo).toContain(`holds ${WAYS.length} ways`);
+  expect(file("README.md")).toContain(`tried ${WAYS.length} ways`);
   expect(demo).toContain(
     `${inBox.length} of them can be tried in the box, and ${inTool.length} where a tool runs`,
   );
@@ -193,7 +194,7 @@ test("the documentation says of each way what stops it in which browser", () => 
 });
 
 test("nobody is promised more than we know", () => {
-  const readme = /\n## The page\n(.*?)\n## /s.exec(file("README.md"))?.[1] ?? "";
+  const readme = file("README.md");
   const texts = [
     words(outer),
     / name="description" content="([^"]*)"/s.exec(outer.replace(/\s+/g, " "))?.[1],

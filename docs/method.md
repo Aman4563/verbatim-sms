@@ -36,6 +36,23 @@ adapter, message or label was changed because of them.
   A few more that stand inside omoi's test code are left out. Every answer is as documented, except the amount in
   one readme, explained below.
 
+**Our own dozen lines** show what little effort gets. This is all of it:
+
+```ts
+export function readNaively(text: string): Reading {
+  const find = (pattern: RegExp) => pattern.exec(text)?.[1] ?? null;
+  const out = find(/\b(debited|spent|sent|paid|withdrawn)\b/i);
+  const into = find(/\b(credited|received|refunded|deposited)\b/i);
+  return {
+    direction: out ? "debit" : into ? "credit" : "none",
+    amountPaise: rupeesToPaise(find(/(?:rs\.?|inr|₹)\s*(\d[\d,]*(?:\.\d{1,2})?)/i)),
+    accountTail: find(/(?:a\/c|acct?|account|card)(?: no\.?)?[\s:]*[x*]*(\d{2,4})\b/i),
+    counterparty: find(/\b(?:to|at|from)\s+(?!a\/c|your)([\w@.&' -]+?)(?=\s+on\b|[.,;(\n]|$)/i),
+    offered: [...FIELDS],
+  };
+}
+```
+
 ## What each tool gets
 
 Only the sender and the text, once with the sender and once without. The tools get no date.

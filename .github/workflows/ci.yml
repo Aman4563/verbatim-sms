@@ -119,6 +119,16 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps ${{ matrix.browser }}
+      # For whoever reviews a change of the page.
+      - if: matrix.browser == 'chromium'
+        run: npm run pictures -- "$RUNNER_TEMP/pictures"
+      - if: matrix.browser == 'chromium'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: error
+          retention-days: 14
       # A name that is looked up can carry a message. This computer now asks a name server that the test starts, and
       # after it the usual one.
       - run: |

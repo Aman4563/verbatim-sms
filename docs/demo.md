@@ -173,6 +173,8 @@ that the way does get out from there.
 
 ## Try it
 
+- `npm run pictures -- <folder>` photographs the page, light and dark. The README's picture is the first one of a laptop, cut
+  below the table.
 - `npm run page` serves the page on your own computer, with its headers.
 - `npm run test:page` runs all of this in Chromium. On GitHub it runs in all three browsers for every change. The ways that
   need a name server run only there.
