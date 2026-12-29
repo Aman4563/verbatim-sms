@@ -134,6 +134,8 @@ interface Run {
   keys?: string;
   /** The key for the table at the end. */
   last?: string;
+  /** What a shell runs after the command. The shell stays open meanwhile, as a person's does. */
+  then?: string;
   env?: Record<string, string>;
   /** The copy of this repository to run. */
   root?: string;
@@ -146,7 +148,7 @@ interface Run {
 
 function inTerminal(
   { home, temporary, file }: { home: string; temporary: string; file: string },
-  { keys = "", last = "q", env = {}, root = ROOT, leak, columns = 80, rows = 40 }: Run = {},
+  { keys = "", last = "q", then, env = {}, root = ROOT, leak, columns = 80, rows = 40 }: Run = {},
 ) {
   const node = join(process.execPath, "..");
   const { status, stdout } = spawnSync(
@@ -160,6 +162,7 @@ function inTerminal(
       leak ? "1" : "0",
       `${columns}`,
       `${rows}`,
+      ...(then ? ["/bin/bash", "-c", `"$0" "$1"; ${then}`] : []),
       join(root, "try-private"),
       file,
     ],
@@ -701,8 +704,19 @@ describe.skipIf(!MAC)("a whole session (needs macOS)", { timeout: 90_000 }, () =
     expect(filesIn(place.base)).toEqual([place.file]);
     expect(readFileSync(place.file, "utf8")).toBe(MESSAGES);
     expect(readdirSync(place.temporary)).toEqual([]);
-    // Nor does the helper outside the lock live on. It has the temporary folder in its command.
-    expect(spawnSync("pgrep", ["-f", place.temporary]).status).toBe(1);
+  });
+
+  test("the helper outside the lock ends with the command", () => {
+    // It has the temporary folder in its command. If the script itself led the Terminal, macOS would end the helper.
+    const then =
+      'sleep 0.5; pgrep -f "$TMPDIR" >/dev/null && echo "helper lives" || echo "helper gone"';
+    const run = (root = ROOT) =>
+      inTerminal(setUp("Rs 5.00 debited."), { root, keys: "q", then }).screen;
+    expect(run()).toContain("helper gone");
+    const without = copy({
+      "src/private/run.sh": (text) => text.replace("{ exec /usr/bin/env", "{ /usr/bin/env"),
+    });
+    expect(run(without)).toContain("helper lives");
   });
 
   test("Ctrl-C at the table clears it as well", () => {
