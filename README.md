@@ -10,13 +10,15 @@ How well do existing tools read the messages that Indian banks send about a paym
 
 No person has checked the labels yet, so every score may still change.
 
+**[Open the page](https://verbatim-sms.vercel.app)**, or see how it looks:
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/page-dark.png">
   <img src="docs/images/page-light.png" alt="The page: an SMS about a payment, with its direction, amount, account and name marked in four colours. Beside it a table with a row for each of five tools. Three don't know the bank, one gets two of the four fields right and one gets one.">
 </picture>
 
-_The page runs five of the tools on a message of ours or of yours, and sends it nowhere. It isn't online yet, but
-[one command](#try-it) opens it on your own computer._
+_[The page](https://verbatim-sms.vercel.app) runs five of the tools on a message of ours or of yours, and sends it nowhere.
+[One command](#try-it) opens it on your own computer instead._
 
 ## How it works
 
