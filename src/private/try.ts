@@ -297,7 +297,7 @@ export function table(counts: Counts, messages: number, label: (id: string) => s
         .trimEnd(),
     ),
     "",
-    "The counts say something about your messages too, such as how many were payments.",
+    "The counts say something about your messages, such as how many were payments.",
     "Nothing of this is saved. Write down what you want to keep, then press q.  [q] ",
   ].join("\n");
 }
@@ -548,7 +548,8 @@ async function main(args: string[]): Promise<void> {
   }
   await Promise.all(running.map((tool) => tool.close()));
 
-  out(`${done === 0 ? "No message was marked. " : ""}The screen was cleared. Nothing was saved.\n`);
+  const why = stopped === "\x03" ? "Stopped. " : done === 0 ? "No message was marked. " : "";
+  out(`${why}The screen was cleared. Nothing was saved.\n`);
   out("Delete your file of messages now if you don't need it any more, then close this window.\n");
 }
 
