@@ -1,0 +1,3 @@
+#!/bin/bash
+# Try the tools on your own bank messages, on this Mac only. See docs/try-your-own.md.
+exec /bin/bash "$(cd "$(dirname "$0")" && pwd -P)/src/private/run.sh" "$@"

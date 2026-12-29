@@ -86,6 +86,9 @@ npm run page                # prints an address: open it, and stop with Ctrl-C
 npm run report -- --check   # works all results out again from the stored answers
 ```
 
+On a Mac, [`./try-private`](docs/try-your-own.md) shows what the tools read in your own bank messages, and you say what is
+right. It runs in a lock that denies the network and all writing, so it keeps nothing.
+
 ## How it stays honest
 
 - **An AI wrote the messages and their labels.** Two further AI readers labelled all of them without seeing ours, and agreed on
