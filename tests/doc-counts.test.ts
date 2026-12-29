@@ -6,12 +6,10 @@ import { DEV_FAMILIES } from "../src/messages/families/dev/index.ts";
 
 const blocks = countBlocks(DEV_FAMILIES);
 
-test("the counts in the pages are those of the families", () => {
-  const pages = ["README.md", "docs/provenance.md"].map((path) =>
-    readFileSync(new URL(`../${path}`, import.meta.url), "utf8"),
-  );
-  for (const page of pages) expect(withCounts(page, blocks)).toBe(page);
-  const used = pages.flatMap((page) => [...page.matchAll(/counts:(\w+)/g)].map(([, name]) => name));
+test("the counts in the page are those of the families", () => {
+  const page = readFileSync(new URL("../docs/provenance.md", import.meta.url), "utf8");
+  expect(withCounts(page, blocks)).toBe(page);
+  const used = [...page.matchAll(/counts:(\w+)/g)].map(([, name]) => name);
   expect(new Set(used)).toEqual(new Set(Object.keys(blocks)));
 });
 

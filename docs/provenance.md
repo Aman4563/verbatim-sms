@@ -1,6 +1,21 @@
 # How the messages were made
 
-This page covers the public messages in [`data/dev.jsonl`](../data/dev.jsonl).
+This page covers the public messages.
+
+<!-- counts:messages -->
+
+[`data/dev.jsonl`](../data/dev.jsonl) holds 360 invented messages in 72 wordings, five of each:
+
+|          | Payments | Other messages |
+| -------- | -------- | -------------- |
+| English  | 155      | 65             |
+| Hinglish | 65       | 30             |
+| Hindi    | 30       | 15             |
+
+<!-- /counts -->
+
+"Other" means that no payment was made: one-time passwords, declined payments, requests to pay, bills, offers, fraud
+warnings, fake credits and the like. `npm run dev-set -- --check` builds the file again and compares it.
 
 ## Wording
 
@@ -48,7 +63,13 @@ version and the seed, and CI rebuilds the file byte for byte.
   bank", so all of them count as one bank in an interval by bank.
 
 **Senders.** One looks like `VM-HDFCBK-T`: two letters for the phone network and region, the bank's
-name, and the kind of message.
+name, and the kind of message. We haven't checked the sender name of each bank.
+
+<!-- counts:sender -->
+
+**Sender endings follow one strict rule, so they hint at the direction:** guessing from the sender alone gets it right for 64% of messages. Results without a sender show how much a tool relies on it.
+
+<!-- /counts -->
 
 - **The ending follows the public rule.** The telecom regulator's
   [amendment of 12 February 2025](https://www.trai.gov.in/sites/default/files/2025-02/Regulation_12022025.pdf)
@@ -256,6 +277,12 @@ these banks' charges.
 | IndusInd Bank | [One digital account, from 1 November 2026](https://www.indusind.bank.in/content/dam/indusind-corporate/schedule-of-charges/savings-account/SOB-Indie-SA.pdf): 10%, ₹100 to ₹900 a quarter. A search summary gives a charge on its other accounts too |
 
 ## Independent wordings
+
+<!-- counts:independent -->
+
+The 72 wordings count as 46 independent ones. English and Hinglish together have 44. So even a tool that reads every one of those right gets an interval of 88.4% to 100%.
+
+<!-- /counts -->
 
 Not every family is an independent test. Some say the same in two or three languages, or nearly so, and in
 nearly the same order. The families were compared side by side, and those got one **root**. Where it was a

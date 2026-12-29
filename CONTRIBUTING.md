@@ -25,7 +25,7 @@ npm run dev-set -- --check
 
 `npm run scan` looks for phone numbers, email addresses, card numbers and payment IDs in every file,
 and for claims in public text that the results don't support. It can't recognise names, account numbers
-or landline numbers, and it doesn't read commit messages. Check those yourself.
+or landline numbers, and it doesn't read commit messages or see what a picture shows. Check those yourself.
 
 ## Changing the messages
 

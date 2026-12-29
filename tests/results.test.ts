@@ -255,6 +255,11 @@ test("PennyWise's two ways to read without a sender: what we publish is what the
   );
 });
 
+test("the README has a place for the answer and for the table, which the report fills", () => {
+  const places = [...readFileSync("README.md", "utf8").matchAll(/<!-- results:(\w+) -->/g)];
+  expect(places.map(([, name]) => name)).toEqual(["answer", "table"]);
+});
+
 test("the page on the method says how many of the banks our messages name", () => {
   for (const { id, knownBanks } of summary.tools) {
     const here = summary.sets.dev?.groups.all?.tools[id]?.banksHere;
