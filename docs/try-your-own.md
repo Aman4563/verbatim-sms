@@ -73,13 +73,13 @@ cd ~/Downloads/verbatim-sms-main
 With `git clone`, the folder is `verbatim-sms`. If the window is too small to show a message together with its question,
 the command asks you to make it larger; `s` leaves out the messages that don't fit. Press one key at each question:
 
-| Key    | Meaning                                |
-| ------ | -------------------------------------- |
-| `r`    | right                                  |
-| `w`    | wrong                                  |
-| `n`    | not sure                               |
-| `q`    | stop, and show the counts up to now    |
-| Ctrl-C | stop at once                           |
+| Key    | Meaning                             |
+| ------ | ----------------------------------- |
+| `r`    | right                               |
+| `w`    | wrong                               |
+| `n`    | not sure                            |
+| `q`    | stop, and show the counts up to now |
+| Ctrl-C | stop at once                        |
 
 Your message stands above every question. Each question is asked once for all the tools that read the same. A `-` means that
 a tool gave nothing. That is counted as "not read" without a question, even if there was nothing to read. "No payment" is
