@@ -150,6 +150,8 @@ run it.
   the Terminal window: that also ends what is left of the command.
 - **The tools are other people's code.** The lock holds them too, but it can't stop what is written to your Terminal,
   and some terminals act on special signs. We show such signs in your messages and in what a tool read as text.
+- **The log of macOS** may name what the lock refused, with the path that a program asked for. The five tools ask for no
+  path. A harmful one could put a piece of a message into such a path.
 - **Backups**, such as Time Machine, may copy your file of messages while it exists. Deleting it later doesn't remove
   that copy.
 - **The clipboard.** If you copy a message after all, other apps can read it, and it may reach your other devices.

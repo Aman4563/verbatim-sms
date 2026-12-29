@@ -1,7 +1,7 @@
 /**
  * Shows what each tool reads in the messages of a file, lets a person mark it, and shows the counts once. It keeps
- * nothing: the lock of `no-network.sb`, in which `run.sh` starts this, allows no writing at all. No error quotes a
- * message.
+ * nothing: `run.sh` closes whatever else was open and starts this in the lock of `no-network.sb`, which lets no file be
+ * opened for writing. Only the Terminal is left. No error quotes a message.
  */
 import { spawnSync } from "node:child_process";
 import { createSocket } from "node:dgram";
